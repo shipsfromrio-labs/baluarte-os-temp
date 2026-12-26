@@ -124,8 +124,9 @@ def main():
         with ThreadPoolExecutor(options.jobs) as pool:
             for number, (result, cut, detail) in zip(numbers, pool.map(one, numbers), strict=True):
                 results[result] += 1
+                print(f"cut {number}, after entry {cut}: {result}", flush=True)
                 if result == "WRONG" or options.only is not None:
-                    print(f"cut {number}, after entry {cut}: {result}\n{detail}\n", flush=True)
+                    print(detail + "\n", flush=True)
         for result, times in results.most_common():
             print(f"{times:>5} {result}")
         return results["WRONG"]

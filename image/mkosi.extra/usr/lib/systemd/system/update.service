@@ -4,6 +4,7 @@ Description=Write the version in /run/update into the free slot
 [Service]
 Type=oneshot
 # A power cut in the middle of an earlier update leaves half a version behind. systemd-sysupdate then
-# refuses to go on, or trips over it, until that is cleared away. image/test_powercut.py shows both.
+# refuses to go on, or trips over it, until that is cleared away: https://github.com/systemd/systemd/issues/42187.
+# image/test_powercut.py shows both.
 ExecStartPre=/usr/lib/systemd/systemd-sysupdate vacuum
 ExecStart=/usr/lib/systemd/systemd-sysupdate update
