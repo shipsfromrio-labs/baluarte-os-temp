@@ -75,8 +75,8 @@ class Brief(unittest.TestCase):
 
 class PatchTier(unittest.TestCase):
     def test_tiers(self):
-        self.assertEqual(guard.patch_tier(["crates/a/src/lib.rs"], CONFIG), "open")
-        self.assertEqual(guard.patch_tier(["crates/a/lib.rs", "docs/adr/0009.md"], CONFIG), "owner")
+        self.assertEqual(guard.patch_tier(["cell/src/lib.rs"], CONFIG), "open")
+        self.assertEqual(guard.patch_tier(["cell/lib.rs", "docs/adr/0009.md"], CONFIG), "owner")
         self.assertEqual(guard.patch_tier(["kernel/base.config"], CONFIG), "open")
         self.assertEqual(guard.patch_tier(["kernel/security.config"], CONFIG), "owner")
 
@@ -87,8 +87,8 @@ class PatchTier(unittest.TestCase):
             "engine.toml",
             "RULES.md",
             "LICENSE-MIT",
-            "crates/a/.cargo/config.toml",
-            "crates/../engine.toml",
+            "cell/.cargo/config.toml",
+            "cell/../engine.toml",
             "/etc/passwd",
             "README.md.txt",
             "",
@@ -99,7 +99,7 @@ class PatchTier(unittest.TestCase):
     def test_benchmark_and_code_do_not_mix(self):
         self.assertEqual(guard.patch_tier(["bench/spawn.rs", "docs/notes/a.md"], CONFIG), "open")
         with self.assertRaises(guard.Refused):
-            guard.patch_tier(["bench/spawn.rs", "crates/a/lib.rs"], CONFIG)
+            guard.patch_tier(["bench/spawn.rs", "cell/lib.rs"], CONFIG)
 
 
 class PatchFile(unittest.TestCase):
@@ -111,7 +111,7 @@ class PatchFile(unittest.TestCase):
         self.repo.mkdir()
         self.git("init", "--quiet")
         self.git("config", "core.autocrlf", "false")
-        self.write("crates/a/lib.rs", "one\ntwo\nthree\n")
+        self.write("cell/lib.rs", "one\ntwo\nthree\n")
         self.git("add", "-A")
         self.commit("base")
 
@@ -140,39 +140,39 @@ class PatchFile(unittest.TestCase):
             self.judge(*diff)
 
     def test_accepts_edits_additions_and_removals(self):
-        self.write("crates/a/with space.rs", "new\n")
-        (self.repo / "crates/a/lib.rs").unlink()
+        self.write("cell/with space.rs", "new\n")
+        (self.repo / "cell/lib.rs").unlink()
         self.git("add", "-A")
         self.assertEqual(self.judge(), "open")
 
     def test_refuses_a_workflow_beside_good_code(self):
-        self.write("crates/a/lib.rs", "changed\n")
+        self.write("cell/lib.rs", "changed\n")
         self.write(".github/workflows/ci.yml", "evil\n")
         self.git("add", "-A")
         self.refused()
 
     def test_refuses_symbolic_link_and_submodule(self):
         target = self.git("hash-object", "-w", "--stdin", stdin=b"/etc/passwd").decode().strip()
-        self.git("update-index", "--add", "--cacheinfo", f"120000,{target},crates/a/link")
+        self.git("update-index", "--add", "--cacheinfo", f"120000,{target},cell/link")
         self.refused()
         self.git("reset", "--quiet", "--hard")
         head = self.git("rev-parse", "HEAD").decode().strip()
-        self.git("update-index", "--add", "--cacheinfo", f"160000,{head},crates/a/module")
+        self.git("update-index", "--add", "--cacheinfo", f"160000,{head},cell/module")
         self.refused()
 
     def test_refuses_moving_a_protected_file_into_an_open_path(self):
         self.write("engine.toml", "a limit\n" * 20)
         self.git("add", "-A")
         self.commit("limits")
-        self.git("mv", "engine.toml", "crates/a/engine.toml")
+        self.git("mv", "engine.toml", "cell/engine.toml")
         self.refused("--find-renames")
         self.refused("--no-renames")
 
     def test_refuses_rename_empty_large_and_garbage(self):
         self.refused()
-        self.git("mv", "crates/a/lib.rs", "crates/a/moved.rs")
+        self.git("mv", "cell/lib.rs", "cell/moved.rs")
         self.refused("--find-renames")
-        self.write("crates/a/big.rs", "a" * 600_000)
+        self.write("cell/big.rs", "a" * 600_000)
         self.git("add", "-A")
         self.refused()
         self.patch.write_bytes(b"not a patch\n")

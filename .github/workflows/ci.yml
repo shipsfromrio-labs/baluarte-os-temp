@@ -24,3 +24,33 @@ jobs:
         with:
           persist-credentials: false
       - run: bash engine/gate.sh
+
+  # Builds the real image twice over and lives through what can go wrong with it, in virtual machines.
+  image:
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare virtual machines
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf
+          sudo modprobe vhost_vsock
+          sudo chmod 666 /dev/vhost-vsock
+      - run: image/build.sh
+      - run: OUT=out2 VERSION=9999 image/build.sh
+      - run: python3 image/test_boot.py image/out/baluarte.raw
+      - name: The sandbox holds
+        run: |
+          cargo build --release --locked --bins --examples
+          python3 cell/test_vm.py image/out/baluarte.raw
+      - run: python3 image/test_update.py image/out/baluarte.raw image/out2/update
+      - run: python3 image/test_powercut.py image/out/baluarte.raw image/out2/update 60 "$GITHUB_RUN_NUMBER"
