@@ -34,7 +34,8 @@ work=$(mktemp -d)
 trap 'rm -r "$work"' EXIT
 mkdir -p "$work"/{definitions,esp/EFI/BOOT,esp/EFI/Linux,esp/loader}
 cp /usr/lib/systemd/boot/efi/systemd-bootx64.efi "$work/esp/EFI/BOOT/BOOTX64.EFI"
-echo "timeout 0" > "$work/esp/loader/loader.conf"
+# Without a menu nobody can edit the command line, and the loader does not wait 100 ms for a key.
+echo "timeout menu-disabled" > "$work/esp/loader/loader.conf"
 ukify build --linux ../kernel/out/vmlinuz --uname "$(cat ../kernel/out/release)" --cmdline "$cmdline" \
   --os-release "$(printf 'ID=baluarte\nNAME="Baluarte OS"\nPRETTY_NAME="Baluarte OS %s"\nVERSION_ID=%s\n' "$version" "$version")" \
   --output "$work/esp/EFI/Linux/baluarte_$version.efi" > /dev/null
