@@ -1,2 +1,3 @@
 enable cell.service
 enable systemd-boot-check-no-failures.service
+enable trial.timer

@@ -8,8 +8,10 @@ import base64
 import os
 import random
 import shutil
+import signal
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
@@ -19,6 +21,8 @@ FIRMWARE = [
     ("/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd"),
     ("/usr/share/edk2/x64/OVMF_CODE.4m.fd", "/usr/share/edk2/x64/OVMF_VARS.4m.fd"),
 ]
+# Being told to stop must not leave a virtual machine running or its disks behind.
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
 HOST_CID = 2
 PORT = "org.baluarte.probe"
 END = "PROBE-END"
@@ -67,7 +71,8 @@ def firmware(temp):
 
 def second_disk(files, temp):
     disk = temp / "files.img"
-    subprocess.run(["mke2fs", "-q", "-t", "ext4", "-d", files, disk, "64M"], check=True)
+    size = sum(file.stat().st_size for file in Path(files).rglob("*")) // 2**20 + 64
+    subprocess.run(["mke2fs", "-q", "-t", "ext4", "-d", files, disk, f"{size}M"], check=True, stdout=subprocess.DEVNULL)
     return ["-drive", f"if=none,id=files,format=raw,readonly=on,file={disk}", "-device", "virtio-blk-pci,drive=files"]
 
 
@@ -100,8 +105,26 @@ def wait_output(port, process, start, timeout):
     return output.split(END)[0]
 
 
-def boot(image, command="true", memory=1024, cpus=2, timeout=120, disk_format="raw", kernel=None, files=None):
+def written_disk(image, log):
+    """A disk that keeps what the guest writes, and with `log` also records every write and flush in order."""
+    disk = "disk"
+    nodes = ["-blockdev", f"driver=file,node-name=file,filename={image}",
+             "-blockdev", f"driver=raw,node-name={disk},file=file"]  # fmt: skip
+    if log:
+        disk = "logged"
+        nodes += ["-blockdev", f"driver=file,node-name=log,filename={log}",
+                  "-blockdev", f"driver=blklogwrites,node-name={disk},file=disk,log=log"]  # fmt: skip
+    return [*nodes, "-device", f"virtio-blk-pci,drive={disk},bootindex=1"]
+
+
+def boot(
+    image, command="true", memory=1024, cpus=2, timeout=120, disk_format="raw", kernel=None, files=None,
+    keep=False, log=None,
+):  # fmt: skip
     """Boots a throwaway copy of `image`, runs `command` in it and returns a Result.
+
+    With `keep`, the raw image itself is written to. The command runs again after every restart of the guest,
+    and the machine is only taken away when one of its runs comes to the end.
 
     `files` is a folder that the guest finds, read-only and without its mount, on its second disk, /dev/vdb.
     With `kernel`, a pair of file and command line, QEMU loads that kernel itself and there is no firmware.
@@ -123,8 +146,10 @@ def boot(image, command="true", memory=1024, cpus=2, timeout=120, disk_format="r
             "qemu-system-x86_64", "-name", "baluarte-lab", "-machine", "q35,accel=kvm", "-cpu", "host",
             "-m", str(memory), "-smp", str(cpus), "-nodefaults", "-no-user-config", "-display", "none",
             *start_from,
-            "-drive", f"if=none,id=disk,format={disk_format},snapshot=on,file={image}",
-            "-device", "virtio-blk-pci,drive=disk,bootindex=1",
+            *(written_disk(image, log) if keep else
+              ("-drive", f"if=none,id=disk,format={disk_format},snapshot=on,file={image}",
+               "-device", "virtio-blk-pci,drive=disk,bootindex=1")),
+            "-device", "i6300esb", "-action", "watchdog=reset",
             "-device", "virtio-rng-pci",
             # A network that answers DHCP and leads nowhere: without one, some systems wait minutes for it.
             "-nic", "user,model=virtio-net-pci,restrict=on",

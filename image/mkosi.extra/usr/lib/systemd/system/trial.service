@@ -1,0 +1,10 @@
+# systemd marks a version as good once boot-complete.target is reached. When it is not, nothing else would
+# happen: neither a failed service nor a missing one restarts the machine. After three restarts the boot
+# loader returns to the version that worked.
+[Unit]
+Description=Restart unless this version has proved itself
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'case "$(/usr/lib/systemd/systemd-bless-boot status)" in good|clean|bad) ;; *) systemctl --force reboot ;; esac'

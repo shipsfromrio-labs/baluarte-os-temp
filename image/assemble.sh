@@ -20,6 +20,9 @@ bytes=$(stat -c %s "$root")
 target="verity 1 PARTUUID=$root_uuid PARTUUID=$verity_uuid 4096 4096 $((bytes / 4096)) 1 sha256 $hash $salt 1 panic_on_corruption"
 cmdline="dm-mod.create=\"root,,,ro,0 $((bytes / 512)) $target\" dm-mod.waitfor=PARTUUID=$root_uuid,PARTUUID=$verity_uuid"
 cmdline+=" root=/dev/dm-0 ro rootfstype=erofs init=/usr/lib/systemd/systemd console=ttyS0 quiet systemd.crash_action=reboot systemd.volatile=state systemd.show_status=error"
+# systemd reads new mounts at most 5 times a second, and then pauses for the rest of it. Services with
+# credentials alone reach that at boot, and /var waited 0.85 s. The kernel hands unknown words to systemd.
+cmdline+=" SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST=100"
 
 work=$(mktemp -d)
 trap 'rm -r "$work"' EXIT

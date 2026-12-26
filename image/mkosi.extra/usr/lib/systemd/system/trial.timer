@@ -1,0 +1,12 @@
+[Unit]
+Description=Time a new version has to prove itself
+DefaultDependencies=no
+# The boot loader sets this only while it counts the attempts of a version.
+ConditionPathExists=/sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+
+[Timer]
+OnBootSec=1min
+AccuracySec=1s
+
+[Install]
+WantedBy=sysinit.target
