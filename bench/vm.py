@@ -119,7 +119,7 @@ def written_disk(image, log):
 
 def boot(
     image, command="true", memory=1024, cpus=2, timeout=120, disk_format="raw", kernel=None, files=None,
-    keep=False, log=None,
+    disks=(), keep=False, log=None,
 ):  # fmt: skip
     """Boots a throwaway copy of `image`, runs `command` in it and returns a Result.
 
@@ -127,6 +127,7 @@ def boot(
     and the machine is only taken away when one of its runs comes to the end.
 
     `files` is a folder that the guest finds, read-only and without its mount, on its second disk, /dev/vdb.
+    `disks` are raw files that it may write to; they come after that one.
     With `kernel`, a pair of file and command line, QEMU loads that kernel itself and there is no firmware.
     """
     listener = socket.socket(socket.AF_VSOCK, socket.SOCK_STREAM)
@@ -163,6 +164,9 @@ def boot(
                         PROBE.format(command=encoded, port=PORT, end=END)),
             *credential("systemd.unit-dropin.multi-user.target", "[Unit]\nWants=baluarte-probe.service\n"),
             *(second_disk(files, temp) if files else ()),
+            *(word for number, disk in enumerate(disks) for word in (
+                "-drive", f"if=none,id=extra{number},format=raw,file={disk}",
+                "-device", f"virtio-blk-pci,drive=extra{number}")),
         ]  # fmt: skip
         start = time.monotonic()
         process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
