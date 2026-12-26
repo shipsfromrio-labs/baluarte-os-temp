@@ -56,6 +56,8 @@ jobs:
       - name: The sandbox holds
         run: |
           cargo build --release --locked --bins --examples
+          docker run --rm "$(docker images --quiet baluarte-builder | head -n 1)" cat /usr/bin/bwrap > target/bwrap
+          chmod +x target/bwrap
           python3 cell/test_vm.py image/out/baluarte.raw
       - run: python3 image/test_update.py image/out/baluarte.raw image/out2/update
       - run: python3 image/test_powercut.py image/out/baluarte.raw image/out2/update --cuts 60 --seed "$GITHUB_RUN_NUMBER"

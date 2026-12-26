@@ -1,11 +1,11 @@
 # The tools that build the image, from the same dated snapshot as the image itself. Only one server keeps old
-# snapshots, and it stops answering at times.
+# snapshots, and it stops answering at times. bubblewrap is here to be measured beside our own sandbox.
 FROM archlinux@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334
 ARG SNAPSHOT
 RUN echo "Server = https://archive.archlinux.org/repos/$SNAPSHOT/\$repo/os/\$arch" > /etc/pacman.d/mirrorlist \
  && install() { pacman -Syyuu --noconfirm --needed --disable-download-timeout "$@"; } \
  && set -- \
-      arch-install-scripts base-devel bc btrfs-progs cpio cryptsetup dosfstools e2fsprogs erofs-utils git mtools musl openssl \
+      arch-install-scripts base-devel bc btrfs-progs bubblewrap cpio cryptsetup dosfstools e2fsprogs erofs-utils git mtools musl openssl \
       python python-cryptography python-pefile rust rust-musl sbsigntools squashfs-tools systemd systemd-ukify zstd \
  && { install "$@" || { sleep 20; install "$@"; } || { sleep 60; install "$@"; }; } \
  && pacman -Scc --noconfirm

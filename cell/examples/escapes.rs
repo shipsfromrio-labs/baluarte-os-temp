@@ -4,7 +4,7 @@
 //! ```text
 //! escapes attempts FILE     every attempt must work outside and fail inside
 //! escapes orphans CALLS     nothing survives a call that leaves two processes behind
-//! escapes cost CALLS        what a cell adds to the shortest command
+//! escapes cost CALLS        what a cell adds to the shortest command, and bubblewrap, if `bwrap` lies beside this
 //! escapes parts CALLS       what the kernel takes for each namespace of a cell, alone and all together
 //! ```
 //!
@@ -221,6 +221,12 @@ fn orphans(calls: u32) -> io::Result<()> {
     if left + groups == 0 { Ok(()) } else { Err(io::Error::other("a call left something behind")) }
 }
 
+/// What bubblewrap needs to be told to build the nearest thing to the cell of `cost`. It has no list of refused
+/// system calls, no Landlock and no report, so it does less.
+const BUBBLEWRAP: &str = "--unshare-user --unshare-pid --unshare-ipc --unshare-net --uid 1000 --gid 1000 --die-with-parent \
+    --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 --proc /proc \
+    --dev /dev --tmpfs /tmp --bind /srv/work /srv/work --chdir /srv/work -- /usr/bin/true";
+
 fn cost(calls: usize) -> io::Result<()> {
     let mut victim = stage()?;
     let bare = ["/usr/bin/true"];
@@ -228,12 +234,22 @@ fn cost(calls: usize) -> io::Result<()> {
     let limited =
         ["/srv/bin/cell", "--policy", "/srv/policy.toml", "--cgroup", "/sys/fs/cgroup/cells", "--", "/usr/bin/true"];
     fs::write("/srv/policy.toml", POLICY.replace("memory_mib = 128\nprocesses = 64\n", ""))?;
-    let mut times: [Vec<(f64, f64)>; 3] = Default::default();
+    let mut kinds =
+        vec![("true", bare.to_vec()), ("cell true", cell.to_vec()), ("cell true, cgroup", limited.to_vec())];
+    let rival = env::current_exe()?.with_file_name("bwrap");
+    if rival.exists() {
+        fs::copy(rival, "/srv/bin/bwrap")?;
+        kinds.push(("bubblewrap true", ["/srv/bin/bwrap"].into_iter().chain(BUBBLEWRAP.split_whitespace()).collect()));
+    }
+    let mut times = vec![Vec::new(); kinds.len()];
     for _ in 0..calls {
-        for (kind, line) in [&bare[..], &cell, &limited].into_iter().enumerate() {
+        for ((name, line), times) in kinds.iter().zip(&mut times) {
             let (start, used) = (Instant::now(), children_cpu());
-            Command::new(line[0]).args(&line[1..]).status()?;
-            times[kind].push((start.elapsed().as_secs_f64() * 1000.0, (children_cpu() - used) * 1000.0));
+            let status = Command::new(line[0]).args(&line[1..]).status()?;
+            times.push((start.elapsed().as_secs_f64() * 1000.0, (children_cpu() - used) * 1000.0));
+            if !status.success() {
+                return Err(io::Error::other(format!("{name}: {status}")));
+            }
         }
     }
     let quiet = ["--policy", "/srv/policy.toml", "--report", "/srv/report", "--", "/usr/bin/true"];
@@ -244,7 +260,7 @@ fn cost(calls: usize) -> io::Result<()> {
     if !report.contains(r#""refused":[]"#) {
         return Err(io::Error::other(format!("a command that wants nothing was refused something: {report}")));
     }
-    for (name, times) in ["true", "cell true", "cell true, cgroup"].into_iter().zip(times) {
+    for ((name, _), times) in kinds.into_iter().zip(times) {
         print_medians(name, times);
     }
     Ok(())
