@@ -26,6 +26,9 @@ cmdline+=" SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST=100"
 # systemd asks the console what terminal it is, and then how large, and waits 333 ms for each answer. Nobody
 # sits at a serial port to give one. A terminal called dumb is not asked. And nobody can log in there.
 cmdline+=" TERM=dumb systemd.getty_auto=no"
+# Once ACPI has named the PCI buses, the kernel still looks for a device on each of the other 255 there can be. In a
+# virtual machine that is 8,160 questions to the host, about 0.2 s, for firmware that hides a bus.
+cmdline+=" pci=lastbus=0"
 
 work=$(mktemp -d)
 trap 'rm -r "$work"' EXIT
