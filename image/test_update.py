@@ -18,7 +18,7 @@ import vm  # noqa: E402
 # loses the counter in its name when it is kept, and restarts after a minute when it is not. An empty list
 # means that the machine is already on its way down.
 GUEST = """. /etc/os-release
-now() {{ echo "$IMAGE_VERSION: "$(find /efi/EFI/Linux -name "*.efi" -not -empty -printf "%f\\n" | sort); }}
+now() {{ echo "$IMAGE_VERSION: "$(find /efi/EFI/Linux -name "baluarte_*.efi" -not -empty -printf "%f\\n" | sort); }}
 now
 case $(now) in
   *{new}*)
