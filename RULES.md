@@ -50,4 +50,4 @@ welcome work.
 - The agent's job holds the Claude credential and has network access. Trusted briefs (rules 4 and 5)
   lower the risk of a stolen credential; they do not remove it. The credential must be one that can be
   revoked alone and that has its own spending limit.
-- The engine's own tests run in CI, but the workflows have not run on GitHub yet.
+- The engine's own tests run in CI, but `agent.yml` and `dispatch.yml` have not run on GitHub yet.

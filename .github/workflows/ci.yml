@@ -47,6 +47,8 @@ jobs:
           sudo chmod 666 /dev/vhost-vsock
       - run: image/build.sh
       - run: OUT=out2 VERSION=9999 image/build.sh
+      - name: Say what came out, to compare with the runs of other machines
+        run: sha256sum kernel/out/vmlinuz target/image/x86_64-unknown-linux-musl/release/cell image/out/baluarte.raw
       - run: python3 image/test_boot.py image/out/baluarte.raw
       - name: The sandbox holds
         run: |

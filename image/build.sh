@@ -8,7 +8,8 @@ snapshot=$(cat snapshot)
 builder=baluarte-builder:${snapshot//\//-}
 docker build --quiet --build-arg SNAPSHOT="$snapshot" --tag "$builder" builder > /dev/null
 export VERSION=${VERSION:-${snapshot//\//.}} OUT=${OUT:-out}
-mkdir -p "$OUT" cache
+# The container writes as root. A folder that already exists stays with the user, who also builds in ../target.
+mkdir -p "$OUT" cache ../target
 run() {
   docker run --rm --privileged --cpus "${BUILD_CPUS:-4}" --volume "$PWD/..:/work" \
     --env VERSION --env OUT --env CARGO_HOME=/work/image/cache/cargo --workdir /work/image "$builder" "$@"
