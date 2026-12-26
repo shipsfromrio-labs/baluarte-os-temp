@@ -1,6 +1,6 @@
 """Tests the cell inside our own system. Usage: test_vm.py <image> [vmlinuz] [attempts|orphans|cost|parts ...]
 
-Build first: cargo build --release --bins --examples
+Build first: image/build.sh, whose cell is the one tested, and cargo build --release --examples
 With target/bwrap, `cost` measures bubblewrap beside the cell; image/builder has one.
 With `vmlinuz`, the kernel starts without firmware, using the command line that image/assemble.sh wrote.
 """
@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "bench"))
 import vm  # noqa: E402
 
+# Not the one that cargo makes for this machine: that one looks for its libraries at every start.
+SHIPPED = "target/image/x86_64-unknown-linux-musl/release/cell"
 RUNS = {
     "attempts": "attempts /run/files/escapes.toml",
     "orphans": "orphans 200",
@@ -27,7 +29,7 @@ if rest and rest[0] not in RUNS:
     kernel = (rest.pop(0), Path(image).with_name("cmdline").read_text().strip())
 
 with tempfile.TemporaryDirectory() as folder:
-    for file in ("target/release/cell", "target/release/examples/escapes", "cell/escapes.toml"):
+    for file in (SHIPPED, "target/release/examples/escapes", "cell/escapes.toml"):
         shutil.copy(ROOT / file, folder)
     if (ROOT / "target/bwrap").exists():
         shutil.copy(ROOT / "target/bwrap", folder)

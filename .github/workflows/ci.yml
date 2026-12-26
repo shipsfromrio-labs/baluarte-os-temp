@@ -55,7 +55,7 @@ jobs:
       - run: python3 image/test_boot.py image/out/baluarte.raw
       - name: The sandbox holds
         run: |
-          cargo build --release --locked --bins --examples
+          cargo build --release --locked --examples
           docker run --rm "$(docker images --quiet baluarte-builder | head -n 1)" cat /usr/bin/bwrap > target/bwrap
           chmod +x target/bwrap
           python3 cell/test_vm.py image/out/baluarte.raw
