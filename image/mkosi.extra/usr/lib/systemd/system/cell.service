@@ -1,5 +1,6 @@
 [Unit]
 Description=Room for cells: a control group, and a record of what they refuse
+Before=boot-complete.target
 
 [Service]
 Type=oneshot
@@ -8,3 +9,4 @@ ExecStart=/usr/bin/cell --prepare /sys/fs/cgroup/cells
 
 [Install]
 WantedBy=multi-user.target
+RequiredBy=boot-complete.target

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Joins the kernel and the verified system into one bootable disk, image/out/baluarte.raw.
+# Joins the kernel and the verified system into one bootable disk, baluarte.raw, and into the files of an
+# update, update/. Both go to image/$OUT.
 # Runs inside the image builder; see image/build.sh.
 #
 # The kernel opens the system by itself: its command line carries the dm-verity table, so there is no
@@ -7,18 +8,18 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-version=$(tr / . < snapshot)
-root=out/system.root.raw verity=out/system.verity.raw
-hash=$(cat out/system.roothash)
+version=$VERSION out=$PWD/$OUT
+root=$out/system.root.raw verity=$out/system.verity.raw
+hash=$(cat "$out/system.roothash")
 uuid() { sed -E 's/(.{8})(.{4})(.{4})(.{4})(.{12})/\1-\2-\3-\4-\5/' <<< "$1"; }
 root_uuid=$(uuid "${hash:0:32}")
 verity_uuid=$(uuid "${hash:32:32}")
 salt=$(veritysetup dump "$verity" | awk '$1 == "Salt:" { print $2 }')
 bytes=$(stat -c %s "$root")
 
-target="verity 1 PARTUUID=$root_uuid PARTUUID=$verity_uuid 4096 4096 $((bytes / 4096)) 1 sha256 $hash $salt"
+target="verity 1 PARTUUID=$root_uuid PARTUUID=$verity_uuid 4096 4096 $((bytes / 4096)) 1 sha256 $hash $salt 1 panic_on_corruption"
 cmdline="dm-mod.create=\"root,,,ro,0 $((bytes / 512)) $target\" dm-mod.waitfor=PARTUUID=$root_uuid,PARTUUID=$verity_uuid"
-cmdline+=" root=/dev/dm-0 ro rootfstype=erofs init=/usr/lib/systemd/systemd console=ttyS0 quiet systemd.volatile=state systemd.show_status=error"
+cmdline+=" root=/dev/dm-0 ro rootfstype=erofs init=/usr/lib/systemd/systemd console=ttyS0 quiet systemd.crash_action=reboot systemd.volatile=state systemd.show_status=error"
 
 work=$(mktemp -d)
 trap 'rm -r "$work"' EXIT
@@ -36,16 +37,23 @@ hashes=$'Type=root-verity\nSizeMinBytes=16M\nSizeMaxBytes=16M'
 partition 10-a "$system
 Label=baluarte_$version
 UUID=$root_uuid
-CopyBlocks=$PWD/$root"
+CopyBlocks=$root"
 partition 11-a-verity "$hashes
 Label=baluarte_$version
 UUID=$verity_uuid
-CopyBlocks=$PWD/$verity"
+CopyBlocks=$verity"
 # systemd-sysupdate takes a partition with this label for a free slot.
 partition 20-b "$system"$'\nLabel=_empty'
 partition 21-b-verity "$hashes"$'\nLabel=_empty'
 
-rm -f out/baluarte.raw
+rm -f "$out/baluarte.raw"
 SOURCE_DATE_EPOCH=$(date -ud "$(cat snapshot)" +%s) systemd-repart --empty=create --size=auto --dry-run=no \
-  --offline=yes --seed="$root_uuid" --definitions="$work/definitions" --copy-source="$work" out/baluarte.raw > /dev/null
-echo "$cmdline" > out/cmdline
+  --offline=yes --seed="$root_uuid" --definitions="$work/definitions" --copy-source="$work" "$out/baluarte.raw" > /dev/null
+echo "$cmdline" > "$out/cmdline"
+
+# The names tell systemd-sysupdate the version and the partition UUID; see sysupdate.d in mkosi.extra.
+rm -rf "$out/update"
+mkdir "$out/update"
+ln "$root" "$out/update/baluarte_${version}_$root_uuid.root.raw"
+ln "$verity" "$out/update/baluarte_${version}_$verity_uuid.verity.raw"
+cp "$work/esp/EFI/Linux/baluarte_$version.efi" "$out/update/"

@@ -1,0 +1,14 @@
+[Transfer]
+ProtectVersion=%A
+
+[Source]
+Type=regular-file
+Path=/run/update
+MatchPattern=baluarte_@v_@u.root.raw
+
+[Target]
+Type=partition
+Path=auto
+MatchPattern=baluarte_@v
+MatchPartitionType=root
+ReadOnly=1

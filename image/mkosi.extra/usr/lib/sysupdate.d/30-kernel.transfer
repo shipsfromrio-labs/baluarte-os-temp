@@ -1,0 +1,18 @@
+[Transfer]
+ProtectVersion=%A
+
+[Source]
+Type=regular-file
+Path=/run/update
+MatchPattern=baluarte_@v.efi
+
+[Target]
+Type=regular-file
+Path=/EFI/Linux
+PathRelativeTo=esp
+MatchPattern=baluarte_@v+@l-@d.efi baluarte_@v+@l.efi baluarte_@v.efi
+Mode=0644
+# The boot loader gives a new version three chances to report that it works.
+TriesLeft=3
+TriesDone=0
+InstancesMax=2

@@ -7,7 +7,6 @@ systemctl mask systemd-keyring-setup.service modprobe@.service systemd-modules-l
 systemctl mask getty@.service systemd-vconsole-setup.service
 # An empty file asks for a new identity at every boot. "uninitialized" would also redo the first boot.
 : > /etc/machine-id
-systemctl enable cell.service
 # People with home directories, the user database and containers without root.
 systemctl mask systemd-homed.service systemd-homed-activate.service systemd-userdbd.service systemd-userdbd.socket \
   systemd-userdb-load-credentials.service systemd-nsresourced.service systemd-nsresourced.socket
