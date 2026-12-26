@@ -1,0 +1,4 @@
+NAME="Baluarte OS"
+PRETTY_NAME="Baluarte OS"
+ID=baluarte
+ID_LIKE=arch

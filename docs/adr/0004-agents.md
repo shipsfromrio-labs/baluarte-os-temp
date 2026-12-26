@@ -22,6 +22,20 @@ the same files read again, a full copy of the repository per agent, processes le
 7. Agents come before interactive users for CPU and memory. Console, SSH and recovery keep a reserved
    share.
 
+## What building the sandbox showed
+
+`cell/` is points 2 and 3, and part of 1. Three things were not obvious:
+
+- Landlock does not see a program run through the dynamic loader or from a memory file. Folders the command
+  can write are therefore mounted `noexec`, and memory files are never programs (`vm.memfd_noexec`).
+- Landlock refuses in silence, but the kernel has trace events for it. That is how a refusal of a file or a
+  port gets its line in the report, without the audit system.
+- A call leaves nothing behind because its first process is the init of a PID namespace, not because
+  someone looks for leftovers.
+
+Still missing: a session manager that owns the control group, a resolver for policies that allow the
+network, and the credentials broker.
+
 ## Order
 
 The per-call sandbox (T09) comes first. The scheduler comes later and starts by tuning the kernel's own

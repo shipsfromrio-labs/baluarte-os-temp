@@ -8,6 +8,8 @@ Status: proposed.
    vulnerability demands one and it has been sent upstream.
 2. What we write is Rust. Programs loaded into the kernel are eBPF under a GPL-compatible licence, which
    the kernel requires for schedulers.
+   The tools that build, boot and measure the image are Python and shell: they run on the build machine
+   and are not part of the system.
 3. A part is written in [Guizo](https://github.com/cfigueiroa/guizo), with a machine-checked proof, when
    all three are true:
    - it is small and its correctness fits in one paragraph;

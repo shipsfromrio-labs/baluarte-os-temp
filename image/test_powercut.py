@@ -1,4 +1,6 @@
-"""Cuts the power during an update, many times. Usage: test_powercut.py <image> <update> [cuts] [seed]
+"""Cuts the power during an update, many times.
+
+Usage: test_powercut.py <image> <update> [--cuts 300] [--seed 0] [--jobs 2] [--log FILE] [--only NUMBER]
 
 One update runs from start to end, up to the point where the new version is kept, while QEMU records every
 write and every flush. Each cut then rebuilds the disk as a power cut may leave it: everything before some
@@ -6,8 +8,10 @@ flush is there, and of the writes after it any part may be missing, the last one
 boot from that disk, and must then still be able to update.
 
 QEMU's record is what the guest sent, so this also covers what the boot loader and the firmware write.
+With --log the record is kept, and used again if it is there: then --only repeats one cut exactly.
 """
 
+import argparse
 import random
 import struct
 import sys
@@ -67,48 +71,65 @@ def interesting(log):
     return [index for index, (_, length, _, _) in enumerate(log) if 0 < length <= 8 * SECTOR]
 
 
-def main(image, update, cuts=300, seed=0):
+def record(image, update, command, log_file, disk):
+    """Runs one whole update and writes down everything that reaches the disk."""
+    copy_disk(image, disk)
+    log_file.touch()
+    output = vm.boot(disk, command + "sync", files=update, keep=True, log=log_file, timeout=600).output
+    disk.unlink()
+    assert output.strip().splitlines()[-1].startswith(version(update)), output
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("image", type=Path)
+    parser.add_argument("update", type=Path)
+    parser.add_argument("--cuts", type=int, default=300)
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--jobs", type=int, default=2)
+    parser.add_argument("--log", type=Path)
+    parser.add_argument("--only", type=int)
+    options = parser.parse_args()
+    image, update = options.image, options.update
     new, command = version(update), GUEST.format(new=version(update))
+
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
-        disk, log_file = folder / "disk.raw", folder / "writes"
-        copy_disk(image, disk)
-        log_file.touch()
-        whole = vm.boot(disk, command + "sync", files=update, keep=True, log=log_file, timeout=400)
-        assert whole.output.strip().splitlines()[-1].startswith(new), whole.output
-        disk.unlink()
+        log_file = options.log or folder / "writes"
+        if not log_file.exists():
+            record(image, update, command, log_file, folder / "disk.raw")
         log = entries(log_file)
         flushes = sum(1 for entry in log if entry[2] & FLUSH)
         print(f"{len(log)} entries, {flushes} of them flushes, {len(interesting(log))} small writes", flush=True)
 
         def one(number):
-            chance = random.Random(f"{seed} {number}")
+            chance = random.Random(f"{options.seed} {number}")
             # Half of the cuts fall anywhere, and half next to a small write, where the damage would be.
             cut = chance.randrange(1, len(log)) if number % 2 else chance.choice(interesting(log)) + 1
             chance.keep = chance.choice([0, 0.5, 0.9])
             disk = folder / f"{number}.raw"
             try:
                 rebuild(image, log, log_file, cut, chance, disk)
-                output = vm.boot(disk, command, files=update, keep=True, timeout=300).output.strip().splitlines()
+                output = vm.boot(disk, command, files=update, keep=True, timeout=600).output.strip().splitlines()
                 first, last = output[0].split(":")[0], output[-1]
                 right = last.startswith(new) and f"baluarte_{new}.efi" in last
-                return f"booted {first}, then updated" if right else f"WRONG after cut {cut}: {output}"
+                return f"booted {first}, then updated" if right else "WRONG", cut, "\n".join(output)
             except vm.BootFailed as error:
-                return f"WRONG after cut {cut}: {error}"
+                return "WRONG", cut, str(error)
             finally:
                 disk.unlink(missing_ok=True)
 
-        with ThreadPoolExecutor(2) as pool:
-            results = Counter()
-            for number, result in enumerate(pool.map(one, range(cuts))):
-                results[result.split(" after cut")[0]] += 1
-                if result.startswith("WRONG"):
-                    print(f"{number}: {result}", flush=True)
+        numbers = range(options.cuts) if options.only is None else [options.only]
+        results = Counter()
+        with ThreadPoolExecutor(options.jobs) as pool:
+            for number, (result, cut, detail) in zip(numbers, pool.map(one, numbers), strict=True):
+                results[result] += 1
+                if result == "WRONG" or options.only is not None:
+                    print(f"cut {number}, after entry {cut}: {result}\n{detail}\n", flush=True)
         for result, times in results.most_common():
             print(f"{times:>5} {result}")
         return results["WRONG"]
 
 
 if __name__ == "__main__":
-    image, update, *numbers = sys.argv[1:]
-    sys.exit(main(Path(image), Path(update), *map(int, numbers)) > 0)
+    sys.exit(main() > 0)

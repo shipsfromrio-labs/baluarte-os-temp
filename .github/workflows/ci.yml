@@ -53,4 +53,4 @@ jobs:
           cargo build --release --locked --bins --examples
           python3 cell/test_vm.py image/out/baluarte.raw
       - run: python3 image/test_update.py image/out/baluarte.raw image/out2/update
-      - run: python3 image/test_powercut.py image/out/baluarte.raw image/out2/update 60 "$GITHUB_RUN_NUMBER"
+      - run: python3 image/test_powercut.py image/out/baluarte.raw image/out2/update --cuts 60 --seed "$GITHUB_RUN_NUMBER"

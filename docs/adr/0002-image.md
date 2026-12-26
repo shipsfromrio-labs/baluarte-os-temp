@@ -16,6 +16,19 @@ Status: proposed.
 6. systemd is the init. Its boot counting, sysupdate and unit sandboxing are the parts we would
    otherwise have to write.
 
+## How it is built
+
+- **No initrd.** The kernel opens the system itself: its command line carries the dm-verity table
+  (`dm-mod.create=`). The command line is inside the kernel image, so one signature covers the kernel and,
+  through the root hash, every block of the system. There is no second system to build, sign and update.
+- **A changed block stops the machine.** dm-verity panics, the kernel restarts after 5 seconds, and the
+  attempt counts against that version.
+- **systemd-sysupdate writes the free slot**, the kernel image last. systemd-boot counts three attempts.
+  A version is kept when the whole system came up without a failed service; `trial.timer` restarts a
+  version that has not proved itself after one minute, because systemd alone does nothing in that case.
+- Two watchdogs of QEMU restart a machine that hangs after systemd has started. Between the boot loader
+  and that moment nothing watches: a kernel that hangs there needs the host.
+
 ## Lessons kept
 
 On a cloud machine with a legacy BIOS, GRUB saw only the boot disk, so a second slot on another disk

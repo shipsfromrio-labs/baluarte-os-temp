@@ -27,7 +27,8 @@ case $(now) in
     done
     now ;;
   *) mkdir /run/update && mount -o ro /dev/vdb /run/update &&
-     /usr/lib/systemd/systemd-sysupdate update --reboot 2>&1 && sleep infinity ;;
+     systemctl start update.service && systemctl reboot && sleep 60
+     journalctl --unit update.service --output cat ;;
 esac
 """
 

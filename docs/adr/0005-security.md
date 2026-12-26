@@ -21,6 +21,12 @@ the way out. Since 2025 the coding agent itself is used to look for secrets.
 6. The project's own engine follows the same rules: see RULES.md. A public repository written by agents is
    a target from its first day.
 
+## Controls turned off
+
+| Control | Cost measured | Why the loss is acceptable | Until |
+| --- | --- | --- | --- |
+| Clear memory when it is freed (`INIT_ON_FREE`) | 21 of the 28 seconds of CPU of a boot with 1 GiB, in a virtual machine inside another; and every machine takes all its memory from the host at once | memory is still cleared before each use (`INIT_ON_ALLOC`), so old contents are not handed out | the owner's review |
+
 ## Alternatives
 
 - SELinux with a complete policy: more precise and proven, and a policy for a system without fixed
