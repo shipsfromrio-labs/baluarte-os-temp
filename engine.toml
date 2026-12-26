@@ -29,7 +29,7 @@ automerge = true
 
 [paths]
 # May be merged without the owner once the gate passes, from step 2 on.
-open = ["cell/", "image/", "kernel/", "bench/", "proofs/", "docs/notes/", "Cargo.toml", "Cargo.lock"]
+open = ["cell/", "clock/", "image/", "kernel/", "bench/", "proofs/", "docs/notes/", "Cargo.toml", "Cargo.lock"]
 # May be proposed by an agent; only the owner merges.
 owner = ["docs/adr/", "docs/borrowed.md", "scoreboard.toml", "backlog.toml", "kernel/security.config", "README.md"]
 # Everything else is refused.

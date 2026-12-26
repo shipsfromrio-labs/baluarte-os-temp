@@ -37,7 +37,7 @@ ExecStart=/bin/sh
 StandardInput=socket
 StandardOutput=socket
 """
-ASK = b"head -c 16 /dev/urandom | od -An -tx1 | tr -d ' '; date +%s; exit\n"
+ASK = b"head -c 16 /dev/urandom | od -An -tx1 | tr -d ' '; date +%s.%N; exit\n"
 
 
 def arguments(image, memory, folder, ram, shared, cid, notify, extra):
@@ -196,15 +196,15 @@ def main():
                 answers.append(ask(cid))
                 times.append((time.monotonic() - start) * 1000)
                 memory.append(private_mib(process))
-                drift.append(abs(time.time() - int(answers[-1][1])))
+                drift.append(abs(time.time() - float(answers[-1][1])))
 
     times.sort()
     print(f"clone to first command: median {statistics.median(times):.0f} ms, {times[0]:.0f} to {times[-1]:.0f}")
     print(f"memory of one more clone: {statistics.median(memory):.0f} MiB")
     repeated = len(answers) - len({answer[0] for answer in answers})
     print(f"clones with the same random bytes as another: {repeated}")
-    print(f"clock of a clone, at worst: {max(drift):.0f} s wrong")
-    return 1 if repeated or max(drift) > 2 else 0
+    print(f"clock of a clone, at worst: {max(drift) * 1000:.0f} ms wrong")
+    return 1 if repeated or max(drift) > 0.25 else 0
 
 
 if __name__ == "__main__":

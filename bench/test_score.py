@@ -1,0 +1,46 @@
+import tomllib
+import unittest
+
+import score
+
+MEDIANS = {
+    "ready_ms": (3000, 9000),
+    "ready_cpu_ms": (3000, 9000),
+    "memory_mib": (200, 300),
+    "spawn_cpu_us": (750, 760),
+}
+MACHINE = " 8000000 image/out/update/a.efi\n100000000 image/out/update/b.raw\n400000000 rivals/other.qcow2\n508000000 total\n"
+
+
+def compared():
+    lines = []
+    for metric, (ours, theirs) in MEDIANS.items():
+        low, verdict = (-5, "tie") if metric == "spawn_cpu_us" else (90, "worse")
+        rival = {"metric": metric, "name": "other", "median": theirs, "low": low, "high": theirs - ours}
+        lines += [{"metric": metric, "name": "ours", "median": ours + 0.4}, rival | {"verdict": verdict}]
+    return {"rounds": [{}] * 10, "summary": lines}
+
+
+class Score(unittest.TestCase):
+    def setUp(self):
+        self.rows = score.rows(compared(), {"other": {"bytes": 342_000_000}}, MACHINE)
+
+    def test_our_size_counts_our_files_and_theirs_what_they_publish(self):
+        size = self.rows[-1]
+        self.assertEqual((size["metric"], size["ours"], size["rivals"]), ("size", 108, {"other": {"is": 342}}))
+
+    def test_the_tables_are_valid_and_carry_the_run(self):
+        text = "\n\n".join(score.table(row, "https://example.org/1", "2026-12-26", 10) for row in self.rows)
+        results = tomllib.loads(text)["result"]
+        self.assertEqual([result["metric"] for result in results], ["boot", "boot-cpu", "memory", "spawn", "size"])
+        self.assertEqual(results[0]["rivals"]["other"], {"is": 9000, "from": 90, "to": 6000})
+        self.assertTrue(all(result["run"] == "https://example.org/1" for result in results))
+
+    def test_a_tie_is_called_one(self):
+        lines = score.markdown(self.rows).splitlines()
+        self.assertIn("a tie", next(line for line in lines if "short process" in line))
+        self.assertNotIn("a tie", next(line for line in lines if "Memory" in line))
+
+
+if __name__ == "__main__":
+    unittest.main()

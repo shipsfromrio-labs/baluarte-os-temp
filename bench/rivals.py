@@ -44,17 +44,18 @@ def locate(rival):
 def download(url, expected, target):
     digest = hashlib.new("sha512" if len(expected) == 128 else "sha256")
     unpack = lzma.LZMADecompressor().decompress if url.endswith(".xz") else bytes
-    partial = target.with_suffix(".partial")
+    partial, size = target.with_suffix(".partial"), 0
     with request(url) as response, partial.open("wb") as file:
         modified = response.headers["Last-Modified"]
         while block := response.read(1 << 20):
             digest.update(block)
+            size += len(block)
             file.write(unpack(block))
     if digest.hexdigest() != expected:
         partial.unlink()
         raise SystemExit(f"{url}: the content does not match the published sum")
     partial.rename(target)
-    return modified
+    return modified, size
 
 
 if __name__ == "__main__":
@@ -62,7 +63,8 @@ if __name__ == "__main__":
     rivals = tomllib.loads(Path(__file__).with_name("rivals.toml").read_text(encoding="utf-8"))
     for name in sys.argv[2:] or rivals:
         url, expected = locate(rivals[name])
-        modified = download(url, expected, folder / f"{name}.qcow2")
-        record = {"url": url, "sum": expected, "published": modified, "fetched": datetime.now(UTC).isoformat()}
+        modified, size = download(url, expected, folder / f"{name}.qcow2")
+        record = {"url": url, "bytes": size, "sum": expected, "published": modified}
+        record["fetched"] = datetime.now(UTC).isoformat()
         (folder / f"{name}.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
         print(name, modified, flush=True)
