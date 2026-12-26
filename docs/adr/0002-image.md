@@ -28,6 +28,10 @@ Status: proposed.
   version that has not proved itself after one minute, because systemd alone does nothing in that case.
 - Two watchdogs of QEMU restart a machine that hangs after systemd has started. Between the boot loader
   and that moment nothing watches: a kernel that hangs there needs the host.
+- **The boot partition is the weak spot.** UEFI reads only FAT, which has no journal and no checksum. Every
+  update clears what an interrupted one left, and `fsck` repairs the partition before each mount.
+  `image/test_powercut.py` found each of these needs, listed in
+  [the notes](../notes/2026-12-26-prototype.md#updates-and-power-cuts).
 
 ## Lessons kept
 
