@@ -124,5 +124,5 @@ id = "T12"
 title = "Track known vulnerabilities in the published image"
 who = "agent"
 depends = ["T06"]
-goal = "The metric `exposure`: a daily job that lists the vulnerabilities of the image's packages and how long each fix has been available."
+goal = "The metric `exposure`: a daily job that lists the vulnerabilities of the image's packages and how long each fix has been available. Start from bench/exposure.py, which reads Debian's tracker because OSV has no Arch; it does not know the dates yet."
 accept = ["An image with an old, vulnerable package is caught", "A failed download is an error, never an empty list"]
