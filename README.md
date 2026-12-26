@@ -2,8 +2,9 @@
 
 A Linux system for machines where coding agents do the work, built in the open by coding agents.
 
-**There is nothing to install yet.** This repository holds the design, the rules the agents work under, and
-the engine that runs them. No image has been built and no number has been measured.
+**There is nothing to install yet.** A prototype boots in a virtual machine, updates itself, goes back when an
+update is bad, and runs commands in a sandbox. [What it measured](docs/notes/2026-12-26-prototype.md) comes from
+private machines, so the [scoreboard](scoreboard.toml) is still empty.
 
 The idea is an experiment with a clear way to fail: take the best mechanism of each distribution, let agents
 assemble and test them around the clock, and keep only what beats the best existing system on a
@@ -13,6 +14,9 @@ assemble and test them around the clock, and keep only what beats the best exist
 - [What we borrow, and from whom](docs/borrowed.md)
 - [The rules the agents work under](RULES.md), and [the code that enforces them](engine/guard.py)
 - [The first tasks](backlog.toml)
+
+To build and try the image you need Docker and KVM: `image/build.sh`, then
+`python3 image/test_boot.py image/out/baluarte.raw`.
 
 ## How a change happens
 

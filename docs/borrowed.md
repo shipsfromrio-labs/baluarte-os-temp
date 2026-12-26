@@ -16,6 +16,8 @@ Lines without a link come from general knowledge and must be checked before anyo
 | Alpine | small images, few running services | musl and BusyBox |
 | [Gentoo](https://wiki.gentoo.org/wiki/Gentoo_Binary_Host_Quickstart) | removing features at build time, only in the packages we build | compiling everything |
 | [Debian](https://nhimg.org/reproducible-builds-guide) | reproducibility as a condition to enter, not a wish | the age of its packages |
+| [Kata](https://github.com/kata-containers/kata-containers), Firecracker | machines that start from the memory of a booted one, told by VMGENID to draw new randomness | their own small guest system |
+| [ParticleOS](https://github.com/systemd/particleos) | a kernel that runs only programs from a verified, signed disk (IPE); the owner's own signing key | building on each user's machine |
 | Qubes | one boundary per activity | a VM for each desktop window |
 | Tails | an edition that forgets everything at power-off | not now: only after the first edition |
 | openSUSE's openQA | every image is booted and used by a test before release | its size: we start with one script |

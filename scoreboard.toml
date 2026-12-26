@@ -1,5 +1,6 @@
 # What "state of the art" means here: these numbers, against named rivals, measured in CI.
-# Nothing has been measured yet. A result enters only with a link to the run that produced it.
+# No result yet: one enters only with a link to the public run that produced it. The first measurements, from
+# private machines, are in docs/notes/.
 #
 # Hosted runners share their hardware, so every speed comparison alternates the two systems on the same
 # machine, at least 10 pairs, and reports CPU time beside wall time.
