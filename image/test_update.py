@@ -14,21 +14,22 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bench"))
 import vm  # noqa: E402
 
-# On the old version: update once and restart. Afterwards: say where the machine ended up.
+# On the old version: update once and restart. Afterwards: say where the machine ended up. A version on trial
+# loses the counter in its name when it is kept, and restarts after a minute when it is not. An empty list
+# means that the machine is already on its way down.
 GUEST = """. /etc/os-release
-entries=$(cd /efi/EFI/Linux && echo *)
-echo "$IMAGE_VERSION: $entries"
-case $entries in
-  *{new}*) {settle} ;;
+now() {{ echo "$IMAGE_VERSION: $(cd /efi/EFI/Linux && echo *)"; }}
+now
+case $(now) in
+  *{new}*)
+    for i in $(seq 90); do
+      case $(now) in "{new}: "*+* | *": ") sleep 1 ;; *) break ;; esac
+    done
+    now ;;
   *) mkdir /run/update && mount -o ro /dev/vdb /run/update &&
      /usr/lib/systemd/systemd-sysupdate update --reboot 2>&1 && sleep infinity ;;
 esac
 """
-# A version on trial loses the counter in its name when it is kept, and restarts after a minute when it is not.
-SETTLE = """for i in $(seq 90); do
-      case $(cd /efi/EFI/Linux && echo *) in *+[1-9]*-*) sleep 1 ;; *) break ;; esac
-    done
-    echo "$IMAGE_VERSION: $(cd /efi/EFI/Linux && echo *)\""""
 
 
 def copy_disk(image, disk):
@@ -71,7 +72,7 @@ def update_to(image, update, spoil=None):
         shutil.copytree(update, files)
         if spoil:
             spoil(files)
-        result = vm.boot(disk, GUEST.format(new=version(update), settle=SETTLE), files=files, keep=True, timeout=600)
+        result = vm.boot(disk, GUEST.format(new=version(update)), files=files, keep=True, timeout=600)
         return result.state + "\n" + result.output
 
 

@@ -16,7 +16,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from test_update import GUEST, SETTLE, copy_disk, version
+from test_update import GUEST, copy_disk, version
 import vm
 
 SECTOR = 512
@@ -68,13 +68,13 @@ def interesting(log):
 
 
 def main(image, update, cuts=300, seed=0):
-    new, command = version(update), GUEST.format(new=version(update), settle=SETTLE)
+    new, command = version(update), GUEST.format(new=version(update))
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         disk, log_file = folder / "disk.raw", folder / "writes"
         copy_disk(image, disk)
         log_file.touch()
-        whole = vm.boot(disk, command + "\nsync", files=update, keep=True, log=log_file, timeout=400)
+        whole = vm.boot(disk, command + "sync", files=update, keep=True, log=log_file, timeout=400)
         assert whole.output.strip().splitlines()[-1].startswith(new), whole.output
         disk.unlink()
         log = entries(log_file)
