@@ -1,0 +1,14 @@
+[package]
+name = "cell"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Runs one command with only the files, programs, ports and memory its policy lists."
+
+[dependencies]
+landlock = "0.4.8"
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

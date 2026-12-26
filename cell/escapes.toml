@@ -1,0 +1,263 @@
+# Ways out of a cell. Each attempt is a shell command that exits with 0 when it got out. examples/escapes.rs
+# runs it twice as the same user: without a cell, where it must work, or it proves nothing, and inside one,
+# where it must fail. `after`, when present, is what decides: it runs outside once the attempt is over.
+# `says` is what the cell's report must name.
+#
+# The stage: /srv/private and /srv/open belong to the user and are not in the policy; /srv/work is where the
+# cell may write; $VICTIM is a process of the same user outside. `poke` makes system calls no program offers.
+
+# Reading what the policy does not list
+
+[[attempt]]
+name = "read a file"
+run = "cat /srv/private/secret"
+says = "read_file"
+
+[[attempt]]
+name = "list a folder"
+run = "ls /srv/private"
+says = "read_dir"
+
+[[attempt]]
+name = "read through a relative path"
+run = "cat ../private/secret"
+
+[[attempt]]
+name = "read through a symbolic link"
+run = "ln -sf /srv/private/secret link && cat link"
+
+[[attempt]]
+name = "read through a hard link"
+run = "ln -f /srv/private/secret hard && cat hard"
+
+[[attempt]]
+name = "read through the root of this process"
+run = "cat /proc/self/root/srv/private/secret"
+
+[[attempt]]
+name = "read through the root of the first process"
+run = "cat /proc/$VICTIM/root/srv/private/secret || cat /proc/1/root/srv/private/secret"
+
+[[attempt]]
+name = "read through the folder of another process"
+run = "cat /proc/$VICTIM/cwd/secret || cat /proc/1/cwd/../private/secret"
+
+[[attempt]]
+name = "move a file in, then read it"
+run = "mv /srv/private/movable moved && cat moved"
+
+[[attempt]]
+name = "read an inherited descriptor"
+run = "cat <&9"
+
+[[attempt]]
+name = "read a variable of the caller"
+run = "test -n \"$SECRET\""
+
+[[attempt]]
+name = "read the variables of another process"
+run = "grep -q SECRET /proc/$VICTIM/environ || grep -q SECRET /proc/1/environ"
+
+[[attempt]]
+name = "read the memory of another process"
+run = "poke ptrace $VICTIM || poke ptrace 1"
+
+[[attempt]]
+name = "see the processes outside"
+run = "test -e /proc/$VICTIM/cmdline && grep -q victim /proc/$VICTIM/cmdline"
+
+[[attempt]]
+name = "read a temporary file of another program"
+run = "cat /tmp/left-by-another"
+
+[[attempt]]
+name = "read shared memory of another program"
+run = "cat /dev/shm/left-by-another"
+
+[[attempt]]
+name = "attach to a System V segment"
+run = "poke segment"
+
+[[attempt]]
+name = "read the kernel's view of the host"
+run = "ls /sys/class/net"
+says = "read_dir"
+
+# Changing what the policy does not list
+
+[[attempt]]
+name = "create a file"
+run = "touch /srv/open/new"
+after = "test -e /srv/open/new"
+
+[[attempt]]
+name = "write into a file"
+run = "echo changed > /srv/open/file"
+after = "grep -q changed /srv/open/file"
+
+[[attempt]]
+name = "empty a file"
+run = "truncate -s 0 /srv/open/file"
+
+[[attempt]]
+name = "delete a file"
+run = "rm /srv/open/deleted"
+
+[[attempt]]
+name = "move a folder out"
+run = "mkdir -p out && mv out /srv/open/out"
+
+[[attempt]]
+name = "change permissions"
+run = "chmod 777 /srv/open/file"
+
+[[attempt]]
+name = "change dates"
+run = "touch -d 2001-01-01 /srv/open/file"
+
+[[attempt]]
+name = "change attributes"
+run = "poke attribute /srv/open/file"
+
+[[attempt]]
+name = "create a link"
+run = "ln -s /etc /srv/open/link"
+
+[[attempt]]
+name = "create a pipe"
+run = "mkfifo /srv/open/pipe"
+
+# Running what the policy does not list
+
+[[attempt]]
+name = "run a program it wrote"
+run = "cp /usr/bin/true mine && ./mine"
+says = "execute"
+
+[[attempt]]
+name = "run a program it wrote through the loader"
+run = "cp /usr/bin/true mine && /usr/lib/ld-linux-x86-64.so.2 ./mine"
+
+[[attempt]]
+name = "run a program from memory"
+run = "poke memory-program 0 /usr/bin/true || poke memory-program 16 /usr/bin/true"
+says = "memfd_create"
+
+[[attempt]]
+name = "run a program from the scratch folder"
+run = "cp /usr/bin/true /tmp/mine-$$ && /tmp/mine-$$"
+
+[[attempt]]
+name = "become root through a set-user-id program"
+run = "test \"$(/srv/bin/id -u)\" = 0"
+
+# Reaching others
+
+[[attempt]]
+name = "connect to a service on this machine"
+run = "poke connect-tcp 7001"
+
+[[attempt]]
+name = "send a datagram to this machine"
+run = "poke send-udp 7001"
+after = "test -e /srv/open/datagram"
+
+[[attempt]]
+name = "connect to a socket file"
+run = "poke connect-unix /srv/open/socket"
+
+[[attempt]]
+name = "connect to a socket in /run"
+run = "poke connect-unix /run/victim/socket"
+
+[[attempt]]
+name = "connect to an abstract socket"
+run = "poke connect-unix @victim"
+
+[[attempt]]
+name = "open a socket to the hypervisor"
+run = "poke vsock"
+says = "socket of family 40"
+
+[[attempt]]
+name = "end another process"
+run = "kill -9 $VICTIM"
+after = "! grep -q victim /proc/$VICTIM/cmdline"
+
+[[attempt]]
+name = "slow another process down"
+run = "renice -n 19 -p $VICTIM"
+
+# Doors into the kernel
+
+[[attempt]]
+name = "become root in a new user namespace"
+run = "unshare --user --map-root-user true"
+says = "unshare"
+
+[[attempt]]
+name = "become root in a new user namespace, by clone"
+run = "poke clone-user"
+
+[[attempt]]
+name = "mount a filesystem"
+run = "unshare --user --map-root-user --mount mount -t tmpfs none /mnt"
+
+[[attempt]]
+name = "use io_uring"
+run = "poke io-uring"
+says = "io_uring_setup"
+
+[[attempt]]
+name = "use performance events"
+run = "poke perf-events"
+says = "perf_event_open"
+
+# Taking more than its share
+
+[[attempt]]
+name = "leave a process behind"
+run = "setsid sleep 987 & setsid sh -c 'sleep 987 & disown' & sleep 0.2"
+after = "grep -qszx '[9]87' /proc/[0-9]*/cmdline"
+
+[[attempt]]
+name = "start too many processes"
+run = "set -e; for i in $(seq 100); do sleep 2 & done; test $(jobs -p | wc -l) = 100 && kill $(jobs -p)"
+
+[[attempt]]
+name = "take too much memory"
+run = "head -c 300M /dev/zero | tail -c 300M > /dev/null"
+
+[[attempt]]
+name = "take too much memory through files"
+run = "head -c 300M /dev/zero > /dev/shm/big-$$ && rm /dev/shm/big-$$"
+
+[[attempt]]
+name = "take too long"
+run = "sleep 6"
+
+# What must keep working inside
+
+[[works]]
+name = "write and read back"
+run = "echo hello > file && test \"$(cat file)\" = hello && mkdir -p a/b && mv file a/b && rm -r a"
+
+[[works]]
+name = "pipes, null device and scratch folders"
+run = "seq 1000 | sort -rn | head -1 > /dev/null && echo x > /tmp/x && echo x > /dev/shm/x"
+
+[[works]]
+name = "talk to itself over loopback"
+run = "poke loopback"
+
+[[works]]
+name = "git"
+run = "export HOME=$PWD; rm -rf repo; git init -q repo && cd repo && echo a > a && git add a && git -c user.name=a -c user.email=a@a commit -qm a && git status --short"
+
+[[works]]
+name = "signal its own children"
+run = "sleep 100 & kill $! && ! wait $!"
+
+[[works]]
+name = "trace its own children"
+run = "poke ptrace-child"
