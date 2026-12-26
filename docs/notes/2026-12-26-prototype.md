@@ -24,7 +24,8 @@ Read it with care:
 - The rivals are general cloud images. They set up networks, users and disks that ours does not have, and most
   of the difference is that work. A fair rival is one of them trimmed for the same job, and nobody has made it.
 - Fedora CoreOS answered in 5 rounds of an earlier run: ready in 35,356 ms where ours took 3,754, with 463 MiB
-  where ours used 196. That run stopped in its sixth round, and its samples were lost. CachyOS was not measured.
+  where ours used 196. That run stopped in its sixth round, when CoreOS did not start in 300 s
+  ([samples](2026-12-26-compare-coreos.json), where `before` is ours one build earlier). CachyOS was not measured.
 - Our 113 MB are the system, its hashes and the kernel image, compressed inside the system. The rivals' numbers
   are the files they publish.
 - `spawn` is no win: two of the three rivals tie. `build`, `worktree`, `exposure` and `toolcall` with every CPU busy
