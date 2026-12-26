@@ -175,6 +175,22 @@ def pick(issues, runs, pulls, main_green, enabled, config, now):
     return ready[:slots], "" if ready else "no issue is ready"
 
 
+# The agent's run
+
+
+def limits(config):
+    return f"{config['model']} {config['max_turns']} {config['max_usd']}"
+
+
+def report(result):
+    """Returns what may be said in public about a run, or refuses one that did not finish."""
+    said = f"{result['num_turns']} turns, ${result['total_cost_usd']:.2f}"
+    if result["subtype"] != "success" or result["is_error"]:
+        reason = result["subtype"] if result["subtype"] != "success" else result.get("terminal_reason", "error")
+        raise Refused(f"the agent did not finish: {reason}, {said}")
+    return said
+
+
 # Backlog
 
 
@@ -226,6 +242,8 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check-patch").add_argument("patch")
     commands.add_parser("brief").add_argument("issue")
+    commands.add_parser("limits")
+    commands.add_parser("report").add_argument("result")
     commands.add_parser("backlog")
     chooser = commands.add_parser("pick")
     for name in ("issues", "runs", "pulls"):
@@ -242,6 +260,14 @@ def main():
             output("automerge", str(merge).lower())
         elif args.command == "brief":
             sys.stdout.write(brief(read_json(args.issue), config))
+        elif args.command == "limits":
+            print(limits(config))
+        elif args.command == "report":
+            try:
+                result = read_json(args.result)
+            except ValueError as error:
+                raise Refused("the agent left no result") from error
+            print(report(result))
         elif args.command == "backlog":
             tasks = load("backlog.toml")["task"]
             check_backlog(tasks)

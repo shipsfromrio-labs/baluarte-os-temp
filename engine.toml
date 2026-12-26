@@ -9,6 +9,12 @@ trusted_authors = ["cfigueiroa", "github-actions[bot]", "app/github-actions"]
 max_attempts_per_issue = 3
 max_patch_bytes = 524288
 
+# What one run may use. The month's limit is not here: it is set on the key's workspace, where no patch
+# and no bug of ours can raise it.
+model = "claude-opus-5-6"
+max_turns = 200
+max_usd = 5
+
 # GitHub Free allows 20 jobs at a time. The last step leaves 6 for CI and benchmarks.
 [steps.1]
 parallel = 2

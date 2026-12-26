@@ -25,6 +25,19 @@ jobs:
           persist-credentials: false
       - run: bash engine/gate.sh
 
+  # The program that runs the agents, with a model of ours in the place of Claude.
+  agent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: engine/install.sh
+      - run: python3 engine/try_agent.py
+
   # Builds the real image twice over and lives through what can go wrong with it, in virtual machines.
   image:
     needs: gate
