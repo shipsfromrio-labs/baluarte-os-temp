@@ -1,0 +1,68 @@
+"""Downloads the images of rivals.toml, checked against the sums their authors publish.
+
+Usage: rivals.py <folder> [name ...]
+Writes <folder>/<name>.qcow2 and <folder>/<name>.json, which records exactly what was measured.
+"""
+
+import hashlib
+import json
+import lzma
+import re
+import sys
+import tomllib
+import urllib.request
+from datetime import UTC, datetime
+from pathlib import Path
+
+
+def request(url):
+    # Some mirrors turn Python's own name away.
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "rivals/1"}), timeout=60)
+
+
+def fetch(url):
+    with request(url) as response:
+        return response.read().decode()
+
+
+def published_sum(text, name):
+    """The strongest sum listed for `name`: 128 hexadecimal digits for SHA-512, 64 for SHA-256."""
+    sums = re.findall(rf"^([0-9a-f]{{64}}|[0-9a-f]{{128}})\s+\*?{re.escape(name)}$", text, re.MULTILINE)
+    if not sums:
+        raise SystemExit(f"no published sum for {name}")
+    return max(sums, key=len)
+
+
+def locate(rival):
+    if "stream" in rival:
+        disk = json.loads(fetch(rival["stream"]))["architectures"]["x86_64"]["artifacts"]["qemu"]
+        found = disk["formats"]["qcow2.xz"]["disk"]
+        return found["location"], found["sha256"]
+    return rival["url"], published_sum(fetch(rival["sums"]), rival["url"].rsplit("/", 1)[1])
+
+
+def download(url, expected, target):
+    digest = hashlib.new("sha512" if len(expected) == 128 else "sha256")
+    unpack = lzma.LZMADecompressor().decompress if url.endswith(".xz") else bytes
+    partial = target.with_suffix(".partial")
+    with request(url) as response, partial.open("wb") as file:
+        modified = response.headers["Last-Modified"]
+        while block := response.read(1 << 20):
+            digest.update(block)
+            file.write(unpack(block))
+    if digest.hexdigest() != expected:
+        partial.unlink()
+        raise SystemExit(f"{url}: the content does not match the published sum")
+    partial.rename(target)
+    return modified
+
+
+if __name__ == "__main__":
+    folder = Path(sys.argv[1])
+    rivals = tomllib.loads(Path(__file__).with_name("rivals.toml").read_text(encoding="utf-8"))
+    for name in sys.argv[2:] or rivals:
+        url, expected = locate(rivals[name])
+        modified = download(url, expected, folder / f"{name}.qcow2")
+        record = {"url": url, "sum": expected, "published": modified, "fetched": datetime.now(UTC).isoformat()}
+        (folder / f"{name}.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
+        print(name, modified, flush=True)

@@ -23,13 +23,17 @@ HOST_CID = 2
 PORT = "org.baluarte.probe"
 END = "PROBE-END"
 
-# The command runs once the system is up, so it never delays the moment being timed.
+# The command waits for the boot to end, and the boot does not wait for the command (Type=exec): with a
+# oneshot service, the time measured would include the command itself.
 PROBE = """[Unit]
 DefaultDependencies=no
-After=multi-user.target
 [Service]
-Type=oneshot
-ExecStart=/bin/sh -c 'eval "$(echo {command} | base64 -d)" > /dev/virtio-ports/{port} 2>&1; echo {end} > /dev/virtio-ports/{port}'
+Type=exec
+StandardError=journal+console
+ExecStart=/bin/sh -c 'until [ -e /dev/virtio-ports/{port} ]; do sleep 0.1; done; {{ eval "$(echo {command} | base64 -d)"; echo {end}; }} > /dev/virtio-ports/{port} 2>&1'
+"""
+WAIT = """until [ "$(systemctl show --property=FinishTimestampMonotonic --value)" != 0 ]; do sleep 0.2; done
+systemctl is-system-running
 """
 
 
@@ -42,6 +46,7 @@ class Result:
     ready_ms: float
     # CPU time of the whole virtual machine up to that moment: far steadier than the clock on a busy host.
     ready_cpu_ms: float
+    state: str = ""
     output: str = ""
     console: str = field(default="", repr=False)
 
@@ -51,11 +56,19 @@ def cpu_ms(pid):
     return (int(fields[11]) + int(fields[12])) * 1000 / os.sysconf("SC_CLK_TCK")
 
 
-def firmware():
+def firmware(temp):
     for code, variables in FIRMWARE:
         if Path(code).exists():
-            return code, variables
+            shutil.copy(variables, temp / "vars.fd")
+            return ["-drive", f"if=pflash,format=raw,readonly=on,file={code}",
+                    "-drive", f"if=pflash,format=raw,file={temp / 'vars.fd'}"]  # fmt: skip
     raise BootFailed("no UEFI firmware found: install ovmf")
+
+
+def second_disk(files, temp):
+    disk = temp / "files.img"
+    subprocess.run(["mke2fs", "-q", "-t", "ext4", "-d", files, disk, "64M"], check=True)
+    return ["-drive", f"if=none,id=files,format=raw,readonly=on,file={disk}", "-device", "virtio-blk-pci,drive=files"]
 
 
 def credential(name, text):
@@ -82,35 +95,39 @@ def wait_ready(listener, process, start, timeout):
 def wait_output(port, process, start, timeout):
     while END not in (output := port.read_text(errors="replace")):
         if time.monotonic() - start > timeout or process.poll() is not None:
-            raise BootFailed("the command did not finish")
+            raise BootFailed(f"the command did not finish; so far it wrote:\n{output}")
         time.sleep(0.02)
     return output.split(END)[0]
 
 
-def boot(image, command="true", memory=1024, cpus=2, timeout=120, disk_format="raw", extra=()):
-    """Boots a throwaway copy of `image`, runs `command` in it and returns a Result."""
-    code, variables = firmware()
+def boot(image, command="true", memory=1024, cpus=2, timeout=120, disk_format="raw", kernel=None, files=None):
+    """Boots a throwaway copy of `image`, runs `command` in it and returns a Result.
+
+    `files` is a folder that the guest finds, read-only and without its mount, on its second disk, /dev/vdb.
+    With `kernel`, a pair of file and command line, QEMU loads that kernel itself and there is no firmware.
+    """
     listener = socket.socket(socket.AF_VSOCK, socket.SOCK_STREAM)
     listener.bind((socket.VMADDR_CID_ANY, socket.VMADDR_PORT_ANY))
     listener.listen()
     listener.settimeout(0.5)
     notify = listener.getsockname()[1]
-    encoded = base64.b64encode(command.encode()).decode()
+    encoded = base64.b64encode((WAIT + command).encode()).decode()
 
     with tempfile.TemporaryDirectory() as folder, listener:
         temp = Path(folder)
-        shutil.copy(variables, temp / "vars.fd")
+        start_from = ["-kernel", str(kernel[0]), "-append", kernel[1]] if kernel else firmware(temp)
         console, port = temp / "console", temp / "port"
         console.touch()
         port.touch()
         args = [
             "qemu-system-x86_64", "-name", "baluarte-lab", "-machine", "q35,accel=kvm", "-cpu", "host",
             "-m", str(memory), "-smp", str(cpus), "-nodefaults", "-no-user-config", "-display", "none",
-            "-drive", f"if=pflash,format=raw,readonly=on,file={code}",
-            "-drive", f"if=pflash,format=raw,file={temp / 'vars.fd'}",
+            *start_from,
             "-drive", f"if=none,id=disk,format={disk_format},snapshot=on,file={image}",
             "-device", "virtio-blk-pci,drive=disk,bootindex=1",
             "-device", "virtio-rng-pci",
+            # A network that answers DHCP and leads nowhere: without one, some systems wait minutes for it.
+            "-nic", "user,model=virtio-net-pci,restrict=on",
             "-device", f"vhost-vsock-pci,guest-cid={random.randrange(10_000, 2**31)}",
             "-serial", f"file:{console}",
             "-device", "virtio-serial-pci",
@@ -120,15 +137,18 @@ def boot(image, command="true", memory=1024, cpus=2, timeout=120, disk_format="r
             *credential("systemd.extra-unit.baluarte-probe.service",
                         PROBE.format(command=encoded, port=PORT, end=END)),
             *credential("systemd.unit-dropin.multi-user.target", "[Unit]\nWants=baluarte-probe.service\n"),
-            *extra,
+            *(second_disk(files, temp) if files else ()),
         ]  # fmt: skip
         start = time.monotonic()
         process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         try:
             ready = wait_ready(listener, process, start, timeout)
             used = cpu_ms(process.pid)
+            # The guest goes on reporting, and would wait for us at every line if nobody answered.
+            listener.close()
             output = wait_output(port, process, start, timeout)
-            return Result((ready - start) * 1000, used, output, console.read_text(errors="replace"))
+            state, _, output = output.partition("\n")
+            return Result((ready - start) * 1000, used, state, output, console.read_text(errors="replace"))
         except BootFailed as error:
             detail = process.stderr.read() if process.poll() is not None else ""
             tail = console.read_text(errors="replace")[-3000:]

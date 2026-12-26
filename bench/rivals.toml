@@ -1,0 +1,21 @@
+# Published images of the systems we compare with, taken as they are. bench/rivals.py downloads and checks
+# them. A system belongs here when it publishes a UEFI disk image for KVM and boots with systemd.
+
+[ubuntu]
+url = "https://cloud-images.ubuntu.com/minimal/releases/resolute/release/ubuntu-26.04-minimal-cloudimg-amd64.img"
+sums = "https://cloud-images.ubuntu.com/minimal/releases/resolute/release/SHA256SUMS"
+
+[debian]
+url = "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2"
+sums = "https://cloud.debian.org/images/cloud/trixie/latest/SHA512SUMS"
+
+[flatcar]
+url = "https://stable.release.flatcar-linux.net/amd64-usr/current/flatcar_production_qemu_uefi_image.img"
+sums = "https://stable.release.flatcar-linux.net/amd64-usr/current/flatcar_production_qemu_uefi_image.img.DIGESTS"
+
+[coreos]
+stream = "https://builds.coreos.fedoraproject.org/streams/stable.json"
+
+[arch]
+url = "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2"
+sums = "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256"

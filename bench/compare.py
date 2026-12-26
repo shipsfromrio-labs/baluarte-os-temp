@@ -1,0 +1,92 @@
+"""Times several images side by side and says which differences are real.
+
+Usage: compare.py [--pairs 10] [--memory 1024] name=image[:qcow2] name=image[:qcow2] ...
+
+The first image is the reference. Each round boots every image once, in a new random order, so a busy
+minute on the host hurts all of them alike. Differences are taken inside each round; the interval comes
+from resampling the rounds.
+"""
+
+import argparse
+import json
+import random
+import statistics
+import sys
+
+import vm
+
+# What the guest reports about itself once it has booted. The sleep lets the last services settle.
+INSIDE = r"""sleep 3
+while read -r name value unit; do echo "$name" "$value"; done < /proc/meminfo
+echo processes $(ls -d /proc/[0-9]* | wc -l)
+echo system_us $(systemctl show --property=FinishTimestampMonotonic --value)
+"""
+
+
+def measure(image, memory):
+    path, _, disk_format = image.partition(":")
+    result = vm.boot(path, INSIDE, memory=memory, timeout=300, disk_format=disk_format or "raw")
+    inside = dict(line.replace(":", "").split() for line in result.output.splitlines() if line.count(" ") == 1)
+    return {
+        "ready_ms": result.ready_ms,
+        "ready_cpu_ms": result.ready_cpu_ms,
+        # From the kernel's first moment on: leaves out the firmware, which is the host's and not ours.
+        "system_ms": int(inside["system_us"]) / 1000,
+        # Everything the system keeps for itself, the kernel's own share included.
+        "memory_mib": memory - int(inside["MemAvailable"]) / 1024,
+        "processes": int(inside["processes"]),
+    }
+
+
+def interval(differences, rounds=10_000):
+    """The 95% interval of the median, by resampling."""
+    source = random.Random(0)
+    medians = sorted(statistics.median(source.choices(differences, k=len(differences))) for _ in range(rounds))
+    return medians[int(rounds * 0.025)], medians[int(rounds * 0.975)]
+
+
+def verdict(low, high):
+    if low <= 0 <= high:
+        return "tie"
+    return "worse" if low > 0 else "better"
+
+
+def summary(rounds, names):
+    reference = names[0]
+    lines = []
+    for metric in rounds[0][reference]:
+        base = statistics.median(r[reference][metric] for r in rounds)
+        lines.append({"metric": metric, "name": reference, "median": base})
+        for name in names[1:]:
+            low, high = interval([r[name][metric] - r[reference][metric] for r in rounds])
+            median = statistics.median(r[name][metric] for r in rounds)
+            lines.append({"metric": metric, "name": name, "median": median, "low": low, "high": high,
+                          "verdict": verdict(low, high)})  # fmt: skip
+    return lines
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--pairs", type=int, default=10)
+    parser.add_argument("--memory", type=int, default=1024)
+    parser.add_argument("--out")
+    parser.add_argument("images", nargs="+")
+    options = parser.parse_args()
+    images = dict(argument.split("=", 1) for argument in options.images)
+
+    rounds = []
+    for number in range(options.pairs):
+        order = random.sample(list(images), len(images))
+        rounds.append({name: measure(images[name], options.memory) for name in order})
+        print(number + 1, json.dumps(rounds[-1]), file=sys.stderr, flush=True)
+    result = summary(rounds, list(images))
+    if options.out:
+        with open(options.out, "w", encoding="utf-8") as file:
+            json.dump({"rounds": rounds, "summary": result}, file, indent=1)
+    for line in result:
+        extra = f"  {line['low']:+9.0f} .. {line['high']:+9.0f}  {line['verdict']}" if "verdict" in line else ""
+        print(f"{line['metric']:<14}{line['name']:<16}{line['median']:>9.0f}{extra}")
+
+
+if __name__ == "__main__":
+    main()
