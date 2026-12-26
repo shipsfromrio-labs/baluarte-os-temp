@@ -10,9 +10,11 @@ use serde::Serialize;
 
 use crate::policy::Policy;
 
-/// A trace buffer of its own, which the system prepares at boot with the events below turned on. Landlock
-/// writes there every access it refuses.
-pub const TRACE: &str = "/sys/kernel/tracing/instances/cell";
+/// Two trace buffers, which the system prepares at boot. Landlock writes in one every command that enters a
+/// cell, and in the other every access it refuses. They are apart because the kernel writes a buffer out as
+/// text, from its first line, each time it is read: only a cell that was refused something should wait for that.
+const ENTERED: &str = "/sys/kernel/tracing/instances/cell-entered";
+const REFUSED: &str = "/sys/kernel/tracing/instances/cell-refused";
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct Refused {
@@ -41,18 +43,21 @@ impl Refused {
     }
 }
 
-/// Makes the buffer and turns on the events that say who entered a cell and what it was refused.
-pub fn prepare() -> io::Result<()> {
-    let folder = Path::new(TRACE);
+/// Makes the buffers and turns on the events that say who entered a cell and what it was refused.
+pub fn prepare() -> Result<(), String> {
+    record(ENTERED, |event| event == "landlock_enforce_domain").map_err(|error| format!("{ENTERED}: {error}"))?;
+    record(REFUSED, |event| event.starts_with("landlock_deny_")).map_err(|error| format!("{REFUSED}: {error}"))
+}
+
+fn record(buffer: &str, wanted: impl Fn(&str) -> bool) -> io::Result<()> {
+    let folder = Path::new(buffer);
     if !folder.exists() {
         fs::create_dir(folder)?;
     }
     fs::write(folder.join("buffer_size_kb"), "64")?;
     for event in fs::read_dir(folder.join("events/landlock"))? {
         let event = event?;
-        let name = event.file_name();
-        let name = name.to_string_lossy();
-        if name.starts_with("landlock_deny_") || name == "landlock_enforce_domain" {
+        if wanted(&event.file_name().to_string_lossy()) {
             fs::write(event.path().join("enable"), "1")?;
         }
     }
@@ -61,16 +66,43 @@ pub fn prepare() -> io::Result<()> {
 
 /// Whether refusals by Landlock can be seen at all.
 pub fn watched() -> bool {
-    fs::read_to_string(format!("{TRACE}/tracing_on")).is_ok_and(|on| on.trim() == "1")
+    [ENTERED, REFUSED]
+        .iter()
+        .all(|buffer| fs::read_to_string(format!("{buffer}/tracing_on")).is_ok_and(|on| on.trim() == "1"))
 }
 
-/// Refusals recorded for the command whose process id, seen from outside, is `pid`.
-pub fn by_landlock(pid: i32, policy: &Policy) -> Vec<Refused> {
-    fs::read_to_string(format!("{TRACE}/trace")).map(|trace| parse(&trace, pid, policy)).unwrap_or_default()
+/// How many accesses Landlock has refused so far, in any cell. The kernel counts them without writing them out.
+pub fn count() -> io::Result<u64> {
+    let mut total = 0;
+    for processor in fs::read_dir(format!("{REFUSED}/per_cpu"))? {
+        total += counted(&fs::read_to_string(processor?.path().join("stats"))?);
+    }
+    Ok(total)
+}
+
+/// The events that a processor recorded: those still in the buffer, and those that newer ones pushed out.
+fn counted(stats: &str) -> u64 {
+    let field = |name: &str| -> u64 {
+        stats.lines().find_map(|line| line.strip_prefix(name)?.trim().parse().ok()).unwrap_or_default()
+    };
+    field("entries:") + field("overrun:")
+}
+
+/// Refusals recorded for the command whose process id, seen from outside, is `pid`. `before` is what `count` gave
+/// before the command began: while it stands, nobody was refused anything.
+pub fn by_landlock(pid: i32, before: &io::Result<u64>, policy: &Policy) -> Vec<Refused> {
+    if let (Ok(before), Ok(now)) = (before, count())
+        && *before == now
+    {
+        return Vec::new();
+    }
+    let read = |buffer: &str| fs::read_to_string(format!("{buffer}/trace")).unwrap_or_default();
+    parse(&(read(ENTERED) + &read(REFUSED)), pid, policy)
 }
 
 fn parse(trace: &str, pid: i32, policy: &Policy) -> Vec<Refused> {
-    let mut domain = None;
+    // A command may enter a domain of its own inside the cell.
+    let mut domains = Vec::new();
     let mut found: BTreeMap<(String, String), u32> = BTreeMap::new();
     for line in trace.lines() {
         let Some((head, event)) = line.split_once(": landlock_") else { continue };
@@ -80,8 +112,8 @@ fn parse(trace: &str, pid: i32, policy: &Policy) -> Vec<Refused> {
             fields.split(' ').find_map(|pair| pair.split_once('=').filter(|(key, _)| *key == name).map(|(_, v)| v))
         };
         if event == "enforce_domain" && writer(head) == Some(pid) {
-            domain = field("domain");
-        } else if domain.is_some() && field("domain") == domain && event.starts_with("deny_") {
+            domains.extend(field("domain"));
+        } else if event.starts_with("deny_") && field("domain").is_some_and(|domain| domains.contains(&domain)) {
             let wanted = field("blockers").unwrap_or(event.trim_start_matches("deny_"));
             let target = field("path").or(field("port")).unwrap_or_default();
             *found.entry((wanted.into(), unescape(target))).or_default() += 1;
@@ -152,6 +184,13 @@ mod tests {
         };
         assert_eq!(parse(LINES, 77, &policy), [expected]);
         assert_eq!(parse(LINES, 78, &policy), []);
+    }
+
+    #[test]
+    fn counts_what_newer_events_pushed_out() {
+        let stats =
+            "entries: 12\noverrun: 30\ncommit overrun: 0\nbytes: 900\nnow ts: 5.5\ndropped events: 0\nread events: 0\n";
+        assert_eq!(counted(stats), 42);
     }
 
     #[test]

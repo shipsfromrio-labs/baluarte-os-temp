@@ -1,4 +1,4 @@
-"""Tests the cell inside our own system. Usage: test_vm.py <image> [vmlinuz] [attempts|orphans|cost ...]
+"""Tests the cell inside our own system. Usage: test_vm.py <image> [vmlinuz] [attempts|orphans|cost|parts ...]
 
 Build first: cargo build --release --bins --examples
 With `vmlinuz`, the kernel starts without firmware, using the command line that image/assemble.sh wrote.
@@ -13,7 +13,12 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "bench"))
 import vm  # noqa: E402
 
-RUNS = {"attempts": "attempts /run/files/escapes.toml", "orphans": "orphans 200", "cost": "cost 300"}
+RUNS = {
+    "attempts": "attempts /run/files/escapes.toml",
+    "orphans": "orphans 200",
+    "cost": "cost 300",
+    "parts": "parts 300",
+}
 
 image, *rest = sys.argv[1:]
 kernel = None

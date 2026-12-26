@@ -5,6 +5,7 @@
 //! escapes attempts FILE     every attempt must work outside and fail inside
 //! escapes orphans CALLS     nothing survives a call that leaves two processes behind
 //! escapes cost CALLS        what a cell adds to the shortest command
+//! escapes parts CALLS       what the kernel takes for each namespace of a cell, alone and all together
 //! ```
 //!
 //! Under the name `poke` it makes the system calls that no ordinary program offers.
@@ -59,6 +60,7 @@ fn main() -> ExitCode {
         [_, "attempts", file] => attempts(file),
         [_, "orphans", calls] => orphans(calls.parse().unwrap()),
         [_, "cost", calls] => cost(calls.parse().unwrap()),
+        [_, "parts", calls] => parts(calls.parse().unwrap()),
         _ => Err(io::Error::other("unknown command")),
     };
     match result {
@@ -234,22 +236,77 @@ fn cost(calls: usize) -> io::Result<()> {
             times[kind].push((start.elapsed().as_secs_f64() * 1000.0, (children_cpu() - used) * 1000.0));
         }
     }
+    let quiet = ["--policy", "/srv/policy.toml", "--report", "/srv/report", "--", "/usr/bin/true"];
+    Command::new(cell[0]).args(quiet).status()?;
     victim.kill()?;
-    for (name, mut times) in ["true", "cell true", "cell true, cgroup"].into_iter().zip(times) {
-        let mut middle = |pick: fn(&(f64, f64)) -> f64| {
-            times.sort_by(|a, b| pick(a).total_cmp(&pick(b)));
-            pick(&times[times.len() / 2])
-        };
-        println!("{name:<20}{:>8.2} ms{:>8.2} ms of CPU", middle(|t| t.0), middle(|t| t.1));
+    // Only a cell that was refused nothing is fast, and a report that always has a line is not read.
+    let report = fs::read_to_string("/srv/report")?;
+    if !report.contains(r#""refused":[]"#) {
+        return Err(io::Error::other(format!("a command that wants nothing was refused something: {report}")));
+    }
+    for (name, times) in ["true", "cell true", "cell true, cgroup"].into_iter().zip(times) {
+        print_medians(name, times);
+    }
+    Ok(())
+}
+
+fn print_medians(name: &str, mut times: Vec<(f64, f64)>) {
+    let mut middle = |pick: fn(&(f64, f64)) -> f64| {
+        times.sort_by(|a, b| pick(a).total_cmp(&pick(b)));
+        pick(&times[times.len() / 2])
+    };
+    println!("{name:<20}{:>8.2} ms{:>8.2} ms of CPU", middle(|t| t.0), middle(|t| t.1));
+}
+
+/// Starts and ends an empty process in new namespaces. What the kernel puts off until later, such as taking a
+/// network apart, shows up in none of these numbers.
+fn parts(calls: usize) -> io::Result<()> {
+    let all = libc::CLONE_NEWUSER | libc::CLONE_NEWNS | libc::CLONE_NEWPID | libc::CLONE_NEWIPC | libc::CLONE_NEWNET;
+    let kinds = [
+        ("no namespace", 0),
+        ("user", libc::CLONE_NEWUSER),
+        ("mounts", libc::CLONE_NEWNS),
+        ("processes", libc::CLONE_NEWPID),
+        ("ipc", libc::CLONE_NEWIPC),
+        ("network", libc::CLONE_NEWNET),
+        ("all five", all),
+    ];
+    let mut times = kinds.map(|_| Vec::new());
+    for _ in 0..calls {
+        for ((_, flags), times) in kinds.iter().zip(&mut times) {
+            let (start, used) = (Instant::now(), cpu(libc::RUSAGE_SELF) + children_cpu());
+            // SAFETY: like fork: the child has its own copy of memory, and ends at once without running
+            // anything. The zeros ask for no stack, no thread and no descriptor.
+            unsafe {
+                let flags = libc::c_long::from(flags | libc::SIGCHLD);
+                let pid = libc::syscall(libc::SYS_clone, flags, 0_usize, 0_usize, 0_usize, 0_usize);
+                if pid == 0 {
+                    libc::_exit(0);
+                }
+                if pid < 0 || libc::waitpid(pid as libc::pid_t, ptr::null_mut(), 0) < 0 {
+                    return Err(io::Error::last_os_error());
+                }
+            }
+            let wall = start.elapsed().as_secs_f64();
+            let used = cpu(libc::RUSAGE_SELF) + children_cpu() - used;
+            times.push((wall * 1000.0, used * 1000.0));
+        }
+    }
+    for ((name, _), times) in kinds.into_iter().zip(times) {
+        print_medians(name, times);
     }
     Ok(())
 }
 
 fn children_cpu() -> f64 {
+    cpu(libc::RUSAGE_CHILDREN)
+}
+
+fn cpu(whose: libc::c_int) -> f64 {
     // SAFETY: zero is valid for a structure of integers, which the kernel then fills.
     let usage = unsafe {
         let mut usage: libc::rusage = std::mem::zeroed();
-        libc::getrusage(libc::RUSAGE_CHILDREN, &raw mut usage);
+        libc::getrusage(whose, &raw mut usage);
         usage
     };
     let seconds = |time: libc::timeval| time.tv_sec as f64 + time.tv_usec as f64 / 1e6;

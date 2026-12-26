@@ -25,6 +25,9 @@ const LANDLOCK: ABI = ABI::V10;
 const EMPTY: &[&str] = &["/run", "/home", "/root"];
 /// Folders replaced by empty ones that the command may fill.
 const SCRATCH: &[&str] = &["/tmp", "/var/tmp", "/dev/shm"];
+/// The list of libraries that every program asks for as it starts. It says nothing of anybody, and refusing it
+/// put a line in the report of every command.
+const LIBRARIES: &str = "/etc/ld.so.cache";
 const DEVICES: &[&str] = &["/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/urandom"];
 
 pub struct Command {
@@ -215,7 +218,8 @@ fn restrict(policy: &Policy) -> Result<(), Box<dyn std::error::Error>> {
         .chain(policy.write.iter().map(|path| (path.as_path(), write)))
         .chain(scratch.map(|path| (path, write)))
         .chain(DEVICES.iter().map(|path| (Path::new(path), device)))
-        .chain([(Path::new("/proc"), read)]);
+        .chain([(Path::new("/proc"), read)])
+        .chain(Some((Path::new(LIBRARIES), read)).filter(|(path, _)| path.is_file()));
     for (path, access) in rules {
         let access: BitFlags<AccessFs> = if path.is_dir() { access } else { access & AccessFs::from_file(LANDLOCK) };
         ruleset = ruleset.add_rule(PathBeneath::new(PathFd::new(path)?, access))?;

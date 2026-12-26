@@ -80,7 +80,7 @@ fn prepare(folder: &Path) -> Result<(), String> {
         .and_then(|()| folder.parent().map_or(Ok(()), controllers))
         .and_then(|()| controllers(folder))
         .map_err(|error| format!("{}: {error}", folder.display()))?;
-    refused::prepare().map_err(|error| format!("{}: {error}", refused::TRACE))
+    refused::prepare()
 }
 
 fn options() -> Result<Options, String> {
@@ -155,6 +155,7 @@ fn launch(options: Options) -> Result<i32, String> {
         namespaces |= libc::CLONE_NEWNET;
     }
 
+    let before = refused::count();
     let start = Instant::now();
     // SAFETY: this program never starts a thread.
     let first = unsafe { sys::fork_into(namespaces, group.as_ref().map(|group| &group.descriptor)) };
@@ -179,7 +180,7 @@ fn launch(options: Options) -> Result<i32, String> {
 
     let mut refused: Vec<Refused> = seen.calls.into_iter().map(|(call, times)| Refused::call(call, times)).collect();
     if let Some(pid) = seen.command {
-        refused.extend(refused::by_landlock(pid, &policy));
+        refused.extend(refused::by_landlock(pid, &before, &policy));
     }
     if seen.exit == CANNOT_RUN && !refused.iter().any(|refused| refused.key == Some("execute")) {
         refused.push(Refused::program(&policy));
