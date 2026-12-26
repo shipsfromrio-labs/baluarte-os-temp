@@ -1,5 +1,6 @@
 """Run with: python -m unittest discover -s engine"""
 
+import os
 import subprocess
 import tempfile
 import unittest
@@ -149,6 +150,14 @@ class PatchFile(unittest.TestCase):
         self.write("cell/lib.rs", "changed\n")
         self.write(".github/workflows/ci.yml", "evil\n")
         self.git("add", "-A")
+        self.refused()
+
+    def test_sees_the_whole_patch_from_any_folder(self):
+        self.write("cell/lib.rs", "changed\n")
+        self.write(".github/workflows/ci.yml", "evil\n")
+        self.git("add", "-A")
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(guard.ROOT / "cell")
         self.refused()
 
     def test_refuses_symbolic_link_and_submodule(self):

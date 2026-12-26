@@ -73,9 +73,9 @@ def patch_tier(paths, config):
 
 
 def patch_paths(patch):
-    out = subprocess.run(
-        ["git", "apply", "--numstat", "-z", str(patch)], capture_output=True, check=False
-    )
+    # Below the top of a repository, git leaves out what the patch does elsewhere, without a word.
+    command = ["git", "apply", "--numstat", "-z", str(Path(patch).resolve())]
+    out = subprocess.run(command, cwd=ROOT, capture_output=True, check=False)
     if out.returncode != 0:
         raise Refused("git cannot read the patch")
     paths = []
