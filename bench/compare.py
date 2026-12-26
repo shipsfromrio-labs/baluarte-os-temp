@@ -16,13 +16,19 @@ import sys
 
 import vm
 
+# What an attacker finds in a fresh system: sockets that listen, programs that run as somebody else,
+# and files that can become part of the kernel. Not `find` or `ss`, which some of these systems do not have.
+SURFACE = r"""echo ports $(cat /proc/net/tcp /proc/net/tcp6 /proc/net/udp /proc/net/udp6 | grep -Ec ' (0A|07) [0-9A-F]+:')
+echo setuid $(ls -lR /usr | grep -Ec '^-(..[sS]|.....[sS])')
+echo modules $(ls -R /usr/lib/modules 2> /dev/null | grep -c '[.]ko')
+"""
 # What the guest reports about itself once it has booted. The sleep lets the last services settle.
 INSIDE = r"""sleep 3
 while read -r name value unit; do echo "$name" "$value"; done < /proc/meminfo
 echo processes $(ls -d /proc/[0-9]* | wc -l)
 echo system_us $(systemctl show --property=FinishTimestampMonotonic --value)
 echo spawn $(bash -c 'i=0; while [ $i -lt SPAWNS ]; do /usr/bin/true; i=$((i+1)); done; times' | tr " \n" __)
-"""
+""" + SURFACE
 SPAWNS = 2000
 
 
@@ -45,6 +51,7 @@ def measure(image, memory):
         # Everything the system keeps for itself, the kernel's own share included.
         "memory_mib": memory - int(inside["MemAvailable"]) / 1024,
         "processes": int(inside["processes"]),
+        **{name: int(inside[name]) for name in ("ports", "setuid", "modules")},
         # What the shell pays to start one short process and to see it end.
         "spawn_cpu_us": seconds(inside["spawn"]) * 1e6 / SPAWNS,
     }

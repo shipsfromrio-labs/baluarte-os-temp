@@ -1,6 +1,12 @@
 #!/bin/sh
-# Services that have nothing to do here. Each one costs time in every boot.
 set -eu
+# Nobody here becomes somebody else by starting a program: services and cells begin as who they are.
+chmod -R a-s /usr
+
+# Without the address of its own, the file for programs that ask by themselves is the one with the servers.
+ln -sf ../run/systemd/resolve/resolv.conf /etc/resolv.conf
+
+# Services that have nothing to do here. Each one costs time in every boot.
 # The kernel has no keyrings for them to fill, and no modules to load.
 systemctl mask systemd-keyring-setup.service modprobe@.service systemd-modules-load.service
 # A virtual machine has one serial console and no screen.
