@@ -63,8 +63,13 @@ jobs:
           test -w /dev/vhost-vsock
       - run: image/build.sh
       - run: OUT=out2 VERSION=9999 image/build.sh
-      - name: Say what came out, to compare with the runs of other machines
-        run: sha256sum kernel/out/vmlinuz target/image/x86_64-unknown-linux-musl/release/cell image/out/baluarte.raw
+      - run: image/list.sh > list
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: list-image
+          path: list
+          if-no-files-found: error
+          retention-days: 5
       - run: python3 image/test_boot.py image/out/baluarte.raw
       - name: The sandbox holds
         run: |
@@ -74,3 +79,39 @@ jobs:
           python3 cell/test_vm.py image/out/baluarte.raw
       - run: python3 image/test_update.py image/out/baluarte.raw image/out2/update
       - run: python3 image/test_powercut.py image/out/baluarte.raw image/out2/update --cuts 60 --seed "$GITHUB_RUN_NUMBER"
+
+  # The same image once more, on another machine: whoever builds it must get the bytes we publish.
+  again:
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: image/build.sh
+      - run: image/list.sh > list
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: list-again
+          path: list
+          if-no-files-found: error
+          retention-days: 5
+
+  same:
+    needs: [image, again]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: list-*
+          path: lists
+      - run: python3 bench/same.py lists/list-image/list lists/list-again/list
