@@ -28,6 +28,10 @@ class Compare(unittest.TestCase):
     def test_noise_alone_is_a_tie(self):
         self.assertEqual(verdict_of(rounds(shift=0, noise=300)), "tie")
 
+    def test_the_times_of_every_shell_are_read(self):
+        self.assertAlmostEqual(compare.seconds("0m0.012s_0m0.034s_1m0.500s_0m0.100s_"), 60.646)
+        self.assertAlmostEqual(compare.seconds("0m0.010000s_0m0.020000s_0m0.300000s_0m0.400000s_"), 0.73)
+
 
 if __name__ == "__main__":
     unittest.main()

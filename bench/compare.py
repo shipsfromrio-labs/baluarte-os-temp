@@ -10,6 +10,7 @@ from resampling the rounds.
 import argparse
 import json
 import random
+import re
 import statistics
 import sys
 
@@ -20,12 +21,21 @@ INSIDE = r"""sleep 3
 while read -r name value unit; do echo "$name" "$value"; done < /proc/meminfo
 echo processes $(ls -d /proc/[0-9]* | wc -l)
 echo system_us $(systemctl show --property=FinishTimestampMonotonic --value)
+echo spawn $(bash -c 'i=0; while [ $i -lt SPAWNS ]; do /usr/bin/true; i=$((i+1)); done; times' | tr " \n" __)
 """
+SPAWNS = 2000
+
+
+def seconds(times):
+    """The sum of what the shell's `times` prints: user and system, of the shell and of its children."""
+    return sum(int(minutes) * 60 + float(rest) for minutes, rest in re.findall(r"(\d+)m([\d.]+)s", times))
 
 
 def measure(image, memory):
     path, _, disk_format = image.partition(":")
-    result = vm.boot(path, INSIDE, memory=memory, timeout=300, disk_format=disk_format or "raw")
+    result = vm.boot(
+        path, INSIDE.replace("SPAWNS", str(SPAWNS)), memory=memory, timeout=300, disk_format=disk_format or "raw"
+    )
     inside = dict(line.replace(":", "").split() for line in result.output.splitlines() if line.count(" ") == 1)
     return {
         "ready_ms": result.ready_ms,
@@ -35,6 +45,8 @@ def measure(image, memory):
         # Everything the system keeps for itself, the kernel's own share included.
         "memory_mib": memory - int(inside["MemAvailable"]) / 1024,
         "processes": int(inside["processes"]),
+        # What the shell pays to start one short process and to see it end.
+        "spawn_cpu_us": seconds(inside["spawn"]) * 1e6 / SPAWNS,
     }
 
 
@@ -79,10 +91,11 @@ def main():
         order = random.sample(list(images), len(images))
         rounds.append({name: measure(images[name], options.memory) for name in order})
         print(number + 1, json.dumps(rounds[-1]), file=sys.stderr, flush=True)
-    result = summary(rounds, list(images))
-    if options.out:
-        with open(options.out, "w", encoding="utf-8") as file:
-            json.dump({"rounds": rounds, "summary": result}, file, indent=1)
+        result = summary(rounds, list(images))
+        # After every round, because one machine that does not come up ends the whole comparison.
+        if options.out:
+            with open(options.out, "w", encoding="utf-8") as file:
+                json.dump({"rounds": rounds, "summary": result}, file, indent=1)
     for line in result:
         extra = f"  {line['low']:+9.0f} .. {line['high']:+9.0f}  {line['verdict']}" if "verdict" in line else ""
         print(f"{line['metric']:<14}{line['name']:<16}{line['median']:>9.0f}{extra}")
