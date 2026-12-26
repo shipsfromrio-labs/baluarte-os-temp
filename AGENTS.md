@@ -4,7 +4,7 @@ Read RULES.md first. It says what will be refused, and saves you a wasted run.
 
 - `docs/adr/` holds the decisions. If your task contradicts one, stop and write a note.
 - `scoreboard.toml` defines better. `docs/borrowed.md` says whom to learn from.
-- Code goes in `crates/`, benchmarks in `bench/`, the image in `image/`, kernel configuration in
+- The sandbox is in `cell/`, benchmarks in `bench/`, the image in `image/`, kernel configuration in
   `kernel/`, proofs in `proofs/`, and what you learned in `docs/notes/`.
 - Run `bash engine/gate.sh` before you finish.
 

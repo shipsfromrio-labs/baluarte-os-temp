@@ -15,5 +15,7 @@ run() {
 }
 [ -f ../kernel/out/vmlinuz ] || run ../kernel/build.sh
 run cargo build --release --locked --target x86_64-unknown-linux-musl --target-dir ../target/image --bins
-run mkosi --snapshot "$snapshot" --output-directory "$OUT" --image-version "$VERSION" --package-cache-directory cache --force "$@" build
+# Fixed identities and one date for every file: two builds of the same inputs must give the same bytes.
+run mkosi --snapshot "$snapshot" --output-directory "$OUT" --image-version "$VERSION" --package-cache-directory cache \
+  --seed 5f0a1d5e-6f0b-4f43-8a54-0b7a3c1d9e21 --source-date-epoch "$(date -ud "$snapshot" +%s)" --force "$@" build
 run ./assemble.sh
