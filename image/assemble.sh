@@ -23,6 +23,9 @@ cmdline+=" root=/dev/dm-0 ro rootfstype=erofs init=/usr/lib/systemd/systemd cons
 # systemd reads new mounts at most 5 times a second, and then pauses for the rest of it. Services with
 # credentials alone reach that at boot, and /var waited 0.85 s. The kernel hands unknown words to systemd.
 cmdline+=" SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST=100"
+# systemd asks the console what terminal it is, and then how large, and waits 333 ms for each answer. Nobody
+# sits at a serial port to give one. A terminal called dumb is not asked. And nobody can log in there.
+cmdline+=" TERM=dumb systemd.getty_auto=no"
 
 work=$(mktemp -d)
 trap 'rm -r "$work"' EXIT

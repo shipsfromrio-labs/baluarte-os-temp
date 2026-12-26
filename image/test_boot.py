@@ -6,7 +6,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bench"))
 import vm  # noqa: E402
 
-result = vm.boot(sys.argv[1], "uname -r; systemctl --failed --no-legend --plain")
+# Between these two moments systemd only prepares itself. It takes 40 ms, and 700 when it waits for an answer
+# from the console.
+STAMPS = ["SecurityFinishTimestampMonotonic", "GeneratorsStartTimestampMonotonic"]
+START = f"""echo $(($(systemctl show --value --property={STAMPS[1]}) - $(systemctl show --value --property={STAMPS[0]})))
+"""
+result = vm.boot(sys.argv[1], START + "uname -r; systemctl --failed --no-legend --plain")
+waited, _, result.output = result.output.partition("\n")
 print(f"{result.state}: ready in {result.ready_ms:.0f} ms, {result.ready_cpu_ms:.0f} ms of CPU")
+print(f"systemd got ready in {int(waited) / 1000:.0f} ms")
 print(result.output)
-sys.exit(result.state != "running")
+sys.exit(result.state != "running" or int(waited) > 300_000)
