@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Joins the kernel and the verified system into one bootable disk, image/out/baluarte.raw.
+# Runs inside the image builder; see image/build.sh.
+#
+# The kernel opens the system by itself: its command line carries the dm-verity table, so there is no
+# initrd. The command line lives inside the kernel image, so whoever signs that image signs the system.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+version=$(tr / . < snapshot)
+root=out/system.root.raw verity=out/system.verity.raw
+hash=$(cat out/system.roothash)
+uuid() { sed -E 's/(.{8})(.{4})(.{4})(.{4})(.{12})/\1-\2-\3-\4-\5/' <<< "$1"; }
+root_uuid=$(uuid "${hash:0:32}")
+verity_uuid=$(uuid "${hash:32:32}")
+salt=$(veritysetup dump "$verity" | awk '$1 == "Salt:" { print $2 }')
+bytes=$(stat -c %s "$root")
+
+target="verity 1 PARTUUID=$root_uuid PARTUUID=$verity_uuid 4096 4096 $((bytes / 4096)) 1 sha256 $hash $salt"
+cmdline="dm-mod.create=\"root,,,ro,0 $((bytes / 512)) $target\" dm-mod.waitfor=PARTUUID=$root_uuid,PARTUUID=$verity_uuid"
+cmdline+=" root=/dev/dm-0 ro rootfstype=erofs init=/usr/lib/systemd/systemd console=ttyS0 quiet systemd.volatile=state systemd.show_status=error"
+
+work=$(mktemp -d)
+trap 'rm -r "$work"' EXIT
+mkdir -p "$work"/{definitions,esp/EFI/BOOT,esp/EFI/Linux,esp/loader}
+cp /usr/lib/systemd/boot/efi/systemd-bootx64.efi "$work/esp/EFI/BOOT/BOOTX64.EFI"
+echo "timeout 0" > "$work/esp/loader/loader.conf"
+ukify build --linux ../kernel/out/vmlinuz --uname "$(cat ../kernel/out/release)" --cmdline "$cmdline" \
+  --os-release "$(printf 'ID=baluarte\nNAME="Baluarte OS"\nPRETTY_NAME="Baluarte OS %s"\nVERSION_ID=%s\n' "$version" "$version")" \
+  --output "$work/esp/EFI/Linux/baluarte_$version.efi" > /dev/null
+
+partition() { printf '[Partition]\n%s\n' "$2" > "$work/definitions/$1.conf"; }
+partition 00-esp $'Type=esp\nFormat=vfat\nCopyFiles=/esp:/\nSizeMinBytes=128M\nSizeMaxBytes=128M'
+system=$'Type=root\nSizeMinBytes=1G\nSizeMaxBytes=1G'
+hashes=$'Type=root-verity\nSizeMinBytes=16M\nSizeMaxBytes=16M'
+partition 10-a "$system
+Label=baluarte_$version
+UUID=$root_uuid
+CopyBlocks=$PWD/$root"
+partition 11-a-verity "$hashes
+Label=baluarte_$version
+UUID=$verity_uuid
+CopyBlocks=$PWD/$verity"
+# systemd-sysupdate takes a partition with this label for a free slot.
+partition 20-b "$system"$'\nLabel=_empty'
+partition 21-b-verity "$hashes"$'\nLabel=_empty'
+
+rm -f out/baluarte.raw
+SOURCE_DATE_EPOCH=$(date -ud "$(cat snapshot)" +%s) systemd-repart --empty=create --size=auto --dry-run=no \
+  --offline=yes --seed="$root_uuid" --definitions="$work/definitions" --copy-source="$work" out/baluarte.raw > /dev/null
+echo "$cmdline" > out/cmdline
