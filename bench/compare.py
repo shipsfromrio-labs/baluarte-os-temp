@@ -77,19 +77,21 @@ def summary(rounds, names):
     return lines
 
 
-def main():
+def arguments():
     parser = argparse.ArgumentParser()
     parser.add_argument("--pairs", type=int, default=10)
-    parser.add_argument("--memory", type=int, default=1024)
     parser.add_argument("--out")
     parser.add_argument("images", nargs="+")
-    options = parser.parse_args()
-    images = dict(argument.split("=", 1) for argument in options.images)
+    return parser
 
+
+def take_turns(options, measure):
+    """Measures every image once in each round, and prints what the rounds say together."""
+    images = dict(argument.split("=", 1) for argument in options.images)
     rounds = []
     for number in range(options.pairs):
         order = random.sample(list(images), len(images))
-        rounds.append({name: measure(images[name], options.memory) for name in order})
+        rounds.append({name: measure(images[name]) for name in order})
         print(number + 1, json.dumps(rounds[-1]), file=sys.stderr, flush=True)
         result = summary(rounds, list(images))
         # After every round, because one machine that does not come up ends the whole comparison.
@@ -99,6 +101,13 @@ def main():
     for line in result:
         extra = f"  {line['low']:+9.0f} .. {line['high']:+9.0f}  {line['verdict']}" if "verdict" in line else ""
         print(f"{line['metric']:<14}{line['name']:<16}{line['median']:>9.0f}{extra}")
+
+
+def main():
+    parser = arguments()
+    parser.add_argument("--memory", type=int, default=1024)
+    options = parser.parse_args()
+    take_turns(options, lambda image: measure(image, options.memory))
 
 
 if __name__ == "__main__":

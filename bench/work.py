@@ -1,0 +1,131 @@
+"""Does what agents do inside several images, in turns, and says which differences are real.
+
+Two things: build a Rust project, and start a sandboxed command while other work takes every CPU.
+
+Usage: work.py [--pairs 10] [--out file] name=image[:qcow2] name=image[:qcow2] ...
+
+Build first: cargo build --release --examples
+
+Every system gets the same programs, sources and libraries, from this host and on a disk it cannot write, and
+builds in memory. So what differs is what the system adds: its kernel, and what else it runs. The project is a
+library, which asks for no linker, and no system has to bring one. The sandbox is bubblewrap, for the same reason:
+it runs on all of them.
+"""
+
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import compare
+import vm
+
+PROGRAM = Path(__file__).resolve().parent.parent / "target/release/examples/busy"
+# The versions are part of the metric: with others, old and new numbers do not compare.
+PROJECT = """[package]
+name = "project"
+version = "0.0.0"
+edition = "2021"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+aho-corasick = "=1.1.3"
+memchr = "=2.7.4"
+regex = "=1.11.1"
+regex-automata = "=0.4.9"
+regex-syntax = "=0.8.5"
+"""
+VENDORED = """[source.crates-io]
+replace-with = "vendored"
+
+[source.vendored]
+directory = "/run/files/vendor"
+"""
+# The first build only brings the compiler into memory, which would time the disk of the host.
+# The libraries are only for what came with them: the programs of the system have their own.
+# In bash, because the shell of some of these systems is a smaller one.
+INSIDE = """bash <<'END-OF-SCRIPT'
+set -e
+mkdir -p /run/files /run/build
+mount -o ro /dev/vdb /run/files
+mount -t tmpfs tmpfs /run/build
+export HOME=/run/build PATH=/run/files/toolchain/bin:$PATH
+cp -r /run/files/project /run/build/
+cd /run/build/project
+build() { LD_LIBRARY_PATH=/run/files/libraries cargo build --release --offline --quiet --target-dir "../$1"; }
+build first
+start=${EPOCHREALTIME/./}
+bash -c "$(declare -f build); build second && times"
+echo wall $((${EPOCHREALTIME/./} - start))
+# In a service of its own, as the work of another agent would be.
+systemd-run --quiet /bin/bash -c "exec /run/files/busy load $((2 * $(nproc)))"
+sleep 1
+LD_LIBRARY_PATH=/run/files/libraries /run/files/busy time 1000 /run/files/bwrap --unshare-all --uid 1000 --gid 1000 --die-with-parent \
+  --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --proc /proc --dev /dev --tmpfs /tmp -- /usr/bin/true
+END-OF-SCRIPT
+"""
+
+
+def run(*command, **options):
+    return subprocess.run(command, check=True, text=True, stdout=subprocess.PIPE, **options).stdout
+
+
+def make_disk(folder):
+    """A disk with the compiler and the sandbox of this host, what they need, and the project with its sources."""
+    content = folder / "content"
+    project = content / "project"
+    (project / ".cargo").mkdir(parents=True)
+    (project / "Cargo.toml").write_text(PROJECT)
+    (project / "lib.rs").write_text("pub use regex::Regex;\n")
+    run("cargo", "vendor", "--quiet", str(content / "vendor"), cwd=project)
+    (project / ".cargo/config.toml").write_text(VENDORED)
+
+    toolchain = Path(run("rustc", "--print", "sysroot").strip())
+    for part in ("bin/cargo", "bin/rustc", "lib"):
+        target = content / "toolchain" / part
+        target.parent.mkdir(parents=True, exist_ok=True)
+        (shutil.copytree if (toolchain / part).is_dir() else shutil.copy2)(toolchain / part, target)
+    shutil.copy2(PROGRAM, content)
+    shutil.copy2("/usr/bin/bwrap", content)
+    (content / "libraries").mkdir()
+    # Every system has its own C library, and no program can bring another.
+    for library in re.findall(r"=> (/\S+)", run("ldd", str(toolchain / "bin/rustc"), "/usr/bin/bwrap")):
+        if not re.search(r"/lib(c|m|dl|rt|pthread)\.so|/toolchain|librustc_driver", library):
+            shutil.copy2(library, content / "libraries")
+
+    disk = folder / "work.img"
+    size = sum(file.stat().st_size for file in content.rglob("*") if file.is_file()) // 2**20 * 5 // 4 + 64
+    run("mke2fs", "-q", "-t", "ext4", "-d", str(content), str(disk), f"{size}M")
+    return disk
+
+
+def measure(image, disk):
+    path, _, disk_format = image.partition(":")
+    result = vm.boot(path, INSIDE, memory=4096, timeout=600, disk_format=disk_format or "raw", disks=[disk])
+    said = dict(re.findall(r"^(wall|half|slow) ([\d.]+)$", result.output, re.MULTILINE))
+    if len(said) < 3:
+        raise SystemExit(f"{image} did not finish the work:\n{result.output}\n{result.console[-3000:]}")
+    return {
+        "build_ms": int(said["wall"]) / 1000,
+        "build_cpu_ms": compare.seconds(result.output) * 1000,
+        "toolcall_half_us": float(said["half"]) * 1000,
+        "toolcall_slow_us": float(said["slow"]) * 1000,
+    }
+
+
+def main():
+    options = compare.arguments().parse_args()
+    print(run("rustc", "--version").strip(), run("bwrap", "--version").strip(), sep="\n")
+    with tempfile.TemporaryDirectory() as folder:
+        disk = make_disk(Path(folder))
+        compare.take_turns(options, lambda image: measure(image, disk))
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(line_buffering=True)
+    main()

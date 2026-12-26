@@ -9,12 +9,15 @@ import re
 import sys
 from pathlib import Path
 
-# The scoreboard's name for what compare.py measures, and what a reader is told it is.
+# The scoreboard's name for what compare.py and work.py measure, and what a reader is told it is.
 METRICS = {
     "boot": ("ready_ms", "Power-on until ready, ms"),
     "boot-cpu": ("ready_cpu_ms", "CPU time of the whole machine until then, ms"),
     "memory": ("memory_mib", "Memory in use, MiB"),
     "spawn": ("spawn_cpu_us", "CPU time to start and end a short process, µs"),
+    "build": ("build_ms", "Build a fixed Rust project, ms"),
+    "build-cpu": ("build_cpu_ms", "CPU time of that build, ms"),
+    "toolcall": ("toolcall_slow_us", "Sandboxed command on busy CPUs, slowest 1%, µs"),
 }
 SIZE = "Download, MB"
 
@@ -25,6 +28,8 @@ def rows(compare, rivals, machine):
     names = list(dict.fromkeys(line["name"] for line in compare["summary"]))
     result = []
     for metric, (key, _) in METRICS.items():
+        if (key, names[0]) not in by:
+            continue
         others = {name: by[key, name] for name in names[1:]}
         result.append(
             {
@@ -75,6 +80,9 @@ def markdown(result):
 def main():
     folder, run, date = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
     compare = json.loads((folder / "compare.json").read_text(encoding="utf-8"))
+    # Same images, same order and as many rounds, in the same run.
+    if (folder / "work.json").exists():
+        compare["summary"] += json.loads((folder / "work.json").read_text(encoding="utf-8"))["summary"]
     names = dict.fromkeys(line["name"] for line in compare["summary"])
     rivals = {name: json.loads((folder / f"{name}.json").read_text(encoding="utf-8")) for name in list(names)[1:]}
     result = rows(compare, rivals, (folder / "machine.txt").read_text(encoding="utf-8"))

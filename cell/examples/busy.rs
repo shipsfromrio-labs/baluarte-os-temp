@@ -1,0 +1,48 @@
+//! Times a command on a machine whose CPUs are all taken, as when other agents build.
+//!
+//! ```text
+//! busy load PROCESSES          keeps that many processes counting, until somebody ends it
+//! busy time CALLS COMMAND...   runs the command one time after another and prints the median and the slowest 1%
+//! ```
+
+use std::hint::spin_loop;
+use std::io;
+use std::process::Command;
+use std::time::Instant;
+
+fn main() -> io::Result<()> {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    match &words[..] {
+        ["load", processes] => load(processes.parse().map_err(io::Error::other)?),
+        ["time", calls, command, rest @ ..] => time(calls.parse().map_err(io::Error::other)?, command, rest),
+        _ => Err(io::Error::other("usage: busy load PROCESSES | busy time CALLS COMMAND...")),
+    }
+}
+
+fn load(processes: u32) -> io::Result<()> {
+    if processes > 1 {
+        let itself = std::env::current_exe()?;
+        for _ in 1..processes {
+            Command::new(&itself).args(["load", "1"]).spawn()?;
+        }
+    }
+    loop {
+        spin_loop();
+    }
+}
+
+fn time(calls: usize, command: &str, rest: &[&str]) -> io::Result<()> {
+    let mut times = Vec::with_capacity(calls);
+    for _ in 0..calls {
+        let start = Instant::now();
+        let status = Command::new(command).args(rest).status()?;
+        times.push(start.elapsed().as_secs_f64() * 1000.0);
+        if !status.success() {
+            return Err(io::Error::other(format!("{command}: {status}")));
+        }
+    }
+    times.sort_by(f64::total_cmp);
+    println!("half {:.3}\nslow {:.3}", times[calls / 2], times[calls * 99 / 100]);
+    Ok(())
+}

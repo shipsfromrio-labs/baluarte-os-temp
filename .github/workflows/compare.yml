@@ -40,7 +40,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm || true
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends btrfs-progs qemu-system-x86 ovmf
+          sudo apt-get install -y -q --no-install-recommends btrfs-progs bubblewrap qemu-system-x86 ovmf
           sudo modprobe vhost_vsock
           sudo udevadm trigger --name-match=vhost-vsock --settle
           test -w /dev/vhost-vsock
@@ -63,6 +63,13 @@ jobs:
           images=(ours=image/out/baluarte.raw)
           for rival in $RIVALS; do images+=("$rival=rivals/$rival.qcow2:qcow2"); done
           python3 bench/compare.py --pairs "$PAIRS" --out results/compare.json "${images[@]}" | tee results/compare.txt
+      - name: Work as agents do
+        run: |
+          set -o pipefail
+          cargo build --release --locked --examples
+          images=(ours=image/out/baluarte.raw)
+          for rival in $RIVALS; do images+=("$rival=rivals/$rival.qcow2:qcow2"); done
+          python3 bench/work.py --pairs "$PAIRS" --out results/work.json "${images[@]}" | tee results/work.txt
       - name: Start from the memory of a booted machine
         if: always()
         run: |
@@ -72,12 +79,11 @@ jobs:
         if: always()
         run: |
           set -o pipefail
-          cargo build --release --locked --examples
           python3 bench/copies.py image/out/baluarte.raw | tee results/copies.txt
       - name: Summary
         if: always()
         run: |
-          for file in machine compare restore copies; do
+          for file in machine compare work restore copies; do
             [ ! -f "results/$file.txt" ] || { echo '```'; cat "results/$file.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

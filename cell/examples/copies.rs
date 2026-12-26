@@ -178,6 +178,8 @@ fn fill(repository: &Path) -> io::Result<()> {
         fs::write(folder.join(format!("file-{}.txt", number % FILES_IN_A_FOLDER)), text)?;
     }
     git(repository, &["init", "--quiet"])?;
+    // After a commit this large, git packs its files in the background, while the copies are being timed.
+    git(repository, &["config", "maintenance.auto", "false"])?;
     git(repository, &["add", "."])?;
     let author = ["-c", "user.name=a", "-c", "user.email=a@example.com"];
     git(repository, &[&author[..], &["commit", "--quiet", "--message", "all"]].concat())?;
