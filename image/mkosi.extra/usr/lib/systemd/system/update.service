@@ -6,5 +6,8 @@ Type=oneshot
 # A power cut in the middle of an earlier update leaves half a version behind. systemd-sysupdate then
 # refuses to go on, or trips over it, until that is cleared away: https://github.com/systemd/systemd/issues/42187.
 # image/test_powercut.py shows both.
+# On FAT a renamed file is empty for a moment. If the power goes then, the new kernel image has its name and
+# nothing in it: the machine starts the old version, and would take the new one for installed for ever.
+ExecStartPre=/usr/bin/find /efi/EFI/Linux -name "baluarte_*.efi" -empty -delete
 ExecStartPre=/usr/lib/systemd/systemd-sysupdate vacuum
 ExecStart=/usr/lib/systemd/systemd-sysupdate update
