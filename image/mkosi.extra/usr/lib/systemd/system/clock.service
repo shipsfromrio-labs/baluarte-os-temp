@@ -1,0 +1,11 @@
+[Unit]
+Description=Set the clock again if this machine was frozen
+# A machine started from the memory of another one goes on with the hour of the freeze, and nothing inside it
+# notices. Every session therefore asks for this first. The host's clock has whole seconds here, so a smaller
+# difference is left alone.
+DefaultDependencies=no
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'host=$$(cat /sys/class/rtc/rtc0/since_epoch); off=$$((host - $$(date +%%s))); [ $${off#-} -le 1 ] || date --set=@$$host'
