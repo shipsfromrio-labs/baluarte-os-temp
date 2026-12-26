@@ -33,13 +33,16 @@ jobs:
           persist-credentials: false
       - name: Prepare virtual machines
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          # Rules and not a chmod: udev sets the mode again whenever it looks at a device, also after a chmod.
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            'KERNEL=="vhost-vsock", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm || true
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf
           sudo modprobe vhost_vsock
-          sudo chmod 666 /dev/vhost-vsock
+          sudo udevadm trigger --name-match=vhost-vsock --settle
+          test -w /dev/vhost-vsock
           mkdir rivals results
       - run: image/build.sh
       - run: python3 bench/rivals.py rivals $RIVALS
