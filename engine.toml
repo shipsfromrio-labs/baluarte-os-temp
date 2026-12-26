@@ -1,0 +1,35 @@
+# The engine's limits. An agent's patch that touches this file is refused.
+
+# The step in force. Only the owner changes it.
+step = 1
+
+# Issues from anyone else are ignored.
+trusted_authors = ["cfigueiroa", "github-actions[bot]", "app/github-actions"]
+
+max_attempts_per_issue = 3
+max_patch_bytes = 524288
+
+# GitHub Free allows 20 jobs at a time. The last step leaves 6 for CI and benchmarks.
+[steps.1]
+parallel = 2
+runs_per_day = 12
+automerge = false
+
+# Enter after 20 merged pull requests in step 1 with no revert.
+[steps.2]
+parallel = 6
+runs_per_day = 60
+automerge = true
+
+# Enter after 14 days in step 2 with main green at least 95% of the time.
+[steps.3]
+parallel = 14
+runs_per_day = 200
+automerge = true
+
+[paths]
+# May be merged without the owner once the gate passes, from step 2 on.
+open = ["crates/", "image/", "kernel/", "bench/", "proofs/", "docs/notes/", "Cargo.toml", "Cargo.lock"]
+# May be proposed by an agent; only the owner merges.
+owner = ["docs/adr/", "docs/borrowed.md", "scoreboard.toml", "backlog.toml", "kernel/security.config", "README.md"]
+# Everything else is refused.

@@ -1,0 +1,50 @@
+# Starts agents on ready issues, within the limits of engine.toml. With nothing ready, it does nothing.
+name: dispatch
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: dispatch
+
+jobs:
+  pick:
+    if: vars.ENGINE_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write # starts agent.yml
+      contents: read
+      issues: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ENGINE_ENABLED: ${{ vars.ENGINE_ENABLED }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the state
+        run: |
+          cd "$RUNNER_TEMP"
+          gh issue list --state all --limit 1000 --json number,title,body,author,state,labels > issues.json
+          gh run list --workflow agent.yml --limit 1000 --json displayTitle,status,createdAt > runs.json
+          gh pr list --state all --limit 1000 --json headRefName > pulls.json
+          last=$(gh run list --workflow ci.yml --branch main --status completed --limit 1 --json conclusion --jq '.[0].conclusion')
+          if [ "$last" = success ]; then echo "GREEN=true"; else echo "GREEN=false"; fi >> "$GITHUB_ENV"
+      - id: pick
+        run: |
+          python3 engine/guard.py pick --main-green "$GREEN" \
+            --issues "$RUNNER_TEMP/issues.json" --runs "$RUNNER_TEMP/runs.json" --pulls "$RUNNER_TEMP/pulls.json"
+      - name: Start the agents
+        env:
+          ISSUES: ${{ steps.pick.outputs.issues }}
+        run: |
+          for issue in $ISSUES; do
+            gh workflow run agent.yml --ref main -f issue="$issue"
+          done

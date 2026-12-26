@@ -1,0 +1,46 @@
+# Measures the free runner itself: is KVM there, and how long does a small VM take to boot?
+# GitHub does not promise KVM on standard runners, so this answers it by running.
+name: probe
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  runner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Describe the machine
+        run: |
+          {
+            echo '```'
+            nproc; free -g; df -h /; uname -r
+            ls -l /dev/kvm || echo "no /dev/kvm"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Let this user open KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+      - name: Boot the runner's own kernel in a VM
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 busybox-static cpio
+          mkdir -p root/bin
+          cp "$(command -v busybox)" root/bin/busybox
+          printf '#!/bin/busybox sh\n/bin/busybox echo BOOTED\n/bin/busybox poweroff -f\n' > root/init
+          chmod +x root/init
+          (cd root && find . | cpio --quiet -o -H newc | gzip) > initrd.gz
+          sudo install -m 0644 "/boot/vmlinuz-$(uname -r)" vmlinuz
+          for accel in kvm tcg; do
+            start=$(date +%s%N)
+            timeout 180 qemu-system-x86_64 -accel "$accel" -m 512 -nographic -no-reboot \
+              -kernel vmlinuz -initrd initrd.gz -append "console=ttyS0 quiet panic=-1" > "$accel.log" 2>&1 || true
+            ms=$(( ($(date +%s%N) - start) / 1000000 ))
+            if grep -q BOOTED "$accel.log"; then result="booted in $ms ms"; else result="did not boot"; tail -20 "$accel.log"; fi
+            echo "- $accel: $result" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          grep -q BOOTED kvm.log

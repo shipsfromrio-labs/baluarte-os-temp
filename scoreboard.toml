@@ -1,0 +1,67 @@
+# What "state of the art" means here: these numbers, against named rivals, measured in CI.
+# Nothing has been measured yet. A result enters only with a link to the run that produced it.
+#
+# Hosted runners share their hardware, so every speed comparison alternates the two systems on the same
+# machine, at least 10 pairs, and reports CPU time beside wall time.
+
+rivals = ["Ubuntu LTS", "CachyOS", "Fedora CoreOS", "Flatcar"]
+
+[[metric]]
+id = "boot"
+what = "Milliseconds from power-on to the first command an agent can run, in a KVM guest"
+goal = "lower than every rival"
+
+[[metric]]
+id = "memory"
+what = "MiB in use one minute after boot, with nothing running"
+goal = "lower than every rival"
+
+[[metric]]
+id = "size"
+what = "MiB to download for a complete system"
+goal = "lower than every rival"
+
+[[metric]]
+id = "spawn"
+what = "CPU microseconds to start and reap a short process"
+goal = "lower than every rival"
+
+[[metric]]
+id = "toolcall"
+what = "99th percentile of one sandboxed tool call while every CPU is busy, in milliseconds"
+goal = "lower than every rival running the same sandbox"
+
+[[metric]]
+id = "build"
+what = "Time to build a fixed Rust project, as a ratio to the fastest rival"
+goal = "1.00 or lower, in wall time and in CPU time"
+
+[[metric]]
+id = "worktree"
+what = "Milliseconds to give an agent its own copy of a repository with 28,000 files"
+goal = "100 or lower"
+
+[[metric]]
+id = "update"
+what = "Updates interrupted by a power cut at a random moment that still boot, out of 300"
+goal = "300"
+
+[[metric]]
+id = "reproducible"
+what = "Percentage of the image's packages that two independent builds make byte for byte"
+goal = "100"
+
+[[metric]]
+id = "containment"
+what = "Escape attempts of the sandbox corpus that succeed"
+goal = "0"
+
+[[metric]]
+id = "surface"
+what = "Listening ports, setuid files and loadable unsigned modules in a fresh system"
+goal = "0, 0 and 0"
+
+[[metric]]
+id = "exposure"
+what = "Days that a known, fixed, high-severity vulnerability stays in the published image, at worst"
+goal = "2 or lower"

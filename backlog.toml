@@ -1,0 +1,128 @@
+# The first issues. `python engine/guard.py backlog` checks this file and prints them as issues.
+# A task only depends on tasks listed before it.
+
+[[task]]
+id = "T01"
+title = "Run the probe and record what the free runner gives us"
+who = "owner"
+goal = "Run the probe workflow. Everything that boots a VM depends on KVM being there."
+accept = [
+  "A note in docs/notes/ links the run and records CPUs, memory, disk and both boot times",
+  "If KVM is missing, ADR 0002 and the scoreboard are reviewed before any other task starts",
+]
+
+[[task]]
+id = "T02"
+title = "Build a bootable image from a dated Arch snapshot with mkosi"
+who = "agent"
+depends = ["T01"]
+goal = "The smallest image that boots in a KVM guest and runs one command, as ADR 0001 and 0002 describe. Pin the package snapshot by date and mkosi by commit."
+accept = [
+  "One script in image/ builds it on a runner, within 14 GB of disk",
+  "A test boots it and reads the output of one command",
+  "The pull request states the image size and the build time",
+]
+
+[[task]]
+id = "T03"
+title = "Write the benchmark harness"
+who = "agent"
+depends = ["T01"]
+goal = "A Rust program in bench/ that alternates two systems on the same runner and writes one JSON file per run. Start with the metrics boot, memory and spawn."
+accept = [
+  "At least 10 alternating pairs, with the median, the spread and the raw samples in the output",
+  "Comparing a system with itself shows no difference beyond the spread",
+  "A test feeds it a system slowed on purpose, and it reports the slowdown",
+]
+
+[[task]]
+id = "T04"
+title = "Build the same image from Debian and from Gentoo binary packages"
+who = "agent"
+depends = ["T02"]
+goal = "The two other candidates of ADR 0001, with the same contents and the same boot test. mkosi has no Gentoo support of its own, so say what replacing it costs."
+accept = [
+  "Both images boot and run the same command as T02",
+  "The pull request compares size, build time and what could not be pinned",
+]
+
+[[task]]
+id = "T05"
+title = "Measure the three bases and the rivals"
+who = "agent"
+depends = ["T03", "T04"]
+goal = "Fill the first row of results: boot, memory, size, spawn and build, for the three candidate bases and every rival of the scoreboard."
+accept = [
+  "Every number links to its run",
+  "A note says which base wins each metric and where the difference is inside the noise",
+]
+
+[[task]]
+id = "T06"
+title = "Choose the base"
+who = "owner"
+depends = ["T05"]
+goal = "Close ADR 0001 with the numbers of T05."
+accept = ["ADR 0001 is accepted, with the numbers in it"]
+
+[[task]]
+id = "T07"
+title = "Verified read-only system with two slots"
+who = "agent"
+depends = ["T06"]
+goal = "The layout of ADR 0002: a signed kernel image, a dm-verity system, two slots, and a return to the old slot when the new one does not come up. Use test keys made during the build."
+accept = [
+  "Changing one byte of the system stops the boot",
+  "An update that never reports success goes back by itself",
+]
+
+[[task]]
+id = "T08"
+title = "Cut the power during updates"
+who = "agent"
+depends = ["T07"]
+goal = "The metric `update`: kill the VM at a random moment of an update, 300 times, and boot it again."
+accept = [
+  "The random moments are recorded, and one failure can be replayed",
+  "An updater broken on purpose is caught",
+]
+
+[[task]]
+id = "T09"
+title = "One sandbox per tool call"
+who = "agent"
+depends = ["T06"]
+goal = "A Rust program that runs one command with Landlock, seccomp, namespaces and its own cgroup, as ADR 0004 describes. When it denies something, it says what and why in JSON."
+accept = [
+  "The escape corpus starts with at least 40 attempts, each shown to work without the sandbox",
+  "No process survives a call that left two orphans behind, in 200 calls",
+  "The pull request states the cost per call",
+]
+
+[[task]]
+id = "T10"
+title = "Proved slot state in Guizo"
+who = "agent"
+depends = ["T07"]
+goal = "ADR 0003's first proved part: the small program that records which slot to boot. Prove that every interruption leaves a state that boots."
+accept = [
+  "The theorem is stated in one paragraph that a reader without Guizo understands",
+  "A Rust version answers the same random inputs with the same results",
+  "The pull request lists what the proof assumes",
+]
+
+[[task]]
+id = "T11"
+title = "Build the image twice and compare"
+who = "agent"
+depends = ["T06"]
+goal = "The metric `reproducible`: two builds on two runners, compared byte for byte, with the differing files named."
+accept = ["The percentage is in the output", "A build with a clock written into a file is caught"]
+
+[[task]]
+id = "T12"
+title = "Track known vulnerabilities in the published image"
+who = "agent"
+depends = ["T06"]
+goal = "The metric `exposure`: a daily job that lists the vulnerabilities of the image's packages and how long each fix has been available."
+accept = ["An image with an old, vulnerable package is caught", "A failed download is an error, never an empty list"]
