@@ -69,51 +69,51 @@ goal = "2 or lower"
 [[result]]
 metric = "boot"
 date = 2026-12-27
-run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589"
+run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52163308488"
 rounds = 10
-ours = 2874
-rivals.ubuntu = { is = 10330, from = 7378, to = 7575 }
-rivals.debian = { is = 8879, from = 5950, to = 6097 }
-rivals.flatcar = { is = 18641, from = 15712, to = 15890 }
-rivals.coreos = { is = 25894, from = 21929, to = 23224 }
+ours = 2670
+rivals.ubuntu = { is = 9283, from = 6562, to = 6695 }
+rivals.debian = { is = 8305, from = 5607, to = 5734 }
+rivals.flatcar = { is = 16629, from = 13827, to = 14095 }
+rivals.coreos = { is = 19127, from = 16347, to = 16925 }
 
 [[result]]
 metric = "boot-cpu"
 date = 2026-12-27
-run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589"
+run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52163308488"
 rounds = 10
-ours = 3685
-rivals.ubuntu = { is = 15270, from = 11515, to = 11740 }
-rivals.debian = { is = 11310, from = 7540, to = 7700 }
-rivals.flatcar = { is = 23750, from = 19890, to = 20185 }
-rivals.coreos = { is = 28845, from = 25020, to = 25320 }
+ours = 2930
+rivals.ubuntu = { is = 12435, from = 9460, to = 9595 }
+rivals.debian = { is = 9520, from = 6510, to = 6680 }
+rivals.flatcar = { is = 19085, from = 15880, to = 16450 }
+rivals.coreos = { is = 20515, from = 17250, to = 17750 }
 
 [[result]]
 metric = "memory"
 date = 2026-12-27
-run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589"
+run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52163308488"
 rounds = 10
-ours = 202
-rivals.ubuntu = { is = 328, from = 119, to = 130 }
-rivals.debian = { is = 270, from = 63, to = 79 }
-rivals.flatcar = { is = 411, from = 201, to = 215 }
-rivals.coreos = { is = 466, from = 258, to = 268 }
+ours = 208
+rivals.ubuntu = { is = 328, from = 116, to = 129 }
+rivals.debian = { is = 278, from = 64, to = 76 }
+rivals.flatcar = { is = 410, from = 194, to = 207 }
+rivals.coreos = { is = 462, from = 250, to = 261 }
 
 [[result]]
 metric = "spawn"
 date = 2026-12-27
-run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589"
+run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52163308488"
 rounds = 10
-ours = 847
-rivals.ubuntu = { is = 1071, from = 208, to = 233 }
-rivals.debian = { is = 1045, from = 194, to = 212 }
-rivals.flatcar = { is = 1081, from = 225, to = 240 }
-rivals.coreos = { is = 1037, from = 177, to = 202 }
+ours = 606
+rivals.ubuntu = { is = 799, from = 186, to = 202 }
+rivals.debian = { is = 688, from = 63, to = 91 }
+rivals.flatcar = { is = 776, from = 159, to = 181 }
+rivals.coreos = { is = 653, from = 36, to = 60 }
 
 [[result]]
 metric = "ports"
 date = 2026-12-27
-run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589"
+run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52163308488"
 rounds = 10
 ours = 0
 rivals.ubuntu = { is = 8, from = 8, to = 8 }
@@ -124,7 +124,7 @@ rivals.coreos = { is = 12, from = 12, to = 12 }
 [[result]]
 metric = "setuid"
 date = 2026-12-27
-run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589"
+run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52163308488"
 rounds = 10
 ours = 0
 rivals.ubuntu = { is = 18, from = 18, to = 18 }
@@ -135,7 +135,7 @@ rivals.coreos = { is = 17, from = 17, to = 17 }
 [[result]]
 metric = "modules"
 date = 2026-12-27
-run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589"
+run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52163308488"
 rounds = 10
 ours = 0
 rivals.ubuntu = { is = 6903, from = 6903, to = 6903 }
@@ -146,40 +146,40 @@ rivals.coreos = { is = 4788, from = 4788, to = 4788 }
 [[result]]
 metric = "build"
 date = 2026-12-27
-run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589"
+run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52163308488"
 rounds = 10
-ours = 13282
-rivals.ubuntu = { is = 13592, from = 240, to = 351 }
-rivals.debian = { is = 12977, from = -360, to = -244 }
-rivals.flatcar = { is = 13135, from = -231, to = 1469 }
-rivals.coreos = { is = 13711, from = 242, to = 785 }
+ours = 12130
+rivals.ubuntu = { is = 12541, from = 150, to = 1078 }
+rivals.debian = { is = 11992, from = -247, to = 33 }
+rivals.flatcar = { is = 12230, from = -73, to = 662 }
+rivals.coreos = { is = 12968, from = 505, to = 3429 }
 
 [[result]]
 metric = "build-cpu"
 date = 2026-12-27
-run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589"
+run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52163308488"
 rounds = 10
-ours = 23829
-rivals.ubuntu = { is = 24950, from = 1015, to = 1173 }
-rivals.debian = { is = 23350, from = -607, to = -364 }
-rivals.flatcar = { is = 23878, from = -83, to = 164 }
-rivals.coreos = { is = 24890, from = 858, to = 1250 }
+ours = 21827
+rivals.ubuntu = { is = 22972, from = 645, to = 1489 }
+rivals.debian = { is = 21880, from = -214, to = 230 }
+rivals.flatcar = { is = 22088, from = -45, to = 667 }
+rivals.coreos = { is = 22994, from = 590, to = 1432 }
 
 [[result]]
 metric = "toolcall"
 date = 2026-12-27
-run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589"
+run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52163308488"
 rounds = 10
-ours = 11596
-rivals.ubuntu = { is = 19942, from = 7870, to = 9052 }
-rivals.debian = { is = 14844, from = 3007, to = 4010 }
-rivals.flatcar = { is = 13546, from = 1657, to = 2235 }
-rivals.coreos = { is = 24437, from = 12046, to = 13774 }
+ours = 9035
+rivals.ubuntu = { is = 18040, from = 8370, to = 9862 }
+rivals.debian = { is = 11990, from = 2727, to = 3686 }
+rivals.flatcar = { is = 9062, from = -648, to = 788 }
+rivals.coreos = { is = 19279, from = 9226, to = 11408 }
 
 [[result]]
 metric = "size"
 date = 2026-12-27
-run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589"
+run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52163308488"
 ours = 114
 rivals.ubuntu = { is = 404 }
 rivals.debian = { is = 342 }
@@ -196,20 +196,20 @@ ours = 300
 [[result]]
 metric = "worktree"
 date = 2026-12-27
-run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589"
+run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52163308488"
 rounds = 20
-ours = 3.1
+ours = 3.5
 
 [[result]]
 metric = "containment"
-date = 2026-12-26
-run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52003321799"
+date = 2026-12-27
+run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52156656769"
 ours = 0
 
 [[result]]
 metric = "surface"
 date = 2026-12-27
-run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589"
+run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52163308488"
 ours = [0, 0, 0]
 
 [[result]]
@@ -221,5 +221,5 @@ ours = 93.5
 [[result]]
 metric = "exposure"
 date = 2026-12-27
-run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52081190183"
+run = "https://github.com/cfigueiroa/baluarte-os/actions/runs/52156681293"
 ours = 0
