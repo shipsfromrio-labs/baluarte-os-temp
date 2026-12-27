@@ -15,7 +15,7 @@ START = f"""echo $(($(systemctl show --value --property={STAMPS[1]}) - $(systemc
 # Two services compete for the two CPUs. One has a single process that counts. The other tries to take more than its
 # half: with eight processes that count, and with eight that do nothing but start short commands, each of which
 # comes to a CPU as if it had never run. The single process gets about 0.2 of a CPU when every process counts the
-# same, and more than half of one when every service does.
+# same, 0.7 when a service counts more for each CPU it keeps busy, and nearly a whole one when each has its half.
 SECONDS = 4
 COUNT = "while :; do :; done"
 SHARE = f"""share() {{
@@ -36,5 +36,5 @@ print(f"{result.state}: ready in {result.ready_ms:.0f} ms, {result.ready_cpu_ms:
 print(f"systemd got ready in {int(waited) / 1000:.0f} ms")
 print(f"one process got {shares[0]:.2f} of a CPU against eight, and {shares[1]:.2f} against eight that start commands")
 print(*surface, result.output, sep="\n")
-bad = result.state != "running" or int(waited) > 300_000 or min(shares) < 0.5
+bad = result.state != "running" or int(waited) > 300_000 or min(shares) < 0.8
 sys.exit(bad or surface != ["ports 0", "setuid 0", "modules 0"])
