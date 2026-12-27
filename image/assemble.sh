@@ -29,6 +29,9 @@ cmdline+=" TERM=dumb systemd.getty_auto=no"
 # Once ACPI has named the PCI buses, the kernel still looks for a device on each of the other 255 there can be. In a
 # virtual machine that is 8,160 questions to the host, about 0.2 s, for firmware that hides a bus.
 cmdline+=" pci=lastbus=0"
+# Memory comes in pieces of 2 MiB where a program has room for one, and otherwise in pieces of 16 to 64 KiB, not of 4.
+# The kernel then stops a program less often to give it memory. Only the command line can ask for the smaller sizes.
+cmdline+=" thp_anon=16K,32K,64K:always;2M:inherit"
 
 work=$(mktemp -d)
 trap 'rm -r "$work"' EXIT
