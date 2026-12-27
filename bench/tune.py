@@ -1,4 +1,4 @@
-"""Throwaway: do huge pages for every program make a build cheaper? Usage: tune.py <image> <rounds>"""
+"""Throwaway: does a build gain when the text of programs comes in larger pieces? Usage: tune.py <image> <rounds>"""
 
 import re
 import sys
@@ -12,22 +12,9 @@ import work
 
 image, rounds = sys.argv[1:]
 line = Path(image).with_name("cmdline").read_text().strip()
-SAME, NOCACHE = "kernel/out/vmlinuz", "kernel-nocache/out/vmlinuz"
-THP = "transparent_hugepage=always"
-MORE_SIZES = "thp_anon=16K,32K,64K:always;2M:always"
 # name: kernel (None for a rival), more words for its command line, what to do before the work
-VARIANTS = {
-    "base": (SAME, "", ""),
-    "again": (SAME, "", ""),
-    "thp": (SAME, THP, ""),
-    "thp-defer": (SAME, THP, "echo defer+madvise > /sys/kernel/mm/transparent_hugepage/defrag"),
-    "thp-tmpfs": (SAME, f"{THP} transparent_hugepage_tmpfs=within_size", ""),
-    "thp-sizes": (SAME, f"{THP} {MORE_SIZES}", ""),
-    "nocache": (NOCACHE, "", ""),
-    "nocache-thp": (NOCACHE, THP, ""),
-    "debian": (None, "", ""),
-    "flatcar": (None, "", ""),
-}
+VARIANTS = {name: (f"kernel-{name}/out/vmlinuz", "", "") for name in ("huge", "exec4", "exec9", "around", "both4", "both9")}
+VARIANTS |= {"base": ("kernel/out/vmlinuz", "", ""), "debian": (None, "", ""), "flatcar": (None, "", "")}
 cut = work.INSIDE.index("export HOME")
 START, BUILD = work.INSIDE[:cut], work.INSIDE[cut : work.INSIDE.index("# In a service of its own")]
 BUILD += "for n in 3 4; do bash -c \"$(declare -f build); build $n && times\"; done\n"

@@ -57,13 +57,14 @@ jobs:
             sha256sum image/out/baluarte.raw
             wc -c image/out/update/* rivals/*.qcow2
           } | tee results/machine.txt
-      - name: Another kernel
+      - name: Other kernels
         run: |
           builder=$(docker images --format '{{.Repository}}:{{.Tag}}' baluarte-builder | head -n 1)
-          sudo cp -r kernel kernel-nocache
-          sudo rm -r kernel-nocache/out
-          echo '# CONFIG_SCHED_CACHE is not set' | sudo tee -a kernel-nocache/base.config
-          docker run --rm --volume "$PWD:/work" --workdir /work/image "$builder" ../kernel-nocache/build.sh
+          names=(huge:0:64 exec4:4:64 exec9:9:64 around:0:512 both4:4:512 both9:9:2048)
+          sudo python3 bench/variants.py "${names[@]}"
+          for name in "${names[@]}"; do
+            docker run --rm --volume "$PWD:/work" --workdir /work/image "$builder" "../kernel-${name%%:*}/build.sh"
+          done
           ls -l kernel*/out/vmlinuz
       - name: Take turns
         run: |
