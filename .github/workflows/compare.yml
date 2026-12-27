@@ -9,8 +9,8 @@ on:
         description: Rounds. Each one boots every system once
         type: number
         default: 10
-  pull_request:
-    paths: ["bench/**", ".github/workflows/compare.yml"]
+  push:
+    branches: ["scratch/**"]
 
 permissions: {}
 
@@ -26,8 +26,8 @@ jobs:
       contents: read
     env:
       # A pull request only shows that the bench works.
-      PAIRS: ${{ inputs.pairs || 3 }}
-      RIVALS: ubuntu debian flatcar coreos
+      PAIRS: 8
+      RIVALS: ubuntu debian flatcar
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,33 +57,27 @@ jobs:
             sha256sum image/out/baluarte.raw
             wc -c image/out/update/* rivals/*.qcow2
           } | tee results/machine.txt
+      - name: Other kernels
+        run: |
+          builder=$(docker images --format '{{.Repository}}:{{.Tag}}' baluarte-builder | head -n 1)
+          one() {
+            docker run --rm --privileged --volume "$PWD:/work" --workdir /work/image --env EXTRA="$1.config" \
+              --env KERNEL_OUT="out-$1" --env KVER="$2" "$builder" ../kernel/build.sh
+          }
+          one dbg ""
+          one k612 k612
+          ls -l kernel/out*/vmlinuz
       - name: Take turns
         run: |
           set -o pipefail
-          images=(ours=image/out/baluarte.raw)
-          for rival in $RIVALS; do images+=("$rival=rivals/$rival.qcow2:qcow2"); done
-          python3 bench/compare.py --pairs "$PAIRS" --out results/compare.json "${images[@]}" | tee results/compare.txt
-      - name: Work as agents do
-        run: |
-          set -o pipefail
           cargo build --release --locked --examples
-          images=(ours=image/out/baluarte.raw)
+          images=()
           for rival in $RIVALS; do images+=("$rival=rivals/$rival.qcow2:qcow2"); done
-          python3 bench/work.py --pairs "$PAIRS" --out results/work.json "${images[@]}" | tee results/work.txt
-      - name: Start from the memory of a booted machine
-        if: always()
-        run: |
-          set -o pipefail
-          python3 bench/restore.py image/out/baluarte.raw | tee results/restore.txt
-      - name: Copy a repository
-        if: always()
-        run: |
-          set -o pipefail
-          python3 bench/copies.py image/out/baluarte.raw | tee results/copies.txt
+          python3 bench/tune.py image/out/baluarte.raw "$PAIRS" "${images[@]}" | tee results/tune.txt
       - name: Summary
         if: always()
         run: |
-          for file in machine compare work restore copies; do
+          for file in machine tune; do
             [ ! -f "results/$file.txt" ] || { echo '```'; cat "results/$file.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
