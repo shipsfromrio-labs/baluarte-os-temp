@@ -46,6 +46,9 @@ jobs:
           git clone --quiet --depth 1 https://git.kernel.org/pub/scm/linux/security/vulns.git vulns
           read -r version _ < kernel/version
           python3 kernel/flaws.py "$version" kernel/out/sources vulns > kernel.txt
+          for old in 7.3 7.3.5 7.3.9 7.3.10 6.12.122 6.12.123; do
+            python3 kernel/flaws.py $old kernel/out/sources vulns | tail -n 3
+          done | tee old.txt
       - name: Summary
         if: always()
         run: |
