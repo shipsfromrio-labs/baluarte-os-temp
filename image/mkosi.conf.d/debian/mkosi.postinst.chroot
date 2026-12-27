@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+sed -i 's/^ID_LIKE=.*/ID_LIKE=debian/' /usr/lib/os-release
+# Debian enables a service while it installs the package. Only the presets decide here.
+rm -rf /etc/systemd/system/*.wants
