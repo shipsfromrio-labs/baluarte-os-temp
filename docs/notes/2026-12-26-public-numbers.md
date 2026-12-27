@@ -5,22 +5,22 @@
 
 ## Against four published systems
 
-[52071897321](https://github.com/cfigueiroa/baluarte-os/actions/runs/52071897321), on an AMD EPYC
+[52104370589](https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589), on an AMD EPYC
 7763: 10 rounds, the five systems in a new random order in each, 2 CPUs and 1 GiB each, and 4 GiB for the build and the busy
 machine (`bench/work.py`). Medians; in brackets, the 95% interval of the difference to ours.
 
 | | Ours | ubuntu | debian | flatcar | coreos |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Power-on until ready, ms | 2,902 | 10,406 (+7,466 to +7,542) | 8,904 (+5,939 to +6,054) | 18,681 (+15,693 to +15,982) | 26,022 (+22,022 to +23,264) |
-| CPU time of the whole machine until then, ms | 3,690 | 15,315 (+11,580 to +11,720) | 11,305 (+7,500 to +7,660) | 23,760 (+19,960 to +20,300) | 28,980 (+25,175 to +25,365) |
-| Memory in use, MiB | 202 | 323 (+118 to +126) | 270 (+67 to +76) | 404 (+200 to +208) | 467 (+256 to +272) |
-| CPU time to start and end a short process, µs | 850 | 1,068 (+207 to +237) | 1,049 (+189 to +216) | 1,084 (+221 to +244) | 1,033 (+174 to +190) |
+| Power-on until ready, ms | 2,874 | 10,330 (+7,378 to +7,575) | 8,879 (+5,950 to +6,097) | 18,641 (+15,712 to +15,890) | 25,894 (+21,929 to +23,224) |
+| CPU time of the whole machine until then, ms | 3,685 | 15,270 (+11,515 to +11,740) | 11,310 (+7,540 to +7,700) | 23,750 (+19,890 to +20,185) | 28,845 (+25,020 to +25,320) |
+| Memory in use, MiB | 202 | 328 (+119 to +130) | 270 (+63 to +79) | 411 (+201 to +215) | 466 (+258 to +268) |
+| CPU time to start and end a short process, µs | 847 | 1,071 (+208 to +233) | 1,045 (+194 to +212) | 1,081 (+225 to +240) | 1,037 (+177 to +202) |
 | Listening sockets, TCP and UDP | 0 | 8 (+8 to +8) | 8 (+8 to +8) | 7 (+7 to +7) | 12 (+12 to +12) |
 | Programs that run as somebody else | 0 | 18 (+18 to +18) | 16 (+16 to +16) | 19 (+19 to +19) | 17 (+17 to +17) |
 | Files the kernel can load into itself | 0 | 6,903 (+6,903 to +6,903) | 1,138 (+1,138 to +1,138) | 958 (+958 to +958) | 4,788 (+4,788 to +4,788) |
-| Build a fixed Rust project, ms | 13,364 | 13,647 (+122 to +419) | 13,038 (-462 to +1,138, a tie) | 13,161 (-1,730 to +1,301, a tie) | 13,879 (-943 to +598, a tie) |
-| CPU time of that build, ms | 23,984 | 24,920 (+657 to +1,172) | 23,454 (-686 to -418) | 23,806 (-360 to -27) | 25,020 (+900 to +1,158) |
-| Sandboxed command on busy CPUs, slowest 1%, µs | 17,200 | 20,004 (+2,217 to +3,055) | 14,942 (-2,448 to -2,066) | 13,588 (-3,815 to -3,330) | 24,174 (+5,619 to +7,561) |
+| Build a fixed Rust project, ms | 13,282 | 13,592 (+240 to +351) | 12,977 (-360 to -244) | 13,135 (-231 to +1,469, a tie) | 13,711 (+242 to +785) |
+| CPU time of that build, ms | 23,829 | 24,950 (+1,015 to +1,173) | 23,350 (-607 to -364) | 23,878 (-83 to +164, a tie) | 24,890 (+858 to +1,250) |
+| Sandboxed command on busy CPUs, slowest 1%, µs | 11,596 | 19,942 (+7,870 to +9,052) | 14,844 (+3,007 to +4,010) | 13,546 (+1,657 to +2,235) | 24,437 (+12,046 to +13,774) |
 | Download, MB | 114 | 404 | 342 | 588 | 895 |
 
 Read it with care:
@@ -28,22 +28,33 @@ Read it with care:
 - The rivals are general cloud images. They set up networks, users and disks that ours does not have, and most of
   the difference is that work. A fair rival is one of them trimmed for the same job, and nobody has made it.
 - The machines differ from run to run. The [same comparison](https://github.com/cfigueiroa/baluarte-os/actions/runs/52033328648)
-  on an Intel Xeon 6975P-C, before the last change to the kernel, gave 2,340 ms for ours and 8,940 ms for Ubuntu: only
+  on an Intel Xeon 6975P-C, two changes to the kernel ago, gave 2,340 ms for ours and 8,940 ms for Ubuntu: only
   the systems inside one run can be compared.
 - A short process was a tie on the private machines, which were busy. Here the difference holds against all four.
 - CachyOS, which the scoreboard names, publishes no disk image that this test can boot, and has no number yet.
 
 ### Where ours loses
 
-- **CPU time of the build.** Debian needs 2.2% less and Flatcar 0.7% less. In wall time the three are a tie.
-- **A command on busy CPUs.** The slowest 1% takes 17.2 ms here, 14.9 ms on Debian and 13.6 ms on Flatcar. It waits for
-  the turn of the program that has the CPU.
+**A build.** Debian needs 2.0% less CPU for it and 2.3% less time. With Flatcar it is a tie in both, and Ubuntu and
+CoreOS need more. [Variants of ours on one machine](https://github.com/cfigueiroa/baluarte-os/actions/runs/52094400955)
+say where part of it goes: our kernel spends 0.24 s more on a build of 24 s than Linux 6.12 does.
+[The rest is still open](https://github.com/cfigueiroa/baluarte-os/issues/38).
 
-On the Xeon, before the last change to the kernel, the build took 3.4% and 2.7% more CPU than on those two, and the
-slowest 1% was 1.8 times Flatcar's, now 1.3. Part of that can be the machine. What the change does by itself comes from
-[eight systems in turns on one machine](https://github.com/cfigueiroa/baluarte-os/actions/runs/52038096435): with 250
-interruptions a second and not 1,000, and turns of 0.5 ms and not 1.4, the slowest 1% went from 13.9 ms to 10.6 and the
-build took 3.4% less CPU. It costs 0.3 ms in the slowest 1% of the commands on a free machine.
+### Where ours lost, and what changed
+
+**A command on busy CPUs.** [The run before this one](https://github.com/cfigueiroa/baluarte-os/actions/runs/52071897321)
+had the slowest 1% at 17.2 ms here, 14.9 on Debian and 13.6 on Flatcar. The scheduler of Linux 7 gives a service one
+share of the CPU for each CPU it keeps busy, so a build on two CPUs counted twice, and the command waited longer for its
+turn. [Now a service has one share](https://github.com/cfigueiroa/baluarte-os/pull/36), however many CPUs it uses.
+
+[Variants in turns on one machine](https://github.com/cfigueiroa/baluarte-os/actions/runs/52093006877)
+tell what the change does by itself: the slowest 1% went from 14.0 ms to 10.1, the median from 7.7 to 6.6, and on a free
+machine the command takes the same time.
+
+The change before that one set 250 interruptions a second and not 1,000, and turns of 0.5 ms and not 1.4.
+[By itself](https://github.com/cfigueiroa/baluarte-os/actions/runs/52038096435), on another machine, it took the
+slowest 1% from 13.9 ms to 10.6 and 3.4% off the CPU time of the build. It cost 0.3 ms in the slowest 1% of the commands
+on a free machine.
 
 ## From the memory of a booted machine
 
@@ -51,11 +62,11 @@ build took 3.4% less CPU. It costs 0.3 ms in the slowest 1% of the commands on a
 
 | | |
 | --- | ---: |
-| Boot until the answer to a first command, ms | 3,729 |
-| Clone until the answer to a first command, ms, median | 377 (361 to 393) |
-| Memory of one more clone, MiB | 110 |
+| Boot until the answer to a first command, ms | 3,638 |
+| Clone until the answer to a first command, ms, median | 374 (360 to 395) |
+| Memory of one more clone, MiB | 109 |
 | Clones that shared random bytes with another | 0 |
-| Clock of a clone, at worst | 12 ms wrong |
+| Clock of a clone, at worst | 10 ms wrong |
 
 The clock was 3 s wrong in the first public run, because `clock.service` read it from an emulated chip that counts
 whole seconds. It now asks the host through `ptp_kvm`.
@@ -67,13 +78,13 @@ same run (`bench/copies.py`). Every copy had all the files, a clean `git status`
 
 | | Copy, ms | At worst, ms | First `git status`, ms |
 | --- | ---: | ---: | ---: |
-| `git worktree`, ext4 | 1,273.4 | 1,364.4 | 319.7 |
-| `cp --reflink=auto`, ext4 | 1,868.2 | 1,888.6 | 654.9 |
-| overlay, ext4 | 2.6 | 51.9 | 106.5 |
-| `git worktree`, btrfs | 2,787.3 | 2,928.1 | 127.6 |
-| `cp --reflink=auto`, btrfs | 2,771.0 | 2,825.9 | 4,256.3 |
-| overlay, btrfs | 2.1 | 2.8 | 134.7 |
-| snapshot, btrfs | 3.2 | 4.4 | 140.5 |
+| `git worktree`, ext4 | 1,261.9 | 1,344.8 | 246.0 |
+| `cp --reflink=auto`, ext4 | 1,886.6 | 1,918.3 | 658.2 |
+| overlay, ext4 | 2.3 | 29.9 | 108.1 |
+| `git worktree`, btrfs | 2,780.0 | 2,960.0 | 214.5 |
+| `cp --reflink=auto`, btrfs | 2,800.3 | 2,845.7 | 4,247.5 |
+| overlay, btrfs | 2.0 | 2.6 | 136.6 |
+| snapshot, btrfs | 3.1 | 6.6 | 143.5 |
 
 A snapshot of btrfs and an overlay both beat the goal of 100 ms by far, because neither touches the files. The first
 `git status` in the copy costs more than the copy itself, unless the copy is one that git or `cp` wrote: then every
