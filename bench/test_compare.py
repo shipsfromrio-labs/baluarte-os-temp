@@ -1,7 +1,11 @@
+import contextlib
+import io
 import random
 import unittest
+from types import SimpleNamespace
 
 import compare
+import vm
 
 
 def rounds(shift, noise, count=12):
@@ -27,6 +31,31 @@ class Compare(unittest.TestCase):
 
     def test_noise_alone_is_a_tie(self):
         self.assertEqual(verdict_of(rounds(shift=0, noise=300)), "tie")
+
+    def compare_with(self, *broken):
+        """Two systems in one round; each start of an image in `broken` takes one of its names off and fails."""
+        broken = list(broken)
+
+        def measure(image):
+            if image in broken:
+                broken.remove(image)
+                raise vm.BootFailed("it never got ready\nand more")
+            return {"boot": 1.0}
+
+        options = SimpleNamespace(images=["ours=a", "rival=b"], pairs=1, out=None)
+        with contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()):
+            compare.take_turns(options, measure)
+        return output.getvalue()
+
+    def test_a_rival_that_does_not_start_is_tried_again_and_told(self):
+        self.assertEqual(self.compare_with("b", "b").count("rival did not start once: it never got ready\n"), 2)
+        self.assertNotIn("did not start", self.compare_with())
+        with self.assertRaises(vm.BootFailed):
+            self.compare_with("b", "b", "b")
+
+    def test_ours_has_to_start_every_time(self):
+        with self.assertRaises(vm.BootFailed):
+            self.compare_with("a")
 
     def test_the_times_of_every_shell_are_read(self):
         self.assertAlmostEqual(compare.seconds("0m0.012s_0m0.034s_1m0.500s_0m0.100s_"), 60.646)

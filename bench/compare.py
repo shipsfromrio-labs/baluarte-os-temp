@@ -92,19 +92,41 @@ def arguments():
     return parser
 
 
+def patiently(measure, image, failures):
+    """Tries a rival that does not start up to twice more: one bad start would end a comparison of two hours."""
+    for left in (2, 1, 0):
+        try:
+            return measure(image)
+        except vm.BootFailed as error:
+            failures.append(str(error).splitlines()[0])
+            if not left:
+                raise
+
+
 def take_turns(options, measure):
     """Measures every image once in each round, and prints what the rounds say together."""
     images = dict(argument.split("=", 1) for argument in options.images)
     rounds = []
+    ours, *rivals = images
+    failures = {name: [] for name in rivals}
     for number in range(options.pairs):
         order = random.sample(list(images), len(images))
-        rounds.append({name: measure(images[name]) for name in order})
+        # Ours has to start every time: when it does not, that is the result.
+        rounds.append(
+            {
+                name: measure(images[name]) if name == ours else patiently(measure, images[name], failures[name])
+                for name in order
+            }
+        )
         print(number + 1, json.dumps(rounds[-1]), file=sys.stderr, flush=True)
         result = summary(rounds, list(images))
         # After every round, because one machine that does not come up ends the whole comparison.
         if options.out:
             with open(options.out, "w", encoding="utf-8") as file:
-                json.dump({"rounds": rounds, "summary": result}, file, indent=1)
+                json.dump({"rounds": rounds, "summary": result, "failures": failures}, file, indent=1)
+    for name, reasons in failures.items():
+        for reason in reasons:
+            print(f"{name} did not start once: {reason}")
     for line in result:
         extra = f"  {line['low']:+9.0f} .. {line['high']:+9.0f}  {line['verdict']}" if "verdict" in line else ""
         print(f"{line['metric']:<14}{line['name']:<16}{line['median']:>9.0f}{extra}")
