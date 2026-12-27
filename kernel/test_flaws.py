@@ -19,9 +19,9 @@ TIMERS = """# dyad version: 1.2.0
 TAKEN_OVER = "7.3.5:bbbb:0:0\n7.4:aaaa:7.4:cccc\n"
 
 
-def record(files, severity="HIGH", day="2026-12-01"):
+def record(files, severity):
     return {
-        "cveMetadata": {"datePublished": f"{day}T08:04:21.105Z"},
+        "cveMetadata": {"cveID": "CVE-2026-1", "state": "PUBLISHED"},
         "containers": {
             "cna": {
                 "title": "timers: fix a race",
@@ -97,13 +97,13 @@ class Report(unittest.TestCase):
         }
         with mock.patch.object(flaws, "RECORDS", 3):
             code, output = self.run_main(records)
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 0)
         self.assertNotIn("CVE-2026-2", output)
         # The worst first.
         self.assertLess(output.index("CVE-2026-3"), output.index("CVE-2026-1"))
         self.assertIn("2 known flaws", output)
         self.assertIn("1 more", output)
-        self.assertIn("1 go away with the next release", output)
+        self.assertIn("1 of them are gone", output)
 
     def test_no_answer_is_not_a_good_answer(self):
         self.assertEqual(self.run_main({})[0], 3)

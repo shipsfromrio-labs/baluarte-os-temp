@@ -38,12 +38,14 @@ jobs:
           # A flaw behind a fix is an answer. Only having no answer fails.
           image/list.sh > files.txt
           python3 bench/exposure.py image/out/system.manifest files.txt > exposure.txt || [ $? -eq 1 ]
+          # Python also ends with 1 when it breaks.
+          grep -q '^exposure ' exposure.txt
       - name: Which flaws the kernel has
         if: always()
         run: |
           git clone --quiet --depth 1 https://git.kernel.org/pub/scm/linux/security/vulns.git vulns
           read -r version _ < kernel/version
-          python3 kernel/flaws.py "$version" kernel/out/sources vulns > kernel.txt || [ $? -eq 1 ]
+          python3 kernel/flaws.py "$version" kernel/out/sources vulns > kernel.txt
       - name: Summary
         if: always()
         run: |
