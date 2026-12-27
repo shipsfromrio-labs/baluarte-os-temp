@@ -16,6 +16,11 @@ import vm  # noqa: E402
 
 OWNER = "7ae5e1f4-3e0f-4b4f-9d0c-6d5a1c0f2b11"
 SECURE = "od -An -tu1 -j4 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+# The firmware of bench/vm.py ignores signatures. The same packages have this one, which reads them.
+FIRMWARE = [
+    ("/usr/share/OVMF/OVMF_CODE_4M.secboot.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd"),
+    ("/usr/share/edk2/x64/OVMF_CODE.secboot.4m.fd", "/usr/share/edk2/x64/OVMF_VARS.4m.fd"),
+]
 # Both are read only by whoever looks for them: the system works the same with the other letter.
 CHANGES = {
     "another command line": (b" pci=lastbus=0", b" pci=lastbus=1"),
@@ -26,7 +31,7 @@ REFUSED = ("access denied", "security violation", "security policy")
 
 def firmware(certificate, folder):
     """Firmware that trusts only this certificate, and firmware as it comes, which trusts everybody."""
-    code, empty = next(pair for pair in vm.FIRMWARE if Path(pair[0]).exists())
+    code, empty = next(pair for pair in FIRMWARE if Path(pair[0]).exists())
     trusting = Path(folder, "vars.fd")
     keys = [word for name in ("--set-pk", "--add-kek", "--add-db") for word in (name, OWNER, certificate)]
     command = ["virt-fw-vars", "--input", empty, "--output", trusting, *keys, "--secure-boot"]
