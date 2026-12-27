@@ -18,6 +18,12 @@ fair=$source/kernel/sched/fair.c
 sed -i 's/^\(\(static \)\?unsigned int \(normalized_\)\?sysctl_sched_base_slice\s*\)= 700000ULL;$/\1= 250000ULL;/' "$fair"
 [ "$(grep -c 'sysctl_sched_base_slice\s*= 250000ULL;$' "$fair")" = 2 ] || { echo "$fair has other slices" >&2; exit 1; }
 
+# A service has its whole share on every CPU where it runs. The kernel splits the share between the CPUs by where the
+# service ran lately, and a command that moves to another CPU arrives there with a part of it.
+sed -i 's/^\(DEFINE_STATIC_CALL(calc_group_shares, \)calc_concur_shares);$/\1calc_up_shares);/' "$fair"
+grep -q '^DEFINE_STATIC_CALL(calc_group_shares, calc_up_shares);$' "$fair" ||
+  { echo "$fair splits otherwise" >&2; exit 1; }
+
 # Nothing about the machine or the moment of the build may reach the result.
 export KBUILD_BUILD_USER=baluarte KBUILD_BUILD_HOST=baluarte KBUILD_BUILD_TIMESTAMP=1970-01-01 KBUILD_BUILD_VERSION=1
 export KCFLAGS=-march=x86-64-v3
