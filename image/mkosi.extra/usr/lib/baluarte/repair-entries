@@ -1,0 +1,30 @@
+#!/bin/sh
+# Gives the boot entries their names back after a power cut.
+#
+# FAT keeps the long name of a file apart from the file, and has no journal. A cut while systemd renames the entry of a
+# new version can leave the name on an empty file and the kernel image as BALUAR~2.EFI: the boot loader starts it, but
+# systemd-sysupdate and systemd-bless-boot know their files by name. image/test_powercut.py found it.
+set -eu
+. /etc/os-release
+running=$(bootctl --print-stub-path)
+running=${running##*/}
+
+cd /efi/EFI/Linux
+find . -type f -empty -delete
+# Or the new version has two names for the same contents, and fsck empties one of them before we get here. When that was
+# the name in use, the other one is what systemd-sysupdate called the file until it was complete.
+if [ ! -e "$running" ]; then
+  for complete in .sysupdate.pending."baluarte_$IMAGE_VERSION"+*.efi; do
+    [ ! -e "$complete" ] || mv "$complete" "$running"
+  done
+fi
+for entry in *; do
+  case $entry in
+    baluarte_*.efi | "$running") ;;
+    *) rm "$entry" ;;
+  esac
+done
+case $running in
+  baluarte_*) ;;
+  *) [ ! -e "$running" ] || mv "$running" "baluarte_$IMAGE_VERSION.efi" ;;
+esac

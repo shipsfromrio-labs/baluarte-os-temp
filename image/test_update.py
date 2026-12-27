@@ -14,20 +14,21 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bench"))
 import vm  # noqa: E402
 
-# On the old version: update once and restart. Afterwards: say where the machine ended up. A version on trial
-# loses the counter in its name when it is kept, and restarts after a minute when it is not. An empty list
-# means that the machine is already on its way down.
+# On the old version: update once and restart. Afterwards: say where the machine ended up, if the new version can look
+# for the next one. A version on trial loses the counter in its name when it is kept, and restarts after a minute when
+# it is not. An empty list means that the machine is already on its way down.
 GUEST = """. /etc/os-release
 now() {{ echo "$IMAGE_VERSION: "$(find /efi/EFI/Linux -name "baluarte_*.efi" -not -empty -printf "%f\\n" | sort); }}
 now
+mkdir /run/update && mount -o ro /dev/vdb /run/update
 case $(now) in
   *{new}*)
     for i in $(seq 90); do
       case $(now) in "{new}: "*+* | *": ") sleep 1 ;; *) break ;; esac
     done
-    now ;;
-  *) mkdir /run/update && mount -o ro /dev/vdb /run/update &&
-     systemctl start update.service && systemctl reboot && sleep 60
+    if [ "$IMAGE_VERSION" != {new} ] || systemctl start update.service; then now
+    else journalctl --unit update.service --output cat; fi ;;
+  *) systemctl start update.service && systemctl reboot && sleep 60
      journalctl --unit update.service --output cat ;;
 esac
 """

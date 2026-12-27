@@ -104,8 +104,10 @@ def main():
 
         def one(number):
             chance = random.Random(f"{options.seed} {number}")
-            # Half of the cuts fall anywhere, and half next to a small write, where the damage would be.
-            cut = chance.randrange(1, len(log)) if number % 2 else chance.choice(interesting(log)) + 1
+            # Half of the cuts fall anywhere, and half next to a small write, where the damage would be. Every other one
+            # of those falls near the end, where the new version gets the name that it keeps.
+            small = interesting(log)[-10 if number % 4 else 0 :]
+            cut = chance.randrange(1, len(log)) if number % 2 else chance.choice(small) + 1
             chance.keep = chance.choice([0, 0.5, 0.9])
             disk = folder / f"{number}.raw"
             try:
