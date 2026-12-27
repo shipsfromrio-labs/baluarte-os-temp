@@ -26,6 +26,7 @@ CHANGES = {
     "another command line": (b" pci=lastbus=0", b" pci=lastbus=1"),
     "another boot loader": (b"LoaderInfo: systemd-boot", b"LoaderInfo: systemd-boop"),
 }
+BOOT_PARTITION = 129 << 20  # where it ends
 REFUSED = ("access denied", "security violation", "security policy")
 
 
@@ -43,10 +44,12 @@ def change(image, disk, old, new):
     # Mostly holes: written out they would take eight times the space.
     subprocess.run(["cp", "--sparse=always", "--reflink=auto", image, disk], check=True)
     with disk.open("r+b") as file, mmap.mmap(file.fileno(), 0) as data:
-        # The partition of the firmware is the first one, before any copy of these words inside the system.
-        at = data.find(old)
-        assert at >= 0, f"{old} is not in {image}"
-        data[at : at + len(old)] = new
+        # Every copy: signing wrote the files again, and what they were before is still on the disk, in free space.
+        at, times = data.find(old, 0, BOOT_PARTITION), 0
+        while at >= 0:
+            data[at : at + len(old)] = new
+            at, times = data.find(old, at, BOOT_PARTITION), times + 1
+        assert times, f"{old} is not in {image}"
 
 
 def start(image, pair):
