@@ -31,6 +31,14 @@ jobs:
         run: BASE=debian OUT=debian image/build.sh
       - name: Debian starts
         run: python3 image/test_boot.py image/debian/baluarte.raw
+      - name: Why a service failed
+        if: failure()
+        run: |
+          cd bench
+          python3 -c '
+          import vm
+          say = "systemctl --failed; systemctl status dbus.socket dbus.service; journalctl -b --no-pager -p notice | tail -60"
+          print(vm.boot("../image/debian/baluarte.raw", say).output)'
       - name: Arch
         if: always()
         run: image/build.sh
