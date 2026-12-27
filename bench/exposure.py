@@ -3,6 +3,7 @@
 Arch has no feed that covers its packages: OSV does not list Arch, and Arch's own tracker opened three
 groups in 2026. Debian's security team follows nearly every program we ship, so its tracker is the source, read
 by the authors' version: if Debian fixed a flaw with version 8.21 and the image has 8.20, the image has the flaw.
+An image of Debian's own packages is read by the whole version, so what Debian patched is known to be there.
 
 For each flaw behind a fix it says for how many days the fix has been there, which is since the day that Debian's
 archive first had it, and ends with the longest. Few flaws in the tracker have a severity, so all of them count.
@@ -15,6 +16,7 @@ tracker could not be read or nobody watches a package of the image.
 """
 
 import json
+import lzma
 import re
 import sys
 import tomllib
@@ -28,6 +30,7 @@ HERE = Path(__file__).resolve().parent
 TRACKER = "https://security-tracker.debian.org/tracker/data/json"
 KERNELS = "https://www.kernel.org/releases.json"
 ARCHIVE = "https://snapshot.debian.org/mr/package"
+INDEX = "https://snapshot.debian.org/archive/debian/{day}T000000Z/dists/{release}/main/binary-amd64/Packages.xz"
 KINDS = {
     "behind": "A fixed version exists",
     "patched": "Debian patched this very version, so look whether Arch did",
@@ -63,7 +66,21 @@ def older(a, b):
     return False
 
 
-def judge(version, flaws):
+def older_package(a, b):
+    """Whether Debian's package version `a` comes before `b`: first the epoch, then the program, then the packaging."""
+
+    def split(version):
+        epoch, _, rest = version.rpartition(":")
+        program, _, packaging = rest.rpartition("-")
+        return (epoch or "0", program, packaging) if program else (epoch or "0", rest, "0")
+
+    for part_a, part_b in zip(split(a), split(b), strict=True):
+        if older(part_a, part_b) or older(part_b, part_a):
+            return older(part_a, part_b)
+    return False
+
+
+def judge(version, flaws, from_debian=False):
     """Sorts the flaws of one package into KINDS."""
     found = {kind: [] for kind in KINDS}
     ours = upstream(version)
@@ -77,14 +94,30 @@ def judge(version, flaws):
         elif sid["status"] != "resolved":
             raise Unknown(f"{flaw} has the status {sid['status']!r}, which this program does not know")
         elif (fixed := sid["fixed_version"]) != "0":  # "0" says that it was never affected.
-            if older(ours, upstream(fixed)):
+            if from_debian:
+                if older_package(version, fixed):
+                    found["behind"].append(f"{flaw}, fixed in {fixed}")
+            elif older(ours, upstream(fixed)):
                 found["behind"].append(f"{flaw}, fixed in {upstream(fixed)}")
             elif upstream(fixed) == ours and not fixed.endswith("-1"):
                 found["patched"].append(f"{flaw}, {fixed}")
     return found
 
 
-def scan(packages, tracker, names):
+def debian_sources(packages, index):
+    """The source packages of an image from Debian, with their versions, from the archive's index of that day."""
+    known = {}
+    for entry in index.split("\n\n"):
+        lines = [line for line in entry.splitlines() if line.startswith(("Package: ", "Source: ", "Version: "))]
+        if fields := dict(line.split(": ", 1) for line in lines):
+            source, _, version = fields.get("Source", fields["Package"]).partition(" (")
+            known[fields["Package"], fields["Version"]] = source, version.rstrip(")") or fields["Version"]
+    if missing := [name for name, version in packages.items() if (name, version) not in known]:
+        raise Unknown("the archive of that day does not have " + ", ".join(missing))
+    return dict(known[package] for package in packages.items())
+
+
+def scan(packages, tracker, names, from_debian=False):
     """Returns the findings of each package, and the packages that nobody watches."""
     if len(tracker) < 1000:
         raise Unknown(f"the tracker has only {len(tracker)} packages, so it is not whole")
@@ -94,7 +127,7 @@ def scan(packages, tracker, names):
             continue
         source = names["debian"].get(package, package)
         if source in tracker:
-            findings[package] = judge(version, tracker[source])
+            findings[package] = judge(version, tracker[source], from_debian)
         elif package not in names["nothing_listed"]:
             unwatched.append(package)
     return findings, unwatched
@@ -147,19 +180,25 @@ def waits(findings, tracker, names, today, ask):
     return days
 
 
-def fetch(url):
+def fetch(url, read=json.load):
     request = urllib.request.Request(url, headers={"User-Agent": "exposure/1"})
     with urllib.request.urlopen(request, timeout=300) as response:
-        return json.load(response)
+        return read(response)
 
 
 def main(manifest, files=None, tracker=None):
-    packages = {item["name"]: item["version"] for item in json.loads(manifest.read_text())["packages"]}
+    image = json.loads(manifest.read_text())
+    packages = {item["name"]: item["version"] for item in image["packages"]}
+    from_debian = image["config"]["distribution"] == "debian"
     names = tomllib.loads((HERE / "exposure.toml").read_text(encoding="utf-8"))
     kernel = (HERE.parent / "kernel/version").read_text().split()[0]
+    day = (HERE.parent / "image/snapshot").read_text().strip().replace("/", "")
     try:
+        if from_debian:
+            index = INDEX.format(day=day, release=image["config"]["release"])
+            packages = debian_sources(packages, fetch(index, lambda file: lzma.decompress(file.read()).decode()))
         flaws = json.loads(tracker.read_text(encoding="utf-8")) if tracker else fetch(TRACKER)
-        findings, unwatched = scan(packages, flaws, names)
+        findings, unwatched = scan(packages, flaws, names, from_debian)
         gone = leave_out(findings, names["only_in"], files.read_text(encoding="utf-8").splitlines()) if files else []
         today = datetime.now(UTC).date()
         late = kernel_behind(kernel, fetch(KERNELS), today)

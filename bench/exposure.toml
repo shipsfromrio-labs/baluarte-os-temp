@@ -9,6 +9,9 @@ nothing_listed = [
   "ca-certificates", "ca-certificates-mozilla", "ca-certificates-utils", "filesystem", "gdbm", "hwdata", "iana-etc",
   "keyutils", "kmod", "leancrypto", "libcap-ng", "libgpg-error", "libnghttp3", "libnsl", "libpsl", "libunistring",
   "libverto", "linux-api-headers", "pambase", "readline", "tzdata", "zlib-ng",
+  # Only in the image from Debian, under the names of its source packages.
+  "cdebconf", "debconf", "debianutils", "efibootmgr", "gcc-17", "hostname", "init-system-helpers", "libmd", "libselinux",
+  "mawk", "nghttp3", "xxhash",
 ]
 
 # Flaws that are in one program only. When the image does not have the program, it does not have the flaw.
@@ -32,6 +35,7 @@ libsasl = "cyrus-sasl2"
 "libstdc++" = "gcc-16"
 libtasn1 = "libtasn1-6"
 sqlite = "sqlite3"
+systemd-boot-efi-amd64-signed = "systemd"
 systemd-libs = "systemd"
 util-linux-libs = "util-linux"
 xz = "xz-utils"
