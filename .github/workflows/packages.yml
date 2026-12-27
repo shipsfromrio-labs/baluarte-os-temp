@@ -40,6 +40,13 @@ jobs:
           python3 bench/exposure.py image/out/system.manifest files.txt > exposure.txt || [ $? -eq 1 ]
           # Python also ends with 1 when it breaks.
           grep -q '^exposure ' exposure.txt
+      - name: Which flaws the image from Debian has
+        if: always()
+        run: |
+          BASE=debian OUT=debian image/build.sh
+          OUT=debian image/list.sh > files-debian.txt
+          python3 bench/exposure.py image/debian/system.manifest files-debian.txt > exposure-debian.txt || [ $? -eq 1 ]
+          grep -q '^exposure ' exposure-debian.txt
       - name: Which flaws the kernel has
         if: always()
         run: |
@@ -49,6 +56,6 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          for file in reproducible exposure kernel; do
+          for file in reproducible exposure exposure-debian kernel; do
             [ ! -f "$file.txt" ] || { echo '```'; cat "$file.txt"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
           done

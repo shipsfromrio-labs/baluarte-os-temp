@@ -1,5 +1,6 @@
 import unittest
 from datetime import date
+from itertools import pairwise
 
 import exposure
 
@@ -39,6 +40,37 @@ class Exposure(unittest.TestCase):
         flaws = {"CVE-1": flaw("resolved", "1.7-3"), "CVE-2": flaw("open"), "CVE-3": flaw("resolved", "0"),
                  "CVE-4": flaw("open", urgency="unimportant")}  # fmt: skip
         self.assertEqual(exposure.judge("1.7-1", flaws), {"behind": [], "patched": ["CVE-1, 1.7-3"], "open": ["CVE-2"]})
+
+    def test_the_version_of_a_debian_package_is_read_whole(self):
+        ordered = ["9.0-1", "1:1.0-1", "1:1.0-2", "1:1.0-2+b1", "1:1.0+dfsg-1", "1:1.0.1-1"]
+        for old, new in pairwise(ordered):
+            self.assertTrue(exposure.older_package(old, new), (old, new))
+            self.assertFalse(exposure.older_package(new, old), (new, old))
+        self.assertFalse(exposure.older_package("17-20261212-2", "17-20261212-2"))
+        flaws = {"CVE-1": flaw("resolved", "1.7-3"), "CVE-2": flaw("resolved", "1.7-2"), "CVE-3": flaw("open")}
+        self.assertEqual(
+            exposure.judge("1.7-2", flaws, from_debian=True),
+            {"behind": ["CVE-1, fixed in 1.7-3"], "patched": [], "open": ["CVE-3"]},
+        )
+
+    def test_a_debian_package_is_found_under_its_source(self):
+        index = """Package: bsdutils
+Source: util-linux (2.42.4-1)
+Version: 1:2.42.4-1
+Description: tools
+ Version: 3
+
+Package: mount
+Source: util-linux
+Version: 2.42.4-1
+
+Package: bash
+Version: 5.3-2
+"""
+        image = {"bsdutils": "1:2.42.4-1", "mount": "2.42.4-1", "bash": "5.3-2"}
+        self.assertEqual(exposure.debian_sources(image, index), {"util-linux": "2.42.4-1", "bash": "5.3-2"})
+        with self.assertRaises(exposure.Unknown):
+            exposure.debian_sources({"bash": "5.3-1"}, index)
 
     def test_no_answer_is_never_a_good_answer(self):
         with self.assertRaises(exposure.Unknown):
