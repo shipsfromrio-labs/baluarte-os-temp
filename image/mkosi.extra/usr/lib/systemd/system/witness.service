@@ -1,0 +1,13 @@
+[Unit]
+Description=Say which programs run that are not part of the system
+
+[Service]
+ExecStart=/usr/bin/witness
+Restart=always
+RestartSec=1
+# It asks who the processes of other users are, and does nothing else that needs a right.
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
