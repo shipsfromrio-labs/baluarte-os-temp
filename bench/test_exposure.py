@@ -47,6 +47,31 @@ class Exposure(unittest.TestCase):
             exposure.judge("1.0-1", {"CVE-1": flaw("a new word")})
         self.assertEqual(exposure.scan({"new": "1-1"}, PADDING, NAMES)[1], ["new"])
 
+    def test_a_flaw_leaves_only_with_its_program(self):
+        text, programs = "CVE-1, fixed in 2", {"CVE-1": "/usr/bin/a"}
+        system = "f:644:0:0 00 ./usr/lib/os-release"
+        for program, left in [("a", [text]), ("ab", [])]:
+            findings = {"a": {"behind": [text]}}
+            gone = exposure.leave_out(findings, programs, [system, f"f:755:0:0 00 ./usr/bin/{program}"])
+            self.assertEqual((findings["a"]["behind"], len(gone)), (left, 1 - len(left)))
+        with self.assertRaises(exposure.Unknown):
+            exposure.leave_out({"a": {"behind": [text]}}, programs, [])
+
+    def test_the_wait_starts_when_the_fix_entered_the_archive(self):
+        tracker = PADDING | {"xz-utils": {"CVE-1": flaw("resolved", "1:5.8.6+dfsg-1"), "CVE-2": flaw("open")}}
+        findings, _ = exposure.scan({"xz": "5.8.5-1"}, tracker, NAMES)
+        asked = []
+
+        def archive(url):
+            asked.append(url)
+            return {"fileinfo": {"a": [{"first_seen": "20261220T010203Z"}], "b": [{"first_seen": "20261216T235959Z"}]}}
+
+        days = exposure.waits(findings, tracker, NAMES, date(2026, 12, 26), archive)
+        self.assertEqual(days, {("xz", "CVE-1, fixed in 5.8.6"): 10})
+        self.assertIn("/xz-utils/1%3A5.8.6%2Bdfsg-1/", asked[0])
+        with self.assertRaises(exposure.Unknown):
+            exposure.waits(findings, tracker, NAMES, date(2026, 12, 26), lambda url: {"fileinfo": {}})
+
     def test_the_kernel_must_be_the_newest_of_a_living_series(self):
         def releases(version, ended=False):
             return {"releases": [{"version": version, "iseol": ended, "released": {"isodate": "2026-12-23"}}]}

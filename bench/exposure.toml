@@ -11,6 +11,10 @@ nothing_listed = [
   "libverto", "linux-api-headers", "pambase", "readline", "tzdata", "zlib-ng",
 ]
 
+# Flaws that are in one program only. When the image does not have the program, it does not have the flaw.
+[only_in]
+CVE-2025-69720 = "/usr/bin/infocmp"
+
 [debian]
 dbus-broker-units = "dbus-broker"
 dbus-units = "dbus-broker"

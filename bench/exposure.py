@@ -1,8 +1,14 @@
-"""Lists the known vulnerabilities of an image's packages. Usage: exposure.py <system.manifest> [tracker.json]
+"""Lists the known vulnerabilities of an image's packages. Usage: exposure.py <system.manifest> [files] [tracker]
 
 Arch has no feed that covers its packages: OSV does not list Arch, and Arch's own tracker opened three
 groups in 2026. Debian's security team follows nearly every program we ship, so its tracker is the source, read
 by the authors' version: if Debian fixed a flaw with version 8.21 and the image has 8.20, the image has the flaw.
+
+For each flaw behind a fix it says for how many days the fix has been there, which is since the day that Debian's
+archive first had it, and ends with the longest. Few flaws in the tracker have a severity, so all of them count.
+
+`files` is what image/list.sh prints. With it, a flaw does not count when the image left out the one program that has
+it, which exposure.toml names.
 
 Exit code: 0 when nothing is behind a fix, 1 when something is, 3 when the answer is not known, because the
 tracker could not be read or nobody watches a package of the image.
@@ -12,6 +18,7 @@ import json
 import re
 import sys
 import tomllib
+import urllib.parse
 import urllib.request
 from datetime import UTC, date, datetime
 from itertools import zip_longest
@@ -20,6 +27,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TRACKER = "https://security-tracker.debian.org/tracker/data/json"
 KERNELS = "https://www.kernel.org/releases.json"
+ARCHIVE = "https://snapshot.debian.org/mr/package"
 KINDS = {
     "behind": "A fixed version exists",
     "patched": "Debian patched this very version, so look whether Arch did",
@@ -104,20 +112,58 @@ def kernel_behind(version, releases, today):
     return "its series is no longer published"
 
 
+def leave_out(findings, programs, files):
+    """Takes out the flaws whose only program is not in the image, and returns them."""
+    there = {line.rsplit(" .", 1)[-1] for line in files}
+    if "/usr/lib/os-release" not in there:
+        raise Unknown("the list of files is not that of an image")
+    gone = []
+    for found in findings.values():
+        for text in list(found["behind"]):
+            program = programs.get(text.split(",")[0])
+            if program and program not in there:
+                found["behind"].remove(text)
+                gone.append(f"{text}: {program} is not in the image")
+    return gone
+
+
+def first_seen(files):
+    """The day the archive first had any file of one version of a source package."""
+    days = [copy["first_seen"][:8] for copies in files["fileinfo"].values() for copy in copies]
+    if not days:
+        raise Unknown("the archive has no file of a version that the tracker names")
+    return datetime.strptime(min(days), "%Y%m%d").date()
+
+
+def waits(findings, tracker, names, today, ask):
+    """For how many days each flaw behind a fix has had one, as the text of the finding and the number."""
+    days = {}
+    for package, found in findings.items():
+        source = names["debian"].get(package, package)
+        for text in found["behind"]:
+            fixed = tracker[source][text.split(",")[0]]["releases"]["sid"]["fixed_version"]
+            url = f"{ARCHIVE}/{source}/{urllib.parse.quote(fixed, safe='')}/srcfiles?fileinfo=1"
+            days[package, text] = (today - first_seen(ask(url))).days
+    return days
+
+
 def fetch(url):
     request = urllib.request.Request(url, headers={"User-Agent": "exposure/1"})
     with urllib.request.urlopen(request, timeout=300) as response:
         return json.load(response)
 
 
-def main(manifest, tracker=None):
+def main(manifest, files=None, tracker=None):
     packages = {item["name"]: item["version"] for item in json.loads(manifest.read_text())["packages"]}
     names = tomllib.loads((HERE / "exposure.toml").read_text(encoding="utf-8"))
     kernel = (HERE.parent / "kernel/version").read_text().split()[0]
     try:
         flaws = json.loads(tracker.read_text(encoding="utf-8")) if tracker else fetch(TRACKER)
         findings, unwatched = scan(packages, flaws, names)
-        late = kernel_behind(kernel, fetch(KERNELS), datetime.now(UTC).date())
+        gone = leave_out(findings, names["only_in"], files.read_text(encoding="utf-8").splitlines()) if files else []
+        today = datetime.now(UTC).date()
+        late = kernel_behind(kernel, fetch(KERNELS), today)
+        days = waits(findings, flaws, names, today, fetch)
     except (OSError, ValueError, KeyError, Unknown) as error:
         print(f"UNKNOWN: {type(error).__name__}: {error}")
         return 3
@@ -126,12 +172,15 @@ def main(manifest, tracker=None):
         print(f"\n{title}:")
         for package, found in findings.items():
             for flaw in found[kind]:
-                print(f"  {package} {packages[package]}: {flaw}")
+                ago = f", {days[package, flaw]} days ago" if kind == "behind" else ""
+                print(f"  {package} {packages[package]}: {flaw}{ago}")
+    print("\nLeft out with the program that has them:", *gone, sep="\n  ")
     behind = sum(len(found["behind"]) for found in findings.values())
     print(f"\n{len(findings)} of {len(packages)} packages have a history in the tracker; {behind} flaws behind a fix")
     if unwatched:
         print("UNKNOWN: nobody watches " + ", ".join(unwatched))
         return 3
+    print(f"exposure {max(days.values(), default=0)}")
     return 1 if behind or late else 0
 
 
