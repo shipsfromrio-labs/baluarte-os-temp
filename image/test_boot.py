@@ -12,21 +12,29 @@ import vm  # noqa: E402
 STAMPS = ["SecurityFinishTimestampMonotonic", "GeneratorsStartTimestampMonotonic"]
 START = f"""echo $(($(systemctl show --value --property={STAMPS[1]}) - $(systemctl show --value --property={STAMPS[0]})))
 """
-# Two services compete for the two CPUs, one with eight processes and one with a single one. The single one gets
-# about 0.2 of a CPU when every process counts the same, and more than half of one when every service does.
+# Two services compete for the two CPUs. One has a single process that counts. The other tries to take more than its
+# half: with eight processes that count, and with eight that do nothing but start short commands, each of which
+# comes to a CPU as if it had never run. The single process gets about 0.2 of a CPU when every process counts the
+# same, 0.7 when a service counts more for each CPU it keeps busy, and nearly a whole one when each has its half.
 SECONDS = 4
-BUSY = "for i in $(seq 2 $0); do while :; do :; done & done; while :; do :; done"
-SHARE = f"""for n in 8 1; do systemd-run --quiet --unit=busy$n sh -c '{BUSY}' $n; done
+COUNT = "while :; do :; done"
+SHARE = f"""share() {{
+systemd-run --quiet --unit=many bash -c "for i in 1 2 3 4 5 6 7 8; do $1 & done; wait"
+systemd-run --quiet --unit=one bash -c "{COUNT}"
 sleep {SECONDS}
-systemctl show --value --property=CPUUsageNSec busy1
-systemctl stop busy1 busy8
+systemctl show --value --property=CPUUsageNSec one
+systemctl stop one many
+}}
+share "{COUNT}"
+share "while :; do /usr/bin/true; done"
 """
 result = vm.boot(sys.argv[1], START + SHARE + compare.SURFACE + "uname -r; systemctl --failed --no-legend --plain")
-waited, used, *surface, result.output = result.output.split("\n", 5)
-share = int(used) / SECONDS / 1e9
+waited, *used, ports, setuid, modules, result.output = result.output.split("\n", 6)
+shares = [int(time) / SECONDS / 1e9 for time in used]
+surface = [ports, setuid, modules]
 print(f"{result.state}: ready in {result.ready_ms:.0f} ms, {result.ready_cpu_ms:.0f} ms of CPU")
 print(f"systemd got ready in {int(waited) / 1000:.0f} ms")
-print(f"one process against eight of another service got {share:.2f} of a CPU")
+print(f"one process got {shares[0]:.2f} of a CPU against eight, and {shares[1]:.2f} against eight that start commands")
 print(*surface, result.output, sep="\n")
-bad = result.state != "running" or int(waited) > 300_000 or share < 0.5
+bad = result.state != "running" or int(waited) > 300_000 or min(shares) < 0.8
 sys.exit(bad or surface != ["ports 0", "setuid 0", "modules 0"])
