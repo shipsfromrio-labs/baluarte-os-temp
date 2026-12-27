@@ -4,12 +4,14 @@
 says for each flaw in which release it came in and in which it went out, branch by branch. `sources` is what
 kernel/build.sh wrote: every file that the compiler read for this kernel. A flaw in none of them is not in the kernel,
 whatever its version says. The rest counts, also when nothing here can reach the function that has it.
+What somebody looked at and did not find in our kernel is in flaws.toml, and is printed with the reason.
 
 A flaw is an answer, and the exit code is 0. It is 3 when the answer is not known.
 """
 
 import json
 import sys
+import tomllib
 from collections import Counter
 from pathlib import Path
 
@@ -84,13 +86,16 @@ def flaws(version, sources, folder):
     return sorted(found, key=lambda flaw: (SEVERITIES.index(flaw[1]), flaw[0])), elsewhere
 
 
-def main(version, sources, vulns):
+def main(version, sources, vulns, looked_at=Path(__file__).with_suffix(".toml")):
     sources, folder = set(Path(sources).read_text(encoding="utf-8").split()), Path(vulns, "cve/published")
     records = len(list(folder.glob("*/*.dyad")))
     if len(sources) < SOURCES or records < RECORDS:
         print(f"{len(sources)} files compiled and {records} records read: one of them is not whole")
         return 3
     found, elsewhere = flaws(version, sources, folder)
+    looked_at = tomllib.loads(looked_at.read_text(encoding="utf-8"))
+    absent = [flaw[0] for flaw in found if flaw[0] in looked_at and contains(version, looked_at[flaw[0]]["since"])]
+    found = [flaw for flaw in found if flaw[0] not in absent]
     for name, severity, fix, title in found:
         print(f"{name:<16} {severity:<9} {f'fixed in {fix}' if fix else 'no fix yet':<18} {title}")
     kinds = ", ".join(f"{number} {kind}" for kind, number in Counter(flaw[1].lower() for flaw in found).items())
@@ -99,6 +104,8 @@ def main(version, sources, vulns):
     print(f"\nLinux {version}: {len(found)} known flaws in the {len(sources)} files it is made of ({kinds or 'none'})")
     print(f"{waiting} of them are gone in the next releases of this branch")
     print(f"{elsewhere} more in Linux {version}, all in files that this kernel leaves out")
+    for name in absent:
+        print(f"not here: {name}, {looked_at[name]['why']}")
     return 0
 
 

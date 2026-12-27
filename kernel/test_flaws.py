@@ -74,7 +74,7 @@ class Versions(unittest.TestCase):
 
 
 class Report(unittest.TestCase):
-    def run_main(self, records, sources=2000):
+    def run_main(self, records, sources=2000, looked_at=""):
         with tempfile.TemporaryDirectory() as folder:
             year = Path(folder, "cve/published/2026")
             year.mkdir(parents=True)
@@ -83,9 +83,10 @@ class Report(unittest.TestCase):
                 (year / f"{name}.json").write_text(json.dumps(record(files, severity)))
             names = ["kernel/fork.c", *(f"fs/{number}.c" for number in range(sources))]
             Path(folder, "sources").write_text("\n".join(names))
+            Path(folder, "looked_at").write_text(looked_at)
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
-                code = flaws.main("7.3.11", Path(folder, "sources"), folder)
+                code = flaws.main("7.3.11", Path(folder, "sources"), folder, Path(folder, "looked_at"))
             return code, output.getvalue()
 
     def test_only_files_that_we_compile_count(self):
@@ -104,6 +105,15 @@ class Report(unittest.TestCase):
         self.assertIn("2 known flaws", output)
         self.assertIn("1 more", output)
         self.assertIn("1 of them are gone", output)
+
+    def test_a_flaw_that_somebody_did_not_find_here_is_named_and_not_counted(self):
+        records = {"CVE-2026-1": ("7.0:aaaa:7.1.4:bbbb\n", ["kernel/fork.c"], "HIGH")}
+        with mock.patch.object(flaws, "RECORDS", 1):
+            for since, count in [("7.3", 0), ("7.4", 1)]:
+                looked_at = f'[CVE-2026-1]\nsince = "{since}"\nwhy = "gone"\n'
+                output = self.run_main(records, looked_at=looked_at)[1]
+                self.assertIn(f"{count} known flaws", output)
+                self.assertEqual("not here: CVE-2026-1, gone" in output, count == 0)
 
     def test_no_answer_is_not_a_good_answer(self):
         self.assertEqual(self.run_main({})[0], 3)
