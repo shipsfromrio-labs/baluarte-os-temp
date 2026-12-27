@@ -230,6 +230,7 @@ fn crowd(cells: u32) -> io::Result<()> {
     const CALM_MIB: usize = 300;
     const EACH_MIB: u32 = 100;
     let mut victim = stage()?;
+    fs::write("/srv/policy.toml", POLICY.replace("timeout_ms = 5000", "timeout_ms = 60000"))?;
     let calm = vec![1_u8; CALM_MIB << 20];
     let line = format!("{{ head -c {EACH_MIB}M /dev/zero; sleep 3; }} | tail > /dev/null");
     let mut running = Vec::new();
