@@ -6,6 +6,11 @@ on:
     branches: [main]
   # The engine starts this on its own branches: a pull request opened with GITHUB_TOKEN does not.
   workflow_dispatch:
+    inputs:
+      cuts:
+        description: Power cuts to live through. The scoreboard asks for 300
+        type: number
+        default: 60
 
 permissions: {}
 
@@ -78,7 +83,10 @@ jobs:
           chmod +x target/bwrap
           python3 cell/test_vm.py image/out/baluarte.raw
       - run: python3 image/test_update.py image/out/baluarte.raw image/out2/update
-      - run: python3 image/test_powercut.py image/out/baluarte.raw image/out2/update --cuts 60 --seed "$GITHUB_RUN_NUMBER"
+      - name: Cut the power during updates
+        env:
+          CUTS: ${{ inputs.cuts || 60 }}
+        run: python3 image/test_powercut.py image/out/baluarte.raw image/out2/update --cuts "$CUTS" --seed "$GITHUB_RUN_NUMBER"
 
   # The same image once more, on another machine: whoever builds it must get the bytes we publish.
   again:

@@ -3,8 +3,8 @@
 A Linux system for machines where coding agents do the work, built in the open by coding agents.
 
 **There is nothing to install yet.** A prototype boots in a virtual machine, updates itself, goes back when an
-update is bad, and runs commands in a sandbox. [What it measured](docs/notes/2026-12-26-prototype.md) comes from
-private machines, so the [scoreboard](scoreboard.toml) is still empty.
+update is bad, and runs commands in a sandbox. [What it measured](docs/notes/2026-12-26-public-numbers.md) comes from
+public runs that anyone can open.
 
 The idea is an experiment with a clear way to fail: take the best mechanism of each distribution, let agents
 assemble and test them around the clock, and keep only what beats the best existing system on a

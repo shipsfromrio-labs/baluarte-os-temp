@@ -81,7 +81,8 @@ it, `test_boot.py` and `test_update.py` passed again, and the cuts were not repe
 
 Compiled again from nothing in another folder of the same machine, the kernel and `cell` came out with the same
 bytes, and so did the disk and the kernel image. `cell` depends on where cargo keeps its downloads, a path that
-`image/build.sh` fixes. Nobody has built it on a second machine, and the packages of Arch are taken as they are.
+`image/build.sh` fixes. Later that day free runners made the same bytes too
+([the public numbers](2026-12-26-public-numbers.md)). The packages of Arch are taken as they are.
 
 ## Small things worth knowing
 
