@@ -1,0 +1,53 @@
+# Scratch: measures on the branch, and is never merged.
+name: scratch-pass
+
+on:
+  push:
+    branches: [engine/pass]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scratch-pass
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: engine/install.sh
+      - env:
+          OUT: ${{ runner.temp }}/probe.json
+        run: python3 scratch/probe.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe
+          path: ${{ runner.temp }}/probe.json
+          if-no-files-found: error
+          retention-days: 5
+
+  # Which steps of a job may ask GitHub who they are. Counts and names, never a value.
+  identity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: A step sees
+        run: env | cut -d= -f1 | grep ACTIONS_ID_TOKEN || echo none
+      - name: The next step sees
+        run: env | cut -d= -f1 | grep ACTIONS_ID_TOKEN || echo none
+      - name: The other processes of the machine show
+        run: |
+          exec env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bash -c '
+            for p in /proc/[0-9]*; do
+              n=$(sudo cat "$p/environ" 2> /dev/null | tr "\0" "\n" | grep -a -c ^ACTIONS_ID_TOKEN)
+              [ "$n" = 0 ] || echo "$(cat "$p/comm"): $n"
+            done
+            echo end'
