@@ -76,6 +76,7 @@ jobs:
           if-no-files-found: error
           retention-days: 5
       - run: python3 image/test_boot.py image/out/baluarte.raw
+      - run: python3 image/test_witness.py image/out/baluarte.raw
       - name: Only what was signed starts
         run: |
           # The key exists for this test and ends with the machine. No workflow ever holds the real one.
