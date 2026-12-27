@@ -38,3 +38,6 @@ make --silent -j "$(nproc)" bzImage
 cp arch/x86/boot/bzImage "$here/out/vmlinuz"
 cp .config "$here/out/config"
 make --silent kernelrelease > "$here/out/release"
+# Every file that the compiler read, for flaws.py. The tools of the build are not in the kernel.
+find . \( -path ./scripts -o -path ./tools \) -prune -o -name '.*.cmd' -exec cat {} + |
+  grep -oE '[[:alnum:]_./-]+\.[chS]\b' | sed "s|^$source/||; s|^\./||" | sort -u > "$here/out/sources"

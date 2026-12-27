@@ -1,0 +1,10 @@
+# For kernel/flaws.py: flaws that the records give to our kernel and that it does not have, with the reason. It is
+# always the same case: the main line lost the code without a fix, so only the older branches have one to name.
+
+[CVE-2026-68086]
+since = "7.3"
+why = "the record says that upstream removed the code, and mm/khugepaged.c of 7.3.11 has no nr_thps"
+
+[CVE-2026-98941]
+since = "7.3"
+why = "the record says that 7.3 does not need the fix, because the code was rewritten"

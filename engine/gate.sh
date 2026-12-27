@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 
 python3 -m unittest discover -s engine
 python3 -m unittest discover -s bench
+python3 -m unittest discover -s kernel
 python3 engine/guard.py backlog > /dev/null
 
 if [ -f Cargo.toml ]; then

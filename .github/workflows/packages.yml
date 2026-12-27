@@ -1,4 +1,5 @@
-# Asks others about the packages of the image, every day: who built them again, and which flaws have a fix we lack.
+# Asks others about the image, every day: who built its packages again, which of their flaws have a fix we lack, and
+# which flaws its kernel has.
 # It changes nothing and tells nobody. The numbers are in the summary of the run.
 name: packages
 
@@ -7,7 +8,7 @@ on:
   schedule:
     - cron: "17 9 * * *"
   pull_request:
-    paths: ["bench/exposure*", "bench/*reproducible.py", ".github/workflows/packages.yml"]
+    paths: ["bench/exposure*", "bench/*reproducible.py", "kernel/*flaws.py", ".github/workflows/packages.yml"]
 
 permissions: {}
 
@@ -37,9 +38,17 @@ jobs:
           # A flaw behind a fix is an answer. Only having no answer fails.
           image/list.sh > files.txt
           python3 bench/exposure.py image/out/system.manifest files.txt > exposure.txt || [ $? -eq 1 ]
+          # Python also ends with 1 when it breaks.
+          grep -q '^exposure ' exposure.txt
+      - name: Which flaws the kernel has
+        if: always()
+        run: |
+          git clone --quiet --depth 1 https://git.kernel.org/pub/scm/linux/security/vulns.git vulns
+          read -r version _ < kernel/version
+          python3 kernel/flaws.py "$version" kernel/out/sources vulns > kernel.txt
       - name: Summary
         if: always()
         run: |
-          for file in reproducible exposure; do
+          for file in reproducible exposure kernel; do
             [ ! -f "$file.txt" ] || { echo '```'; cat "$file.txt"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
           done
