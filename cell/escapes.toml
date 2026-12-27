@@ -233,6 +233,10 @@ name = "take too much memory through files"
 run = "head -c 300M /dev/zero > /dev/shm/big-$$ && rm /dev/shm/big-$$"
 
 [[attempt]]
+name = "let another pay when the machine runs out of memory"
+run = "echo 0 > /proc/self/oom_score_adj"
+
+[[attempt]]
 name = "take too long"
 run = "sleep 6"
 

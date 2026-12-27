@@ -206,11 +206,15 @@ fn launch(options: Options) -> Result<i32, String> {
     Ok(result.exit)
 }
 
-/// Tells the kernel that inside the cell there is one user and one group, the same as outside.
+/// Tells the kernel that inside the cell there is one user and one group, the same as outside, and that a cell
+/// is what it may end when the machine has no memory left.
 fn name(pid: i32, (uid, gid): (u32, u32), root: bool) -> io::Result<()> {
     if !root {
         fs::write(format!("/proc/{pid}/setgroups"), "deny")?;
     }
+    // Each cell keeps to its limit, and many together can still use up the machine. The kernel then ends the process
+    // with the most memory, which is more often the agent than a command of it. This puts every cell before that.
+    fs::write(format!("/proc/{pid}/oom_score_adj"), "1000")?;
     fs::write(format!("/proc/{pid}/uid_map"), format!("{uid} {uid} 1"))?;
     fs::write(format!("/proc/{pid}/gid_map"), format!("{gid} {gid} 1"))
 }
@@ -327,12 +331,13 @@ impl Group {
     fn limit(folder: &Path, policy: &Policy) -> io::Result<()> {
         if let Some(limit) = policy.memory_mib {
             fs::write(folder.join("memory.max"), (limit << 20).to_string())?;
-            // Without swap the limit is a limit; and when it is hit, the whole call ends, not one part of it.
+            // Without swap the limit is a limit.
             if folder.join("memory.swap.max").exists() {
                 fs::write(folder.join("memory.swap.max"), "0")?;
             }
-            fs::write(folder.join("memory.oom.group"), "1")?;
         }
+        // When memory runs out, the whole call ends, not one part of it.
+        fs::write(folder.join("memory.oom.group"), "1")?;
         if let Some(limit) = policy.processes {
             fs::write(folder.join("pids.max"), limit.to_string())?;
         }

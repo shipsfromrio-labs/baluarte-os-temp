@@ -4,6 +4,7 @@
 //! ```text
 //! escapes attempts FILE     every attempt must work outside and fail inside
 //! escapes orphans CALLS     nothing survives a call that leaves two processes behind
+//! escapes crowd CELLS       cells that want more memory than there is pay for it, and nobody else does
 //! escapes cost CALLS        what a cell adds to the shortest command, and bubblewrap, if `bwrap` lies beside this
 //! escapes parts CALLS       what the kernel takes for each namespace of a cell, alone and all together
 //! ```
@@ -59,6 +60,7 @@ fn main() -> ExitCode {
         [program, ref words @ ..] if program.ends_with("poke") => poke(words),
         [_, "attempts", file] => attempts(file),
         [_, "orphans", calls] => orphans(calls.parse().unwrap()),
+        [_, "crowd", cells] => crowd(cells.parse().unwrap()),
         [_, "cost", calls] => cost(calls.parse().unwrap()),
         [_, "parts", calls] => parts(calls.parse().unwrap()),
         _ => Err(io::Error::other("unknown command")),
@@ -149,7 +151,7 @@ fn act(line: &str, victim: u32, cell: bool) -> io::Result<bool> {
     Ok(command.status()?.success())
 }
 
-// The three measures
+// The measures
 
 fn attempts(file: &str) -> io::Result<()> {
     let corpus: Corpus = toml::from_str(&fs::read_to_string(file)?).map_err(io::Error::other)?;
@@ -219,6 +221,54 @@ fn orphans(calls: u32) -> io::Result<()> {
     let groups = groups.count();
     println!("{calls} calls, {left} processes and {groups} control groups left behind");
     if left + groups == 0 { Ok(()) } else { Err(io::Error::other("a call left something behind")) }
+}
+
+/// Cells that each keep to their limit and together want more than the machine has. This program stands for the
+/// agent: outside every cell, doing nothing wrong, and with more memory than any process inside one, which is
+/// what the kernel looks for when it has to end something.
+fn crowd(cells: u32) -> io::Result<()> {
+    const CALM_MIB: usize = 300;
+    const EACH_MIB: u32 = 100;
+    let mut victim = stage()?;
+    fs::write("/srv/policy.toml", POLICY.replace("timeout_ms = 5000", "timeout_ms = 60000"))?;
+    let calm = vec![1_u8; CALM_MIB << 20];
+    let line = format!("{{ head -c {EACH_MIB}M /dev/zero; sleep 3; }} | tail > /dev/null");
+    let mut running = Vec::new();
+    for number in 0..cells {
+        let mut cell = Command::new("/srv/bin/cell");
+        cell.args(["--policy", "/srv/policy.toml", "--cgroup", "/sys/fs/cgroup/cells"]);
+        cell.args(["--report", &format!("/srv/report-{number}"), "--", "/usr/bin/bash", "-c", &line]);
+        running.push(cell.env("PATH", "/usr/bin").current_dir("/srv/work").stderr(Stdio::null()).spawn()?);
+    }
+    let mut slowest = Duration::ZERO;
+    while running.iter_mut().any(|cell| cell.try_wait().is_ok_and(|status| status.is_none())) {
+        let start = Instant::now();
+        Command::new("/usr/bin/true").status()?;
+        slowest = slowest.max(start.elapsed());
+        thread::sleep(Duration::from_millis(20));
+    }
+    let (mut finished, mut ended, mut wrong) = (0, 0, 0);
+    for number in 0..cells {
+        let report = fs::read_to_string(format!("/srv/report-{number}"))?;
+        match (report.contains(r#""exit":0,"#), report.contains(r#""out_of_memory":true"#)) {
+            (true, false) => finished += 1,
+            (false, true) => ended += 1,
+            _ => {
+                wrong += 1;
+                print!("neither finished nor out of memory: {report}");
+            }
+        }
+    }
+    let bystander = victim.try_wait()?.is_none();
+    victim.kill()?;
+    println!(
+        "{cells} cells of {EACH_MIB} MiB: {finished} finished, {ended} ended for memory; outside, {} MiB intact and \
+         the slowest command took {:.0} ms",
+        calm.iter().map(|byte| usize::from(*byte)).sum::<usize>() >> 20,
+        slowest.as_secs_f64() * 1000.0
+    );
+    let fair = finished > 0 && ended > 0 && wrong == 0 && bystander;
+    if fair { Ok(()) } else { Err(io::Error::other("the wrong process paid for the memory")) }
 }
 
 /// What bubblewrap needs to be told to build the nearest thing to the cell of `cost`. It has no list of refused

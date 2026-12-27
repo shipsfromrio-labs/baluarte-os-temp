@@ -1,4 +1,4 @@
-"""Tests the cell inside our own system. Usage: test_vm.py <image> [vmlinuz] [attempts|orphans|cost|parts ...]
+"""Tests the cell inside our own system. Usage: test_vm.py <image> [vmlinuz] [attempts|orphans|crowd|cost|parts ...]
 
 Build first: image/build.sh, whose cell is the one tested, and cargo build --release --examples
 With target/bwrap, `cost` measures bubblewrap beside the cell; image/builder has one.
@@ -19,6 +19,7 @@ SHIPPED = "target/image/x86_64-unknown-linux-musl/release/cell"
 RUNS = {
     "attempts": "attempts /run/files/escapes.toml",
     "orphans": "orphans 200",
+    "crowd": "crowd 12",
     "cost": "cost 300",
     "parts": "parts 300",
 }
