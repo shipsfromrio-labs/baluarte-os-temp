@@ -13,8 +13,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        base: [arch, debian]
-        cut: ["", libfdisk]
+        include:
+          - {base: arch, conf: ""}
+          - {base: arch, conf: "RemoveFiles=/usr/lib/libseccomp.so*"}
+          - {base: debian, conf: ""}
+          - {base: debian, conf: "Packages=libseccomp2 libcryptsetup12"}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -33,16 +36,10 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf
           sudo modprobe vhost_vsock
           sudo udevadm trigger --name-match=vhost-vsock --settle
-      - if: matrix.cut
-        run: printf '[Content]\nRemoveFiles=\n    /usr/lib/%s.so*\n    /usr/lib/x86_64-linux-gnu/%s.so*\n' ${{ matrix.cut }} ${{ matrix.cut }} | tee image/mkosi.conf.d/cut.conf
+      - if: matrix.conf
+        run: printf '[Content]\n%s\n' "$CONF" | sed 's/ lib/\n    lib/g' | tee image/mkosi.conf.d/cut.conf
+        env:
+          CONF: ${{ matrix.conf }}
       - run: image/build.sh
+      - run: ls -l image/out/ image/out/update
       - run: python3 image/test_boot.py image/out/baluarte.raw
-      - if: ${{ !cancelled() && !matrix.cut }}
-        run: |
-          cat > ask.py <<'END'
-          import sys
-          sys.path.insert(0, "bench")
-          import vm
-          print(vm.boot(sys.argv[1], "grep -rnE 'RestrictFileSystems|RestrictNetworkInterfaces|SocketBind|^IPAddress' /usr/lib/systemd /etc/systemd; zcat /proc/config.gz | grep -E 'APPARMOR|TCG_|BPF_LSM'; echo end").output)
-          END
-          python3 ask.py image/out/baluarte.raw
