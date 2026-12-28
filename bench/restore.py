@@ -114,8 +114,7 @@ def take_reports(listener, ready):
         except TimeoutError:
             continue
         with peer:
-            peer.settimeout(5)
-            if b"READY=1" in peer.recv(4096).split(b"\n"):
+            if "READY=1" in vm.report(peer):
                 ready.set()
 
 

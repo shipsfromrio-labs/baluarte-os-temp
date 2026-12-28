@@ -5,6 +5,7 @@ the command to run arrives as a credential. That way our image and its rivals ar
 """
 
 import base64
+import contextlib
 import os
 import random
 import shutil
@@ -81,6 +82,20 @@ def credential(name, text):
     return ["-smbios", f"type=11,value=io.systemd.credential.binary:{name}={value}"]
 
 
+def report(peer):
+    """The lines of one report from systemd.
+
+    It sends each report once, over a new connection from the same port, and waits for us to hang up. Whoever hangs
+    up before it has finished can lose the next one, so this reads until the end.
+    """
+    peer.settimeout(5)
+    text = b""
+    with contextlib.suppress(OSError):
+        while part := peer.recv(4096):
+            text += part
+    return text.decode(errors="replace").split("\n")
+
+
 def wait_ready(listener, process, start, timeout):
     while time.monotonic() - start < timeout:
         if process.poll() is not None:
@@ -91,8 +106,7 @@ def wait_ready(listener, process, start, timeout):
             continue
         with peer:
             moment = time.monotonic()
-            peer.settimeout(5)
-            if "READY=1" in peer.recv(4096).decode(errors="replace").split("\n"):
+            if "READY=1" in report(peer):
                 return moment
     raise BootFailed("the system never reported that it was ready")
 
