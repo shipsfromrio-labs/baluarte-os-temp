@@ -1,0 +1,95 @@
+name: scratch-bases
+
+on:
+  push:
+    branches: [scratch/bases]
+
+permissions: {}
+
+jobs:
+  bases:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    env:
+      PAIRS: 10
+      BASES: arch debian gentoo
+      RIVALS: ubuntu debian flatcar coreos
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare virtual machines
+        run: |
+          # Rules and not a chmod: udev sets the mode again whenever it looks at a device, also after a chmod.
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            'KERNEL=="vhost-vsock", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends btrfs-progs bubblewrap qemu-system-x86 ovmf
+          sudo modprobe vhost_vsock
+          sudo udevadm trigger --name-match=vhost-vsock --settle
+          test -w /dev/vhost-vsock
+          mkdir rivals results
+      - name: Build the three
+        run: |
+          for base in $BASES; do BASE=$base OUT=out-$base image/build.sh > "$base.log" 2>&1 || { tail -60 "$base.log"; exit 1; }; done
+      - run: python3 bench/rivals.py rivals $RIVALS
+      - name: Say what is measured, and where
+        run: |
+          cp rivals/*.json results/
+          {
+            lscpu | grep -E '^(Model name|CPU\(s\)|Hypervisor vendor)'
+            uname -r
+            sudo sha256sum image/out-*/baluarte.raw
+            sudo stat -c '%s %n' image/out-*/system.root.raw image/out-*/update/*
+          } | tee results/machine.txt
+      - name: What takes the time of a start
+        run: |
+          cat > where.py <<'P'
+          import sys
+          sys.path.insert(0, "bench")
+          import vm
+          GUEST = """sleep 3
+          systemd-analyze time
+          systemd-analyze blame --no-pager | head -30
+          systemd-analyze critical-chain --no-pager | head -30
+          ls /usr/lib/systemd/system-generators /usr/lib/udev/rules.d | wc -l
+          grep -c . /usr/lib/udev/rules.d/*.rules
+          du -sk /usr/* | sort -rn | head
+          du -k /usr/lib/* /usr/lib/x86_64-linux-gnu/* /usr/lib64/* 2> /dev/null | sort -rn | head -40
+          """
+          for base in sys.argv[1:]:
+              for turn in range(2):
+                  print("==", base, turn)
+                  print(vm.boot(f"image/out-{base}/baluarte.raw", GUEST, timeout=300).output)
+          P
+          python3 where.py $BASES | tee results/where.txt
+      - name: Take turns
+        run: |
+          set -o pipefail
+          images=()
+          for base in $BASES; do images+=("our-$base=image/out-$base/baluarte.raw"); done
+          for rival in $RIVALS; do images+=("$rival=rivals/$rival.qcow2:qcow2"); done
+          python3 bench/compare.py --pairs "$PAIRS" --out results/compare.json "${images[@]}" | tee results/compare.txt
+      - name: Work as agents do
+        run: |
+          set -o pipefail
+          cargo build --release --locked --examples
+          images=()
+          for base in $BASES; do images+=("our-$base=image/out-$base/baluarte.raw"); done
+          for rival in $RIVALS; do images+=("$rival=rivals/$rival.qcow2:qcow2"); done
+          python3 bench/work.py --pairs "$PAIRS" --out results/work.json "${images[@]}" | tee results/work.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bases-${{ matrix.machine }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 90
