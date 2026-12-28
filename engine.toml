@@ -9,8 +9,8 @@ trusted_authors = ["cfigueiroa", "github-actions[bot]", "app/github-actions"]
 max_attempts_per_issue = 3
 max_patch_bytes = 524288
 
-# What one run may use. The month's limit is not here: it is set on the key's workspace, where no patch
-# and no bug of ours can raise it.
+# What one run may use. The limits that count are not here: whoever gives the pass sets one for the run, the
+# day and the month, where no patch and no bug of ours can raise them.
 model = "claude-opus-5-6"
 max_turns = 200
 max_usd = 5
@@ -18,7 +18,7 @@ max_usd = 5
 # GitHub Free allows 20 jobs at a time. The last step leaves 6 for CI and benchmarks.
 [steps.1]
 parallel = 2
-runs_per_day = 12
+runs_per_day = 4
 automerge = false
 
 # Enter after 20 merged pull requests in step 1 with no revert.
