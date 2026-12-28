@@ -1,0 +1,44 @@
+# Throwaway: can a plain CachyOS, made from its own packages, stand beside ours in the bench?
+name: scratch-cachyos
+
+on:
+  push:
+    branches: [scratch/cachyos]
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare virtual machines
+        run: |
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            'KERNEL=="vhost-vsock", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends bubblewrap qemu-system-x86 ovmf
+          sudo modprobe vhost_vsock
+          sudo udevadm trigger --name-match=vhost-vsock --settle
+          mkdir -p results cachyos/out
+      - name: Make a CachyOS
+        run: |
+          keys=https://raw.githubusercontent.com/CachyOS/CachyOS-PKGBUILDS/master/cachyos-keyring
+          for file in cachyos.gpg cachyos-trusted cachyos-revoked; do
+            curl -fsSL -o cachyos/mkosi.sandbox/usr/share/pacman/keyrings/$file $keys/$file
+          done
+          docker build --quiet --build-arg SNAPSHOT="$(cat image/snapshot)" --tag builder image/builder > /dev/null
+          docker run --rm --privileged --volume "$PWD:/work" --workdir /work/cachyos builder mkosi --force build
+          ls -lh cachyos/out
+      - name: Does it start and work
+        run: |
+          lscpu | grep '^Model name' | tee results/machine.txt
+          cargo build --release --locked --examples
+          python3 bench/compare.py --pairs 2 --out results/compare.json cachyos=cachyos/out/cachyos.raw
+          python3 bench/work.py --pairs 2 --out results/work.json cachyos=cachyos/out/cachyos.raw
