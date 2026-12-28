@@ -1,0 +1,58 @@
+name: scratch-why
+
+on:
+  push:
+    branches: [scratch/why]
+
+permissions: {}
+
+env:
+  PREPARE: |
+    printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+      'KERNEL=="vhost-vsock", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+    sudo udevadm control --reload-rules
+    sudo udevadm trigger --name-match=kvm || true
+    sudo apt-get update -q
+    sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-virt-firmware
+    sudo modprobe vhost_vsock
+    sudo udevadm trigger --name-match=vhost-vsock --settle
+    test -w /dev/vhost-vsock
+
+jobs:
+  # The image from Debian through every test that the one from Arch must pass.
+  debian:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      BASE: debian
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash -euxc "$PREPARE"
+      - run: image/build.sh
+      - run: OUT=out2 VERSION=9999 image/build.sh
+      - name: Step by step
+        run: |
+          cat > why.py <<'P'
+          import sys
+          sys.path[:0] = ["image", "bench"]
+          import test_update
+          from pathlib import Path
+          GUEST = r'''exec 2>&1
+          mkdir /run/update && mount -o ro /dev/vdb /run/update; ls -l /run/update
+          systemctl --version | head -2
+          bootctl --print-stub-path; echo "stub $?"
+          /usr/lib/systemd/systemd-bless-boot status; echo "bless $?"
+          sh -x /usr/lib/baluarte/repair-entries; echo "repair $?"
+          ls -l /efi/EFI/Linux
+          SYSTEMD_LOG_LEVEL=debug /usr/lib/systemd/systemd-sysupdate vacuum 2>&1 | tail -40; echo vacuum
+          SYSTEMD_LOG_LEVEL=debug /usr/lib/systemd/systemd-sysupdate list 2>&1 | tail -30; echo list
+          SYSTEMD_LOG_LEVEL=debug /usr/lib/systemd/systemd-sysupdate update 2>&1 | tail -70; echo update
+          ls -l /efi/EFI/Linux; sfdisk --dump /dev/vda
+          '''
+          print(test_update.update_to(Path("image/out/baluarte.raw"), Path("image/out2/update"), None, GUEST))
+          P
+          python3 why.py
