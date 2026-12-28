@@ -25,22 +25,8 @@ jobs:
           git init -q systemd && cd systemd
           git fetch -q --depth 1 https://github.com/systemd/systemd 43cffb16c8aa4da3a4511c8636e3ec925fab15c3
           git checkout -q FETCH_HEAD
-          mkdir ../source
-          cp src/boot/boot.c src/fundamental/string-util-fundamental.c src/bootctl/bootctl*.c src/bless-boot/bless-boot.c \
-            src/sysupdate/sysupdate-transfer.c src/sysupdate/sysupdate-instance.c src/sysupdate/sysupdate-resource.c ../source/
-          sha256sum ../source/*
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: source
-          path: source
-          retention-days: 5
-      - run: |
-          cd source
-          grep -n "tries_left\|tries_done\|strverscmp_improved\|boot_entry_compare\|sort_key" boot.c || true
-          awk '/^static int boot_entry_compare/,/^}/' boot.c
-          awk '/^static void boot_entry_parse_tries/,/^}/' boot.c
-          awk '/^static EFI_STATUS boot_entry_bump_counters/,/^}/' boot.c
-          awk '/^static void config_load_type2_entries|^static void config_add_type2|^static void boot_entry_add_type2/,/^}/' boot.c
-          awk '/^static .*config_select_default_entry|^static .*config_find_entry|^static bool entries_unique|^static .*config_sort/,/^}/' boot.c
-          awk '/strverscmp_improved\(/,/^}/' string-util-fundamental.c
-          grep -n "pending\|partial\|rename" sysupdate-transfer.c sysupdate-resource.c | head -60
+          for file in src/boot/boot.c src/sysupdate/sysupdate.c src/sysupdate/sysupdate-transfer.c \
+              $(grep -rl 'strverscmp_improved(const' src/fundamental --include='*.c'); do
+            sha256sum "$file"
+            sed "s|^|$(basename "$file"): |" "$file"
+          done
