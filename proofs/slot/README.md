@@ -70,6 +70,8 @@ Both points were read in the sources and in the model. Neither was tried in a vi
   The boot loader starts the new version without counting, `trial.timer` does not run, and `repair-entries` then
   gives it the name of a version that proved itself. It is complete, so the theorem holds. If it does not work, the
   machine does not go back by itself. The test `a_cut_during_a_rename_ends_the_trial` of the Rust twin shows it.
+  The cause is that a rename on FAT is not atomic. The image mounts the partition with `dirsync`, which puts the
+  writes of Linux in order. The boot loader's own rename, at each attempt, goes through the firmware instead.
 - **An update during a trial would write over the version that works.** `ProtectVersion=%A` protects what is
   running, which is then the new version. The model has no such step, so the theorem says nothing about it.
   `update.service` does not look whether a trial is going on.
@@ -78,7 +80,8 @@ Both points were read in the sources and in the model. Neither was tried in a vi
 
 `proofs/slot/check.sh` needs `guizo` and `cargo`. It proves the model, gives it and the Rust twin the same random
 cases with [`compare.py`](compare.py), and then puts in four mistakes. The proof must refuse three, and the
-comparison must find the fourth. Continuous integration does not run it yet.
+comparison must find the fourth. [`proofs.yml`](../../.github/workflows/proofs.yml) runs it for every pull request
+that changes the model, its twin, or the files of the image that the model is about.
 
 [Run 52220501035](https://github.com/cfigueiroa/baluarte-os/actions/runs/52220501035) of 2026-12-28 proved the model.
 Both programs printed the same 471,679 lines for 20,000 cases. Half of the cases began with a disk as the image is
