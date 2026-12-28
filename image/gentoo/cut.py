@@ -3,7 +3,8 @@
 The host publishes one index that changes all the time and keeps no index of past days. It does keep older builds
 for some months, and says when each was made. Without the later ones, the index is close to the one of that day.
 It also holds several builds of one version, for other profiles and with more options, often the newest ones. Of each
-version only the build with the fewest options stays: SELinux, a keyring or X would bring much behind them.
+version one build stays: one with what a system with systemd needs, and then with the fewest other options, because
+a keyring or X would bring much behind them.
 """
 
 import sys
@@ -11,10 +12,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
+# What the profile of a system with systemd turns on. su of util-linux and Python 3.14 are its defaults too.
+WANTED = {"systemd", "udev", "su", "stack-realign", "python_single_target_python3_14"}
+
+
 def rank(fields):
-    """Smaller is better: fewer options, then built with a profile of its run (pgo), then newer."""
+    """Smaller is better: more of WANTED, fewer other options, built with pgo, newer."""
     use = set(fields.get("USE", "").split())
-    return len(use - {"pgo"}), "pgo" not in use, -int(fields["BUILD_TIME"])
+    return -len(use & WANTED), len(use - WANTED - {"pgo"}), "pgo" not in use, -int(fields["BUILD_TIME"])
 
 
 def cut(text, limit, address):
