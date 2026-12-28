@@ -148,15 +148,20 @@ attr, coreutils, findutils, grep and kmod. The goal is 100.
 Debian's tracker says which flaws each package has. [The first run](https://github.com/cfigueiroa/baluarte-os/actions/runs/52039501246)
 found one with a fix that the image did not have: CVE-2025-69720, in the `infocmp` of ncurses, fixed 358 days before.
 Nothing in the image needs `infocmp`, so [it is gone](https://github.com/cfigueiroa/baluarte-os/pull/30), and
-[the count is **0 days**](https://github.com/cfigueiroa/baluarte-os/actions/runs/52156681293). The goal is 2. 26 of the 92 packages have no history in that tracker, so
+[the count was 0 days](https://github.com/cfigueiroa/baluarte-os/actions/runs/52156681293). The goal is 2. 26 of the 92 packages have no history in that tracker, so
 nobody was asked about them.
 
 The kernel is not in that list, so [a second one](https://github.com/cfigueiroa/baluarte-os/pull/43) reads the records of the kernel's own team against the files
 that our kernel is made of: **0 known flaws** in 5,182 files. Two records name files that we build, and neither applies:
 the code they are about is not in 7.3.
 
-The same system [can be built from Debian's packages](https://github.com/cfigueiroa/baluarte-os/pull/49), and there the count is 139 days: a fix for glibc reached
+The same system [can be built from Debian's packages](https://github.com/cfigueiroa/baluarte-os/pull/49), and there the count was 139 days: a fix for glibc reached
 Debian unstable and not yet testing, where the packages come from.
+
+**Both counts were wrong**, as we found on 2026-12-28. The 139 days began with the archive of the authors, which every
+revision of Debian shares. The fix itself was three days old. And the 0 left out what Debian had patched and Arch had
+not, which the run only listed for somebody to look at. [Somebody did](2026-12-28-flaws.md): six flaws are open in the
+image, the same one of glibc among them. The oldest has had a fix in Debian since 2017.
 
 ## Power cuts
 
