@@ -11,6 +11,7 @@ tarball=cache/linux-$version.tar.xz
 [ -f "$tarball" ] || curl -fsSL -o "$tarball" "https://cdn.kernel.org/pub/linux/kernel/v${version%%.*}.x/linux-$version.tar.xz"
 echo "$sum  $tarball" | sha256sum --check --quiet
 tar xf "$tarball" -C "$source" --strip-components=1
+python3 "$here/try.py" "$source" "$KIND"
 
 # A program keeps a busy CPU for 0.35 ms on 2 CPUs, and not for 1.4: a short command then waits less for its turn. The
 # kernel multiplies this number by 1 + log2(CPUs), and only debugfs could change it later, which this kernel has not.
@@ -29,9 +30,9 @@ export KBUILD_BUILD_USER=baluarte KBUILD_BUILD_HOST=baluarte KBUILD_BUILD_TIMEST
 export KCFLAGS=-march=x86-64-v3
 cd "$source"
 make --silent allnoconfig
-scripts/kconfig/merge_config.sh -m .config "$here/base.config" "$here/security.config" > /dev/null
+scripts/kconfig/merge_config.sh -m .config "$here/base.config" "$here/security.config" "$here/$KIND.config" > /dev/null
 make --silent olddefconfig
-python3 "$here/check_config.py" .config "$here/base.config" "$here/security.config"
+python3 "$here/check_config.py" .config "$here/$KIND.config"
 [ "${1:-}" != --config-only ] || exit 0
 
 make --silent -j "$(nproc)" bzImage
