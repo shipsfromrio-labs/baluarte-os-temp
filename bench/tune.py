@@ -27,13 +27,9 @@ feature = f"echo %s > {D}/features".__mod__
 FLIP = f"if grep -qw HRTICK {D}/features; then echo NO_HRTICK > {D}/features; else echo HRTICK > {D}/features; fi"
 VARIANTS = {
     "base": ("ours", "", ""),
-    "noinit": ("ours", "init_on_alloc=0", ""),
-    "nomit": ("ours", "mitigations=off", ""),
-    "soft": ("soft", "", ""),
-    "lto": ("lto", "", ""),
     "cfi": ("cfi", "", ""),
-    "k74": ("k74", "", ""),
-    "flatcar": (None, "", ""),
+    "closed": ("closed", "", ""),
+    "closedcfi": ("closedcfi", "", ""),
 }
 SETUP = ""
 STATE = "echo state $(cat /proc/version) $(cat /proc/cmdline | tail -c 40)\n"

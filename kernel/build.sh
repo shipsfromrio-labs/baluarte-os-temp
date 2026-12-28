@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 here=$PWD
 case $KIND in
-  lto | cfi) export LLVM=1; pacman -S --noconfirm --needed clang lld llvm > /dev/null ;;
+  lto | cfi | closedcfi) export LLVM=1; pacman -S --noconfirm --needed clang lld llvm > /dev/null ;;
   k74) echo "7.4 59e4a4492710120c2bbbb4308a230137d40e5c3addfda656ef443153f02c5db6" > version ;;
 esac
 

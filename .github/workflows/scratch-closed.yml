@@ -1,15 +1,15 @@
 # Throwaway: is it the compiler, the hardening or the version of the kernel that makes half of the commands late on Intel?
-name: scratch-kernels
+name: scratch-closed
 
 on:
   push:
-    branches: [scratch/kernels]
+    branches: [scratch/closed]
 
 permissions:
   contents: read
 
 concurrency:
-  group: scratch-kernels
+  group: scratch-closed
   cancel-in-progress: true
 
 jobs:
@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [ours, soft, lto, cfi, k74]
+        kind: [ours, cfi, closed, closedcfi]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -47,12 +47,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [1, 2, 3, 4, 5, 6, 7, 8]
+        machine: [1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       MODE: final
-      MINUTES: 65
+      MINUTES: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
