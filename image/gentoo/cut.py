@@ -2,6 +2,7 @@
 
 The host publishes one index that changes all the time and keeps no index of past days. It does keep older builds
 for some months, and says when each was made. Without the later ones, the index is close to the one of that day.
+It also holds builds of the SELinux profile, often the newest of their version. Those are left out too.
 """
 
 import sys
@@ -10,12 +11,12 @@ from pathlib import Path
 
 
 def cut(text, limit, address):
-    """The index with only the builds made before `limit` (seconds since 1970), which are fetched from `address`."""
+    """The index with the builds made before `limit` (seconds since 1970) without SELinux, fetched from `address`."""
     head, *entries = text.strip("\n").split("\n\n")
     kept = []
     for entry in entries:
         fields = dict(line.split(": ", 1) for line in entry.split("\n") if ": " in line)
-        if int(fields["BUILD_TIME"]) < limit:
+        if int(fields["BUILD_TIME"]) < limit and "selinux" not in fields.get("USE", "").split():
             kept.append(entry)
     if not kept:
         raise ValueError("no build is older than the date")

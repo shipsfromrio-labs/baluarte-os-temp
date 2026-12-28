@@ -31,18 +31,16 @@ echo "C.UTF-8 UTF-8" > "$root/etc/locale.gen"
 # The signatures are checked with the keyring of the pinned stage. Left alone, portage makes one inside the new tree,
 # with a key of its own that would differ in every build.
 printf 'PORTAGE_TRUST_HELPER="true"\nBINPKG_GPG_VERIFY_GPG_HOME="/etc/portage/gnupg"\n' >> /etc/portage/make.conf
-# The host builds these three with one option more than the stage's profile asks for. No other build of them exists.
-mkdir -p /etc/portage/{package.use,profile}
-printf '%s\n' 'sys-apps/systemd policykit' 'sys-apps/dbus X' 'net-libs/nghttp2 xml' > /etc/portage/package.use/baluarte
+mkdir -p /etc/portage/profile
 # What Gentoo's git and systemd ask for and this system does without. The images from Arch and Debian drop perl too,
 # after installing it. Here it would bring the package manager, Python and the compiler with it.
 printf '%s\n' dev-lang/perl-5.44.0 app-admin/perl-cleaner-2.31-r3 dev-perl/Error-0.170.300-r1 dev-perl/MailTools-2.220.0 \
   dev-perl/Authen-SASL-2.200.0 virtual/perl-libnet-3.150.0-r3 app-alternatives/gpg-1-r3 sys-auth/polkit-999 \
   > /etc/portage/profile/package.provided
-# --usepkgonly: nothing is ever compiled here. A package without a fitting build stops the whole thing. Fitting is
-# built with the options of the pinned stage's profile: the host has several builds, some with SELinux.
+# --usepkgonly: nothing is ever compiled here. --binpkg-respect-use=n: of each package comes the newest build the
+# host made, even where its options are not exactly the ones of the stage's profile.
 FEATURES="binpkg-request-signature -ipc-sandbox -network-sandbox -pid-sandbox" PKGDIR=$cache/binpkgs \
-  emerge --root="$root" --getbinpkg --usepkgonly --binpkg-respect-use=y --with-bdeps=n --jobs=4 \
+  emerge --root="$root" --getbinpkg --usepkgonly --binpkg-respect-use=n --with-bdeps=n --jobs=4 \
   sys-apps/baselayout sys-libs/glibc app-shells/bash sys-apps/coreutils app-misc/ca-certificates sys-fs/dosfstools \
   dev-vcs/git sys-apps/systemd sys-apps/util-linux
 
