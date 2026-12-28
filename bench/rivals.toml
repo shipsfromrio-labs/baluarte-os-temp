@@ -1,5 +1,9 @@
 # Published images of the systems we compare with, taken as they are. bench/rivals.py downloads and checks
-# them. A system belongs here when it publishes a UEFI disk image for KVM and boots with systemd.
+# them. A system belongs here when it publishes a UEFI disk image for KVM and boots with systemd. A * in the last part
+# of an address is the newest file of that folder.
+#
+# Arch is not here. Its cloud image waits without end for a time server before it is ready, and the machines of the
+# bench have a network that leads nowhere. Its other image never writes to the console, and never got ready either.
 
 [ubuntu]
 url = "https://cloud-images.ubuntu.com/minimal/releases/resolute/release/ubuntu-26.04-minimal-cloudimg-amd64.img"
@@ -16,6 +20,18 @@ sums = "https://stable.release.flatcar-linux.net/amd64-usr/current/flatcar_produ
 [coreos]
 stream = "https://builds.coreos.fedoraproject.org/streams/stable.json"
 
-[arch]
-url = "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2"
-sums = "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-basic.qcow2.SHA256"
+[fedora]
+url = "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-*.qcow2"
+sums = "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-45-*-CHECKSUM"
+
+[microos]
+url = "https://download.opensuse.org/tumbleweed/appliances/openSUSE-MicroOS.x86_64-OpenStack-Cloud.qcow2"
+sums = "https://download.opensuse.org/tumbleweed/appliances/openSUSE-MicroOS.x86_64-OpenStack-Cloud.qcow2.sha256"
+
+[alma]
+url = "https://repo.almalinux.org/almalinux/10/cloud/x86_64/images/AlmaLinux-10-GenericCloud-latest.x86_64.qcow2"
+sums = "https://repo.almalinux.org/almalinux/10/cloud/x86_64/images/CHECKSUM"
+
+[gentoo]
+url = "https://distfiles.gentoo.org/releases/amd64/autobuilds/current-di-amd64-cloudinit/di-amd64-cloudinit-*.qcow2"
+sums = "https://distfiles.gentoo.org/releases/amd64/autobuilds/current-di-amd64-cloudinit/di-amd64-cloudinit-*.qcow2.sha256"

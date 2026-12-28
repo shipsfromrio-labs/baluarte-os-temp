@@ -27,10 +27,26 @@ def fetch(url):
 
 def published_sum(text, name):
     """The strongest sum listed for `name`: 128 hexadecimal digits for SHA-512, 64 for SHA-256."""
-    sums = re.findall(rf"^([0-9a-f]{{64}}|[0-9a-f]{{128}})\s+\*?{re.escape(name)}$", text, re.MULTILINE)
+    digits, name = "([0-9a-f]{64}|[0-9a-f]{128})", re.escape(name)
+    sums = re.findall(rf"^{digits}\s+\*?{name}$", text, re.MULTILINE)
+    sums += re.findall(rf"^SHA(?:256|512) \({name}\) = {digits}$", text, re.MULTILINE)
     if not sums:
         raise SystemExit(f"no published sum for {name}")
     return max(sums, key=len)
+
+
+def newest(listing, pattern):
+    """The last name that the page of a folder links to and `pattern` fits. The names carry their date or version."""
+    fits = re.escape(pattern).replace(r"\*", '[^/"]*')
+    names = re.findall(rf'href="(?:\./)?({fits})"', listing)
+    if not names:
+        raise SystemExit(f"nothing here is called {pattern}")
+    return max(names)
+
+
+def settle(url):
+    folder, pattern = url.rsplit("/", 1)
+    return f"{folder}/{newest(fetch(folder + '/'), pattern)}" if "*" in pattern else url
 
 
 def locate(rival):
@@ -38,7 +54,8 @@ def locate(rival):
         disk = json.loads(fetch(rival["stream"]))["architectures"]["x86_64"]["artifacts"]["qemu"]
         found = disk["formats"]["qcow2.xz"]["disk"]
         return found["location"], found["sha256"]
-    return rival["url"], published_sum(fetch(rival["sums"]), rival["url"].rsplit("/", 1)[1])
+    url = settle(rival["url"])
+    return url, published_sum(fetch(settle(rival["sums"])), url.rsplit("/", 1)[1])
 
 
 def download(url, expected, target):
