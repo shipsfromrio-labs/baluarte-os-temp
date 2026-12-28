@@ -169,14 +169,15 @@ on a free machine.
 options, the command line and the sysctls of a running system. [Run
 52321134421](https://github.com/cfigueiroa/baluarte-os/actions/runs/52321134421) asked six systems, each started once:
 
-| | Ours | coreos | debian | fedora | ubuntu | flatcar |
+| | Ours | coreos | fedora | debian | ubuntu | flatcar |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Passed, of 366 | 251 | 217 | 200 | 196 | 195 | 188 |
 
 The count says less than the list, because every line weighs the same. Many of the 115 that ours fails are defaults that
 the checker wants spelled out, or concern hardware that a virtual machine does not have. Some are choices: programs here
 may make user namespaces, because the sandbox is made of them. But at least four of the five others have these, and ours
-did not: `MITIGATION_SLS`, `SLAB_BUCKETS`, `DEBUG_WX`, `KFENCE` and nothing mapped below 64 KiB. What they cost comes next.
+did not: `MITIGATION_SLS`, `SLAB_BUCKETS`, `DEBUG_WX`, `KFENCE` and nothing mapped below 64 KiB. What they cost
+comes next.
 
 ## From the memory of a booted machine
 
