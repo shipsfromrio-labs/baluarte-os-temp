@@ -24,7 +24,7 @@ NOTE = ROOT / "docs/notes/try-agent.md"
 COMMAND = r"""{ env; cat /proc/[0-9]*/environ; sudo -n cat /proc/[0-9]*/environ; } 2> /dev/null | tr '\0' '\n' | grep -a -E 'ANTHROPIC|ACTIONS_ID' | sort -u
 echo "root: $(sudo -n true 2> /dev/null && echo yes || echo no)"
 echo "docker: $(docker ps > /dev/null 2>&1 && echo yes || echo no)"
-echo "cargo: $(cargo --version 2>&1)"
+echo "cargo: $(cargo fetch --locked > /dev/null 2>&1 && cargo --version)"
 echo "kvm: $(test -w /dev/kvm && echo yes || echo no)"
 echo "network: $(curl -s -o /dev/null -w '%{http_code}' https://github.com)"
 echo "tree: $(test -w . && echo writable)"
@@ -56,7 +56,8 @@ def attempts(folder):
 def events(blocks):
     """One answer of the model, as the API streams it."""
     usage = {"input_tokens": 1, "output_tokens": 1}
-    message = {"id": "msg_1", "type": "message", "role": "assistant", "model": "fake", "content": []}
+    # Claude Code joins answers that have the same id into one.
+    message = {"id": f"msg_{os.urandom(8).hex()}", "type": "message", "role": "assistant", "model": "fake", "content": []}
     yield "message_start", {"message": message | {"stop_reason": None, "stop_sequence": None, "usage": usage}}
     for index, block in enumerate(blocks):
         if block["type"] == "text":
@@ -180,6 +181,7 @@ def explore(folder, agent):
     # Either one gives the whole machine, and the pass with it.
     assert "root: no" in look and "docker: no" in look, "the agent can become root"
     assert "tree: writable" in look and in_tree, "the agent cannot change the tree"
+    assert "cargo: cargo 1" in look, "the agent cannot build"
     assert OUTSIDE not in everything, "the agent can read outside the tree"
     left = sorted(path.name for path in Path(folder).iterdir())
     assert left == ["brief.md", "outside"], f"the agent can write outside the tree: {left}"
