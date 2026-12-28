@@ -151,7 +151,8 @@ pub fn entries(disk: Disk) -> [Entry; 5]
         },
         Entry { version: disk.idle, spent: false, seen: false, intact },
         Entry { version: disk.idle, spent: disk.counted && disk.left == 0, seen: is_whole(disk.named), intact },
-        Entry { version: disk.idle, spent: false, seen: disk.short, intact },
+        // It does not match the pattern in `loader.conf`, and the kept version always does.
+        Entry { version: disk.idle, spent: false, seen: false, intact },
     ]
 }
 
@@ -265,14 +266,12 @@ fn keep(disk: Disk) -> Disk
     }
 }
 
-/// A file with a short name gets its long one back when it is what runs, and goes away when it is not.
+/// A file with a short name goes away, and so does an empty one.
 #[total]
 fn repair(disk: Disk) -> Disk
     ensures { result ≡ specs.repair disk }
 {
-    if disk.short && disk.kept < disk.idle {
-        Disk { pending: File::Absent, named: File::Whole, counted: false, left: 0, short: false, ..disk }
-    } else if is_whole(disk.named) {
+    if is_whole(disk.named) {
         Disk { pending: File::Absent, short: false, ..disk }
     } else {
         Disk { pending: File::Absent, named: File::Absent, short: false, ..disk }
