@@ -5,6 +5,7 @@ the command to run arrives as a credential. That way our image and its rivals ar
 """
 
 import base64
+import contextlib
 import os
 import random
 import shutil
@@ -92,7 +93,11 @@ def wait_ready(listener, process, start, timeout):
         with peer:
             moment = time.monotonic()
             peer.settimeout(5)
-            if "READY=1" in peer.recv(4096).decode(errors="replace").split("\n"):
+            text = b""
+            with contextlib.suppress(OSError):
+                while part := peer.recv(4096):
+                    text += part
+            if "READY=1" in text.decode(errors="replace").split("\n"):
                 return moment
     raise BootFailed("the system never reported that it was ready")
 
