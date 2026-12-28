@@ -49,6 +49,18 @@ else
 """ + GUEST + """fi
 """
 
+# On the old version: update, and leave the new version as a power cut can leave it, with its short name only. The boot
+# loader sees no counter in that name. LOOK then says which version started, and GUEST updates once more.
+CUT = """if [ ! -e /efi/cut ]; then
+  mkdir /run/update && mount -o ro /dev/vdb /run/update && systemctl start update.service
+  touch /efi/cut && cd /efi/EFI/Linux && mv baluarte_{new}+3-0.efi cut.tmp && mv cut.tmp BALUAR~2.EFI
+  sync && systemctl reboot && sleep 60
+fi
+"""
+LOOK = """. /etc/os-release
+echo "$IMAGE_VERSION:" $(ls /efi/EFI/Linux)
+"""
+
 
 def copy_disk(image, disk):
     # Mostly holes: written out they would take eight times the space.
@@ -113,6 +125,8 @@ if __name__ == "__main__":
         ("changed byte", changed_byte, False, GUEST),
         ("unfit", unfit, False, GUEST),
         ("update during a trial", unfit_with_later, False, IMPATIENT),
+        ("short name", None, True, CUT + GUEST),
+        ("short name, unfit", unfit, False, CUT + LOOK),
     ]:
         output = update_to(image, update, spoil, guest)
         last = output.strip().splitlines()[-1]
