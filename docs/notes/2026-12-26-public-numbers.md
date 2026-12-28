@@ -34,9 +34,34 @@ Read it with care:
 
 ### Where ours loses
 
-**The usual command on busy CPUs.** Its slowest 1% is in the table: ours beats three and ties with Flatcar. But half of
-the commands end within 5.9 ms here, within 5.5 on Debian (-0.7 to -0.3) and within 5.2 on Flatcar (-1.0 to -0.3).
-Ubuntu and CoreOS need 9.2 and 9.1. [It is open](https://github.com/cfigueiroa/baluarte-os/issues/52).
+**The usual command on busy CPUs, on one Intel machine.** Its slowest 1% is in the table: ours beats three and ties
+with Flatcar. But half of the commands end within 5.9 ms here, within 5.5 on Debian (-0.7 to -0.3) and within 5.2 on
+Flatcar (-1.0 to -0.3). Ubuntu and CoreOS need 9.2 and 9.1.
+
+On AMD this is not so. [Eight machines](https://github.com/cfigueiroa/baluarte-os/actions/runs/52202440354), five with an
+EPYC 7763 and three with an EPYC 9V45, took turns for 35 minutes each, 14 to 22 rounds. GitHub gave no Intel one, so the
+loss of the table was neither repeated nor explained. Difference to our kernel, built with debugfs, as the mean of seven
+machines with its 95% interval. The eighth is left out: there our system [missed a
+start](https://github.com/cfigueiroa/baluarte-os/issues/55).
+
+| | Half of the commands | Slowest 1% | On a free machine |
+| --- | ---: | ---: | ---: |
+| Debian | +0.6% (-0.8 to +2.2) | +22.3% (+19.2 to +26.7) | +12.7% (+11.3 to +14.0) |
+| Flatcar | +4.4% (+0.7 to +7.2) | +8.9% (+7.5 to +11.0) | +26.7% (+24.8 to +28.6) |
+| Our system on Linux 6.12, also with turns of 0.5 ms | -14.2% (-17.0 to -12.1) | +10.9% (+8.1 to +14.3) | -5.2% (-6.4 to -3.9) |
+| Turns of 0.25 ms | -3.0% (-6.1 to +0.5) | -0.6% (-5.3 to +3.8) | +1.1% (+0.1 to +1.9) |
+| `NO_RUN_TO_PARITY` | -0.3% (-1.4 to +1.3) | -0.4% (-2.1 to +1.8) | +0.2% (-0.8 to +1.1) |
+| `NEXT_BUDDY` | -0.1% (-1.0 to +1.6) | +1.2% (-1.8 to +3.3) | +0.6% (-0.1 to +1.5) |
+| The three settings together | +8.5% (+3.8 to +12.3) | +8.7% (+1.9 to +15.1) | +1.0% (-0.1 to +2.3) |
+
+So the time comes with Linux 7.3, and none of these settings gives it back. Linux 6.12 answers half of the commands
+sooner and lets the slowest wait longer, and the slowest are what we tune for: nothing changed. Turns of 0.25 ms help on
+the 9V45 (-10% to -7% in the slowest 1%) and harm on the 7763 (0% to +5%).
+
+[Before that](https://github.com/cfigueiroa/baluarte-os/actions/runs/52191934557), on three machines, one change at a time
+said what is not worth trying again. 1,000 interruptions a second, longer turns, a share for each busy CPU and
+`NO_DELAY_DEQUEUE` each had half of the commands later (+8% to +67% on average), and `preempt=full` made no difference.
+Without `HRTICK` they took four times as long.
 
 ### Where ours lost, and what changed
 
