@@ -12,11 +12,11 @@ tarball=cache/linux-$version.tar.xz
 echo "$sum  $tarball" | sha256sum --check --quiet
 tar xf "$tarball" -C "$source" --strip-components=1
 
-# A program keeps a busy CPU for 0.5 ms on 2 CPUs, and not for 1.4: a short command then waits less for its turn. The
+# A program keeps a busy CPU for 0.35 ms on 2 CPUs, and not for 1.4: a short command then waits less for its turn. The
 # kernel multiplies this number by 1 + log2(CPUs), and only debugfs could change it later, which this kernel has not.
 fair=$source/kernel/sched/fair.c
-sed -i 's/^\(\(static \)\?unsigned int \(normalized_\)\?sysctl_sched_base_slice\s*\)= 700000ULL;$/\1= 250000ULL;/' "$fair"
-[ "$(grep -c 'sysctl_sched_base_slice\s*= 250000ULL;$' "$fair")" = 2 ] || { echo "$fair has other slices" >&2; exit 1; }
+sed -i 's/^\(\(static \)\?unsigned int \(normalized_\)\?sysctl_sched_base_slice\s*\)= 700000ULL;$/\1= 175000ULL;/' "$fair"
+[ "$(grep -c 'sysctl_sched_base_slice\s*= 175000ULL;$' "$fair")" = 2 ] || { echo "$fair has other slices" >&2; exit 1; }
 
 # A service has one share, whatever it does with it. Linux 7 multiplies the share by the CPUs that the service keeps
 # busy: a build on two of them then weighs twice as much as the short command that waits for one.

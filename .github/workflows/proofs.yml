@@ -1,0 +1,44 @@
+# Checks the proved model of the two slots, and its Rust twin. It runs when they change, and when what they are a model
+# of does.
+name: proofs
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "proofs/**"
+      - "slot/**"
+      - "image/mkosi.extra/usr/lib/sysupdate.d/**"
+      - "image/mkosi.extra/usr/lib/systemd/system/update.service"
+      - "image/mkosi.extra/usr/lib/baluarte/repair-entries"
+      - ".github/workflows/proofs.yml"
+
+permissions: {}
+
+concurrency:
+  group: proofs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  slot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Building it from its sources takes hours. This is an alpha release, and no person has audited it.
+      - name: The compiler of Guizo
+        env:
+          VERSION: v0.1.0-alpha.6
+          SHA256: 25e4abdca1556cad8f652ed027f3afca0c8fcb154603c96107f2050be464200a
+        run: |
+          curl -fsSL --retry 5 -o guizo.tar.zst \
+            "https://github.com/cfigueiroa/guizo/releases/download/$VERSION/guizo-x86_64-linux.tar.zst"
+          echo "$SHA256  guizo.tar.zst" | sha256sum --check
+          mkdir "$HOME/.guizo"
+          tar --zstd -xf guizo.tar.zst -C "$HOME/.guizo" --strip-components 1
+          echo "$HOME/.guizo/bin" >> "$GITHUB_PATH"
+      - run: proofs/slot/check.sh

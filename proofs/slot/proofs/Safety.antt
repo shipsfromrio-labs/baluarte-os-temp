@@ -1,0 +1,71 @@
+-- Every step keeps a safe disk safe, and from a safe disk the boot loader starts an intact slot.
+
+from Rattle.slot.specs use
+    before, entries, is_intact, kept_entry, named_entry, pending_entry, pick_from, run, safe, short_entry,
+    stale_entry, step
+from Rattle.slot.types use
+    Attempt, AttemptCut, Delete, Disk, Entry, Erase, Event, Full, Hashes, Keep, KeepCut, Name, NameCut,
+    NameTwice, Part, Repair, System
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use none, some
+from std.Path use refl, ◌≡◌
+
+-- The boot loader skips the entry, or it leads to an intact slot, or it comes after the kept one.
+abbrev fine : (kept entry : Entry) → Bool
+fine kept entry = (not entry.seen || entry.intact) || before kept entry
+
+abbrev AllFine : Entry → List Entry → Type 0
+AllFine _ [] = Unit {0}
+AllFine kept (entry ∷ rest) = (fine kept entry ≡ true) × AllFine kept rest
+
+-- Once the best entry so far is intact and not behind the kept one, it stays so.
+picks_intact : (kept best : Entry) (rest : List Entry)
+    → AllFine kept rest
+    → best.intact ≡ true
+    → before kept best ≡ false
+    → is_intact (pick_from (some best) rest) ≡ true
+picks_intact _ _ [] _ intact _ = intact
+picks_intact kept best (entry ∷ rest) all intact first =
+    go (entry.seen && before entry best) refl (λ next. picks_intact kept next rest all.1)
+  where
+    go : (wins : Bool) → (entry.seen && before entry best) ≡ wins
+        → ((next : Entry) → next.intact ≡ true → before kept next ≡ false
+            → is_intact (pick_from (some next) rest) ≡ true)
+        → is_intact (pick_from (cond wins (some entry) (some best)) rest) ≡ true
+    go true won onward = onward entry (grind_qf (all.0, won, first)) (grind_qf (all.0, won, first))
+    go false _ onward = onward best intact first
+
+pub step_safe : (d : Disk) (event : Event) → safe d ≡ true → safe (step d event) ≡ true
+step_safe d Delete is = grind_qf
+step_safe d (Erase version) is = grind_qf
+step_safe d Hashes is = grind_qf
+step_safe d System is = grind_qf
+step_safe d Part is = grind_qf
+step_safe d Full is = grind_qf
+step_safe d Name is = grind_qf
+step_safe d NameCut is = grind_qf
+step_safe d NameTwice is = grind_qf
+step_safe d Attempt is = grind_qf
+step_safe d AttemptCut is = grind_qf
+step_safe d Keep is = grind_qf
+step_safe d KeepCut is = grind_qf
+step_safe d Repair is = grind_qf
+
+pub run_safe : (d : Disk) (events : List Event) → safe d ≡ true → safe (run d events) ≡ true
+run_safe _ [] is = is
+run_safe d (event ∷ rest) is = run_safe (step d event) rest (step_safe d event is)
+
+pub safe_starts : (d : Disk) → safe d ≡ true → is_intact (pick_from none (entries d)) ≡ true
+safe_starts d is =
+    picks_intact (kept_entry d) (kept_entry d)
+      [ stale_entry d, pending_entry d, named_entry d, short_entry d ]
+      (grind_qf, (grind_qf, (grind_qf, (grind_qf, tt))))
+      grind_qf
+      grind_qf
+
+-- Wherever the power goes, what starts next is a whole kernel image with a whole slot.
+pub always_starts : (d : Disk) (events : List Event)
+    → safe d ≡ true
+    → is_intact (pick_from none (entries (run d events))) ≡ true
+always_starts d events is = safe_starts (run d events) (run_safe d events is)

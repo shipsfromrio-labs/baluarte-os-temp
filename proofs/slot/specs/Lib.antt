@@ -1,0 +1,159 @@
+-- What the boot loader starts, what each step of an update does to the disk, and which disks are safe.
+
+from Prim.Native.Nat use ℕ, ◌-◌
+from Rattle.slot.types use
+    Absent, Attempt, AttemptCut, Damaged, Delete, Disk, Entry, Erase, Event, File, Full, Hashes, Keep, KeepCut,
+    Name, NameCut, NameTwice, Part, Repair, System, Whole
+from native.Bool use eqb, ltb
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+
+abbrev pub is_absent : File → Bool
+is_absent Absent = true
+is_absent Damaged = false
+is_absent Whole = false
+
+abbrev pub is_whole : File → Bool
+is_whole Absent = false
+is_whole Damaged = false
+is_whole Whole = true
+
+-- ---- The boot loader
+
+-- An entry with no attempt left comes after every other. Otherwise the newer version comes first.
+abbrev pub before : Entry → Entry → Bool
+before a b = cond a.spent (b.spent && ltb b.version a.version) (b.spent || ltb b.version a.version)
+
+abbrev pub better : Option Entry → Entry → Option Entry
+better none entry = cond entry.seen (some entry) none
+better (some best) entry = cond (entry.seen && before entry best) (some entry) (some best)
+
+abbrev pub pick_from : Option Entry → List Entry → Option Entry
+pick_from best [] = best
+pick_from best (entry ∷ rest) = pick_from (better best entry) rest
+
+abbrev pub is_intact : Option Entry → Bool
+is_intact none = false
+is_intact (some entry) = entry.intact
+
+abbrev pub kept_entry : Disk → Entry
+kept_entry d = record { version = d.kept; spent = false; seen = true; intact = d.kept_whole }
+
+abbrev pub stale_entry : Disk → Entry
+stale_entry d = record {
+  version = d.stale_version;
+  spent = d.stale_spent;
+  seen = d.stale;
+  intact = (d.hashes && d.system) && eqb d.idle d.stale_version;
+}
+
+abbrev pub pending_entry : Disk → Entry
+pending_entry d = record { version = d.idle; spent = false; seen = false; intact = d.hashes && d.system }
+
+abbrev pub named_entry : Disk → Entry
+named_entry d = record {
+  version = d.idle;
+  spent = d.counted && eqb d.left 0;
+  seen = is_whole d.named;
+  intact = d.hashes && d.system;
+}
+
+abbrev pub short_entry : Disk → Entry
+short_entry d = record { version = d.idle; spent = false; seen = false; intact = d.hashes && d.system }
+
+abbrev pub entries : Disk → List Entry
+entries d = [ kept_entry d, stale_entry d, pending_entry d, named_entry d, short_entry d ]
+
+-- ---- The steps
+
+abbrev pub retire : Disk → Disk
+retire d =
+    cond (is_whole d.named && not d.stale)
+      (record d {
+        stale = true;
+        stale_version = d.idle;
+        stale_spent = d.counted && eqb d.left 0;
+        named = Absent;
+        counted = false;
+        left = 0;
+      })
+      d
+
+abbrev pub clear : Disk → Bool
+clear d = (is_absent d.pending && is_absent d.named) && not d.short
+
+abbrev pub harmless : Disk → Bool
+harmless d = (not d.stale || d.stale_spent) || ltb d.stale_version d.kept
+
+abbrev pub erase : (retired d : Disk) (version : ℕ) → Disk
+erase r d version =
+    cond (clear r && harmless r) (record r { idle = version; hashes = false; system = false }) d
+
+abbrev pub name : Disk → (pending named : File) (short : Bool) → Disk
+name d pending named short =
+    cond (is_whole d.pending && not d.stale)
+      (record d { pending = pending; named = named; counted = true; left = 3; short = short })
+      d
+
+abbrev pub can_attempt : Disk → Bool
+can_attempt d = (is_whole d.named && d.counted) && ltb 0 d.left
+
+abbrev pub can_keep : Disk → Bool
+can_keep d =
+    (((is_whole d.named && is_absent d.pending) && not d.stale) && not d.short) && ltb d.kept d.idle
+
+abbrev pub keep : Disk → Disk
+keep d = record {
+  kept = d.idle;
+  kept_whole = d.hashes && d.system;
+  idle = d.kept;
+  hashes = d.kept_whole;
+  system = d.kept_whole;
+  stale = true;
+  stale_version = d.kept;
+  stale_spent = false;
+  pending = Absent;
+  named = Absent;
+  counted = false;
+  left = 0;
+  short = false;
+}
+
+abbrev pub repair : Disk → Disk
+repair d =
+    cond (is_whole d.named)
+      (record d { pending = Absent; short = false })
+      (record d { pending = Absent; named = Absent; short = false })
+
+abbrev pub renamed_halfway : Disk → Disk
+renamed_halfway d = record d { named = Damaged; short = true }
+
+abbrev pub step : Disk → Event → Disk
+step d Delete = record d { stale = false; named = Absent; counted = false; left = 0 }
+step d (Erase version) = erase (retire d) d version
+step d Hashes = record d { hashes = true }
+step d System = record d { system = true }
+step d Part = cond (is_absent d.pending) (record d { pending = Damaged }) d
+step d Full = cond (d.hashes && d.system) (record d { pending = Whole }) d
+step d Name = name d Absent Whole false
+step d NameCut = name d Absent Damaged true
+step d NameTwice = name d Whole Whole false
+step d Attempt = cond (can_attempt d) (record d { left = d.left - 1 }) d
+step d AttemptCut = cond (can_attempt d) (renamed_halfway d) d
+step d Keep = cond (can_keep d) (keep d) d
+step d KeepCut = cond (can_keep d) (renamed_halfway d) d
+step d Repair = repair d
+
+abbrev pub run : Disk → List Event → Disk
+run d [] = d
+run d (event ∷ rest) = run (step d event) rest
+
+-- ---- What holds between any two steps
+
+-- The kept version is whole. An entry left from before leads to a whole slot, or comes after the kept one.
+-- And wherever the kernel image of the new version is whole, under any of its three names, its slot is too.
+abbrev pub safe : Disk → Bool
+safe d =
+    (d.kept_whole && (harmless d || (stale_entry d).intact))
+    && (not ((is_whole d.pending || is_whole d.named) || d.short) || (d.hashes && d.system))
