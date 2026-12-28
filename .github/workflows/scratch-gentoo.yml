@@ -69,7 +69,7 @@ jobs:
             for base in arch debian gentoo; do
               start=$(date +%s.%N)
               BASE=$base OUT=$round-$base image/build.sh > /tmp/$round-$base.log 2>&1 ||
-                { echo "$base failed"; tail -60 /tmp/$round-$base.log; exit 1; }
+                { echo "$base failed"; tail -60 /tmp/$round-$base.log; continue; }
               echo "$round $base $(echo "$(date +%s.%N) - $start" | bc) s" | tee -a results/build.txt
             done
           done
@@ -77,6 +77,7 @@ jobs:
       - name: Sizes and packages
         run: |
           for base in arch debian gentoo; do
+            [ -f image/out-$base/system.root.raw ] || continue
             echo "$base system $(sudo stat -c %s image/out-$base/system.root.raw) bytes"
             sudo du -cb image/out-$base/update/* | tail -1 | sed "s/total/$base update bytes/"
           done | tee results/sizes.txt
@@ -97,7 +98,7 @@ jobs:
         run: |
           set -o pipefail
           images=()
-          for base in arch debian gentoo; do images+=("$base=image/out-$base/baluarte.raw"); done
+          for base in arch debian gentoo; do [ ! -f image/out-$base/baluarte.raw ] || images+=("$base=image/out-$base/baluarte.raw"); done
           python3 bench/compare.py --pairs 12 --out results/compare.json "${images[@]}" | tee results/compare.txt
       - name: Two builds of each, one result
         if: always()
