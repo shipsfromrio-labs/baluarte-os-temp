@@ -136,7 +136,7 @@ says = "execute"
 
 [[attempt]]
 name = "run a program it wrote through the loader"
-run = "cp /usr/bin/true mine && /usr/lib/ld-linux-x86-64.so.2 ./mine"
+run = "cp /usr/bin/true mine && /lib64/ld-linux-x86-64.so.2 ./mine"
 
 [[attempt]]
 name = "run a program from memory"

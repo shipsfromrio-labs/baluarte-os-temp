@@ -274,7 +274,7 @@ fn crowd(cells: u32) -> io::Result<()> {
 /// What bubblewrap needs to be told to build the nearest thing to the cell of `cost`. It has no list of refused
 /// system calls, no Landlock and no report, so it does less.
 const BUBBLEWRAP: &str = "--unshare-user --unshare-pid --unshare-ipc --unshare-net --uid 1000 --gid 1000 --die-with-parent \
-    --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 --proc /proc \
+    --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 --proc /proc \
     --dev /dev --tmpfs /tmp --bind /srv/work /srv/work --chdir /srv/work -- /usr/bin/true";
 
 fn cost(calls: usize) -> io::Result<()> {
