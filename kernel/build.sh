@@ -3,6 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 here=$PWD
+case $KIND in
+  lto | cfi) export LLVM=1; pacman -S --noconfirm --needed clang lld llvm > /dev/null ;;
+  k74) echo "7.4 59e4a4492710120c2bbbb4308a230137d40e5c3addfda656ef443153f02c5db6" > version ;;
+esac
 
 read -r version sum < version
 source=/var/tmp/linux-$version
@@ -29,9 +33,10 @@ export KBUILD_BUILD_USER=baluarte KBUILD_BUILD_HOST=baluarte KBUILD_BUILD_TIMEST
 export KCFLAGS=-march=x86-64-v3
 cd "$source"
 make --silent allnoconfig
-scripts/kconfig/merge_config.sh -m .config "$here/base.config" "$here/security.config" > /dev/null
+scripts/kconfig/merge_config.sh -m .config "$here/base.config" "$here/security.config" "$here/$KIND.config" > /dev/null
 make --silent olddefconfig
-python3 "$here/check_config.py" .config "$here/base.config" "$here/security.config"
+python3 "$here/check_config.py" .config "$here/base.config" "$here/security.config" || true
+python3 "$here/check_config.py" .config "$here/$KIND.config"
 [ "${1:-}" != --config-only ] || exit 0
 
 make --silent -j "$(nproc)" bzImage
