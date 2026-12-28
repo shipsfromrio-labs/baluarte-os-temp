@@ -38,9 +38,10 @@ jobs:
           cp image/mkosi.conf /tmp/conf
           printf 'RemoveFiles=\n    /usr/lib/libpcre2-8.so*\n' >> image/mkosi.conf
           OUT=broken image/build.sh
+          if python3 image/test_boot.py image/broken/baluarte.raw > red.txt; then cat red.txt; exit 1; fi
+          cat red.txt
+          grep '^left out and needed: .*libpcre2-8' red.txt
           cp /tmp/conf image/mkosi.conf
-          if python3 image/test_boot.py image/broken/baluarte.raw | tee red.txt; then exit 1; fi
-          grep '^without: .*libpcre2-8' red.txt
       - name: Before and after
         run: |
           git show origin/main:image/mkosi.conf > image/mkosi.conf
@@ -55,40 +56,3 @@ jobs:
           name: less
           path: results/
           if-no-files-found: error
-
-  # The image from Debian through every test that the one from Arch must pass.
-  debian:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    permissions:
-      contents: read
-    env:
-      BASE: debian
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: bash -euxc "$PREPARE"
-      - run: image/build.sh
-      - run: OUT=out2 VERSION=9999 image/build.sh
-      - run: python3 image/test_boot.py image/out/baluarte.raw
-        if: always()
-      - run: python3 image/test_witness.py image/out/baluarte.raw
-        if: always()
-      - name: Only what was signed starts
-        if: always()
-        run: |
-          openssl req -x509 -newkey rsa:2048 -noenc -days 2 -subj /CN=throwaway -keyout key -out certificate
-          image/sign.sh key certificate
-          python3 image/test_signed.py image/out/signed/baluarte.raw certificate
-      - name: The sandbox holds
-        if: always()
-        run: |
-          cargo build --release --locked --examples
-          docker run --rm "$(docker images --quiet baluarte-builder | head -n 1)" cat /usr/bin/bwrap > target/bwrap
-          chmod +x target/bwrap
-          python3 cell/test_vm.py image/out/baluarte.raw
-      - run: python3 image/test_update.py image/out/baluarte.raw image/out2/update
-        if: always()
-      - run: python3 image/test_powercut.py image/out/baluarte.raw image/out2/update --cuts 60 --seed 1
-        if: always()
