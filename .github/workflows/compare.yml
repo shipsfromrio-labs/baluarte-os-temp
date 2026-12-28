@@ -43,7 +43,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm || true
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends btrfs-progs bubblewrap qemu-system-x86 ovmf
+          sudo apt-get install -y -q --no-install-recommends btrfs-progs bubblewrap ovmf qemu-system-x86 qemu-utils
           sudo modprobe vhost_vsock
           sudo udevadm trigger --name-match=vhost-vsock --settle
           test -w /dev/vhost-vsock

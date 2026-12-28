@@ -1,4 +1,8 @@
+import tempfile
+import tomllib
 import unittest
+from pathlib import Path
+from unittest import mock
 
 import rivals
 
@@ -32,6 +36,21 @@ class Newest(unittest.TestCase):
     def test_nothing_fits(self):
         with self.assertRaises(SystemExit):
             rivals.newest(self.PAGE, "image-*.qcow2")
+
+
+class Made(unittest.TestCase):
+    LISTED = '{"manifest_version": 1, "packages": [{"name": "linux", "version": "7.4-6", "type": "pacman"}]}'
+
+    def test_the_script_is_there_and_the_record_carries_every_version(self):
+        def run(command, check):
+            self.assertTrue(command[0].is_file(), command[0])
+            Path(f"{command[1]}.manifest").write_text(self.LISTED, encoding="utf-8")
+
+        known = tomllib.loads(Path(rivals.__file__).with_name("rivals.toml").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as folder, mock.patch("subprocess.run", run):
+            for rival in filter(lambda rival: "make" in rival, known.values()):
+                record = rivals.take(rival, Path(folder) / "made.qcow2")
+                self.assertEqual(record, {"made": rival["make"], "packages": {"linux": "7.4-6"}})
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Downloads the images of rivals.toml, checked against the sums their authors publish.
+"""Gets the images of rivals.toml: downloads them, checked against the sums their authors publish, or makes them.
 
 Usage: rivals.py <folder> [name ...]
 Writes <folder>/<name>.qcow2 and <folder>/<name>.json, which records exactly what was measured.
@@ -8,6 +8,7 @@ import hashlib
 import json
 import lzma
 import re
+import subprocess
 import sys
 import tomllib
 import urllib.request
@@ -75,13 +76,28 @@ def download(url, expected, target):
     return modified, size
 
 
+def versions(manifest):
+    return {package["name"]: package["version"] for package in json.loads(manifest)["packages"]}
+
+
+def make(script, target):
+    subprocess.run([Path(__file__).parent / script, target], check=True)
+    listed = target.with_name(f"{target.name}.manifest").read_text(encoding="utf-8")
+    return {"made": script, "packages": versions(listed)}
+
+
+def take(rival, target):
+    if "make" in rival:
+        return make(rival["make"], target)
+    url, expected = locate(rival)
+    modified, size = download(url, expected, target)
+    return {"url": url, "bytes": size, "sum": expected, "published": modified}
+
+
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
     rivals = tomllib.loads(Path(__file__).with_name("rivals.toml").read_text(encoding="utf-8"))
     for name in sys.argv[2:] or rivals:
-        url, expected = locate(rivals[name])
-        modified, size = download(url, expected, folder / f"{name}.qcow2")
-        record = {"url": url, "bytes": size, "sum": expected, "published": modified}
-        record["fetched"] = datetime.now(UTC).isoformat()
+        record = take(rivals[name], folder / f"{name}.qcow2") | {"fetched": datetime.now(UTC).isoformat()}
         (folder / f"{name}.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
-        print(name, modified, flush=True)
+        print(name, record.get("published", "made here"), flush=True)

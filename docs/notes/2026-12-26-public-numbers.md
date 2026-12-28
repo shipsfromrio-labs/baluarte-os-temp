@@ -30,7 +30,50 @@ Read it with care:
 - The machines differ from run to run. The [comparison before this one](https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589),
   on an AMD EPYC 7763, gave 2,874 ms for ours and 10,330 ms for Ubuntu: only the systems inside one run can be compared.
 - A short process was a tie on the private machines, which were busy. Here the difference holds against all four.
-- CachyOS, which the scoreboard names, publishes no disk image that this test can boot, and has no number yet.
+- CachyOS, which the scoreboard names, publishes no disk image. It has [its own table](#against-cachyos).
+
+### Against four more
+
+[52308862881](https://github.com/cfigueiroa/baluarte-os/actions/runs/52308862881), on an Intel Xeon 6973P-C, 10 rounds in
+the same way: Fedora Cloud 45, AlmaLinux 10, Gentoo's cloud image of 2026-12-20 and openSUSE MicroOS. Ours is ahead or
+ties in every line.
+
+| | Ours | fedora | alma | gentoo | microos |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Power-on until ready, ms | 2,692 | 10,971 (+8,162 to +8,519) | 9,922 (+6,955 to +7,369) | 16,550 (+13,775 to +13,888) | 20,931 (+18,145 to +18,550) |
+| CPU time of the whole machine until then, ms | 2,960 | 10,430 (+7,215 to +7,750) | 12,045 (+8,895 to +9,175) | 16,625 (+13,545 to +13,770) | 23,930 (+20,800 to +21,230) |
+| Memory in use, MiB | 207 | 468 (+255 to +263) | 399 (+185 to +198) | 314 (+102 to +110) | 416 (+206 to +216) |
+| CPU time to start and end a short process, µs | 601 | 640 (+33 to +50) | 707 (+99 to +112) | 632 (+21 to +41) | 634 (+24 to +41) |
+| Listening sockets, TCP and UDP | 0 | 12 | 4 | 10 | 4 |
+| Programs that run as somebody else | 0 | 14 | 19 | 20 | 13 |
+| Files the kernel can load into itself | 0 | 2,260 | 2,270 | 4,809 | 5,450 |
+| Build a fixed Rust project, ms | 12,290 | 12,603 (+164 to +503) | 12,319 (-129 to +137, a tie) | 12,315 (-166 to +118, a tie) | 12,262 (-210 to +1,508, a tie) |
+| CPU time of that build, ms | 21,968 | 22,993 (+773 to +1,305) | 22,332 (+93 to +532) | 22,218 (+92 to +524) | 22,462 (+329 to +755) |
+| Sandboxed command on busy CPUs, half of them, µs | 5,050 | 7,211 (+1,664 to +2,383) | 5,164 (-302 to +233, a tie) | 23,401 (+17,970 to +18,481) | 8,857 (+2,854 to +4,073) |
+| The same, slowest 1%, µs | 7,948 | 12,724 (+4,036 to +5,243) | 8,547 (+26 to +1,192) | 46,696 (+37,892 to +41,297) | 13,799 (+5,450 to +6,524) |
+| Download, MB | 95 | 607 | 521 | 1,208 | 538 |
+
+### Against CachyOS
+
+It only publishes installers, so `bench/cachyos/` makes an image from the packages of the day: its default kernel, its
+packages for x86-64-v3 and its settings. This was its kernel 7.4.0-6. [52328520701](https://github.com/cfigueiroa/baluarte-os/actions/runs/52328520701),
+on an AMD EPYC 7763, 10 rounds, with three of the others beside it. The machine was busier than most, so read the ties
+as "could not tell". Ours is ahead or ties in every line.
+
+| | Ours | cachyos | ubuntu | debian | flatcar |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Power-on until ready, ms | 3,130 | 9,591 (+6,443 to +6,644) | 10,935 (+7,714 to +7,974) | 9,204 (+6,013 to +6,185) | 19,657 (+16,423 to +16,674) |
+| CPU time of the whole machine until then, ms | 4,015 | 9,885 (+5,750 to +6,070) | 16,340 (+12,170 to +12,660) | 11,850 (+7,780 to +7,970) | 25,760 (+21,380 to +22,020) |
+| Memory in use, MiB | 206 | 309 (+96 to +109) | 322 (+113 to +120) | 272 (+61 to +70) | 403 (+195 to +200) |
+| CPU time to start and end a short process, µs | 900 | 896 (-46 to +20, a tie) | 1,132 (+216 to +250) | 1,078 (+156 to +187) | 1,151 (+209 to +259) |
+| Build a fixed Rust project, ms | 14,228 | 14,240 (-1,004 to +785, a tie) | 15,445 (+830 to +2,025) | 14,566 (-201 to +798, a tie) | 14,782 (-419 to +1,428, a tie) |
+| CPU time of that build, ms | 25,538 | 26,212 (-1,242 to +1,990, a tie) | 27,902 (+1,504 to +3,093) | 26,106 (-477 to +1,440, a tie) | 26,626 (-573 to +2,566, a tie) |
+| Sandboxed command on busy CPUs, half of them, µs | 9,758 | 15,025 (+4,914 to +7,082) | 14,070 (+3,898 to +5,124) | 10,073 (-399 to +1,777, a tie) | 10,406 (-209 to +1,750, a tie) |
+| The same, slowest 1%, µs | 14,804 | 21,314 (+5,189 to +9,333) | 22,418 (+7,092 to +8,274) | 17,480 (+1,870 to +3,810) | 15,839 (-42 to +2,490, a tie) |
+| Download, MB | 95 | none | 404 | 342 | 588 |
+
+It also had 10 listening sockets, 15 programs that run as somebody else and 6,625 files that the kernel can load. Ours
+has none of the three.
 
 ### Where ours loses
 
@@ -88,7 +131,35 @@ Intel](https://github.com/cfigueiroa/baluarte-os/actions/runs/52281241935), 10 t
 BORE gives an advantage to whoever slept, and lost here on every machine. In return its builds
 took 1.7% less time on AMD with short turns, and 2% to 3% less with long ones. The two others are changes of ours to the
 kernel's own scheduler, and neither is worth keeping. Two machines are few for an interval, so read the Intel columns as
-a direction. What Flatcar does better on Intel is still open.
+a direction.
+
+**Nor is it the compiler, the version or what we clear.** [Eight machines](https://github.com/cfigueiroa/baluarte-os/actions/runs/52301106826),
+three with AMD and five with Intel, 12 to 16 rounds each. Difference to our kernel:
+
+| | Half, AMD | Half, Intel | Slowest 1%, AMD | Slowest 1%, Intel |
+| --- | ---: | ---: | ---: | ---: |
+| Linux 7.4 | +2.8% (-0.8 to +5.3) | +3.0% (+1.0 to +4.9) | -0.1% (-1.7 to +1.4) | +0.6% (-1.0 to +1.8) |
+| Clang with ThinLTO | -6.3% (-7.4 to -4.8) | 0.0% (-2.5 to +2.1) | -6.1% (-6.8 to -5.3) | -0.1% (-0.8 to +0.8) |
+| The same, and every call through a pointer checked | -5.3% (-7.8 to -1.4) | +0.3% (-2.0 to +2.4) | -3.1% (-5.4 to -1.7) | +0.6% (-0.8 to +1.8) |
+| Memory not cleared when it is given out | -1.9% (-6.5 to +0.5) | -1.8% (-3.3 to -0.3) | -0.7% (-2.7 to +3.1) | -0.2% (-2.0 to +1.7) |
+| No protection of memory at all | -4.6% (-6.0 to -2.7) | -4.8% (-6.5 to -3.1) | -4.7% (-5.7 to -3.3) | -3.8% (-4.6 to -3.0) |
+| No protection against flaws of the processor | **-32.4%** (-36.2 to -30.2) | -1.8% (-6.2 to +2.0) | **-32.0%** (-34.7 to -30.5) | -0.7% (-2.4 to +1.0) |
+| Flatcar, on the same machines | +8.0% (+2.2 to +11.9) | **-13.5%** (-21.2 to -5.6) | +13.4% (+10.2 to +15.5) | +5.8% (+2.0 to +9.6) |
+
+The time of a build changed by less than 1.2% in every line of ours. So:
+
+- What Flatcar does better on Intel comes with Linux 6.12, as the table with that version above says. It answers
+  half of the commands sooner, and on Intel its slowest 1% now comes later than ours.
+- The protections of memory cost 4% to 5% of a command, on all eight. They stay: that is what this system is for.
+- The checked calls cost nothing that we can see, and are [proposed](https://github.com/cfigueiroa/baluarte-os/pull/70).
+- On AMD a third of the command is the price of one protection, against
+  [SRSO](https://docs.kernel.org/admin-guide/hw-vuln/srso.html). [Turned off one at a
+  time](https://github.com/cfigueiroa/baluarte-os/actions/runs/52316523212), on three machines with AMD, that one gave
+  -29.3% and -29.6%, and each of the six others less than 2%. It makes every return from a function of the kernel
+  dearer. It stays, and the others pay it too. ThinLTO probably wins there because it leaves fewer functions to return
+  from. [Six more machines](https://github.com/cfigueiroa/baluarte-os/actions/runs/52330260350) agree: optimised as one
+  whole, with `-O3`, the kernel answers half of the commands 13.0% sooner on four with AMD (-14.5 to -11.4), and the
+  slowest 1% 12.9% sooner. On the two with Intel it is +1.0% and -2.4%. It has every protection, and is 16% larger.
 
 ### Where ours lost, and what changed
 
@@ -115,6 +186,22 @@ The change before that one set 250 interruptions a second and not 1,000, and tur
 [By itself](https://github.com/cfigueiroa/baluarte-os/actions/runs/52038096435), on another machine, it took the
 slowest 1% from 13.9 ms to 10.6 and 3.4% off the CPU time of the build. It cost 0.3 ms in the slowest 1% of the commands
 on a free machine.
+
+## Read by a checker that is not ours
+
+[kernel-hardening-checker](https://github.com/a13xp0p0v/kernel-hardening-checker), at its commit `b2acfd4`, reads the
+options, the command line and the sysctls of a running system. [Run
+52321134421](https://github.com/cfigueiroa/baluarte-os/actions/runs/52321134421) asked six systems, each started once:
+
+| | Ours | coreos | fedora | debian | ubuntu | flatcar |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Passed, of 366 | 251 | 217 | 200 | 196 | 195 | 188 |
+
+The count says less than the list, because every line weighs the same. Many of the 115 that ours fails are defaults that
+the checker wants spelled out, or concern hardware that a virtual machine does not have. Some are choices: programs here
+may make user namespaces, because the sandbox is made of them. But at least four of the five others have these, and ours
+did not: `MITIGATION_SLS`, `SLAB_BUCKETS`, `DEBUG_WX`, `KFENCE` and nothing mapped below 64 KiB. What they cost
+comes next.
 
 ## From the memory of a booted machine
 
