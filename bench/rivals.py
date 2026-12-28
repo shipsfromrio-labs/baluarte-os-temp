@@ -81,7 +81,7 @@ def versions(manifest):
 
 
 def make(script, target):
-    subprocess.run([Path(__file__).with_name(script), target], check=True)
+    subprocess.run([Path(__file__).parent / script, target], check=True)
     listed = target.with_name(f"{target.name}.manifest").read_text(encoding="utf-8")
     return {"made": script, "packages": versions(listed)}
 
