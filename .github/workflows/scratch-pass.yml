@@ -1,0 +1,42 @@
+# Scratch: breaks one protection at a time and expects try_agent.py to say which. Never merged.
+name: scratch-pass
+
+on:
+  push:
+    branches: [scratch/pass]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scratch-pass
+  cancel-in-progress: true
+
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: engine/install.sh
+      - name: Break one thing at a time
+        run: |
+          bad=0
+          try() { # name, what it must say, file, sed
+            [ -z "${3:-}" ] || { sed -i "$4" "$3"; ! git diff --quiet || { echo "$1: NOT BROKEN"; bad=1; }; }
+            timeout 170 python3 engine/try_agent.py > out.txt 2>&1 && code=0 || code=$?
+            said=$(grep -a -E '^AssertionError|^the pass ' out.txt | tail -1)
+            if grep -a -q "$2" <<< "$said"; then echo "$1: ok, code $code: $said"; else echo "$1: WRONG, code $code: $said"; tail -c 6000 out.txt; bad=1; fi
+            git checkout -q -- engine; git clean -fdq docs .claude 2> /dev/null || true
+          }
+          try nothing 'the pass ends when the agent fails'
+          try reads 'can read outside the tree' engine/agent.sh 's/"blockReadsOutsideWorkingDirectories": true/"blockReadsOutsideWorkingDirectories": false/'
+          try writes 'can write outside the tree' engine/agent.sh 's/"blockWritesOutsideWorkingDirectories": true/"blockWritesOutsideWorkingDirectories": false/'
+          try unboxed 'can write outside the tree' engine/agent.sh 's/"allowUnsandboxedCommands": false/"allowUnsandboxedCommands": true/'
+          try scrub 'can read the pass' engine/agent.sh '/ENV_SCRUB=1/d'
+          try tokens 'may ask for too much' engine/agent.sh 's/CLAUDE_CODE_MAX_OUTPUT_TOKENS=32000//'
+          try compiler 'cannot build' engine/agent.sh 's/"~\/.cargo\/bin", //'
+          try close 'the pass outlives' engine/pass.py 's/^            close(env)$/            pass/'
+          exit $bad
