@@ -28,9 +28,9 @@ FLIP = f"if grep -qw HRTICK {D}/features; then echo NO_HRTICK > {D}/features; el
 VARIANTS = {
     "base": ("ours", "", ""),
     "cfi": ("cfi", "", ""),
-    "cfi3": ("cfi3", "", ""),
-    "full3": ("full3", "", ""),
-    "wide3": ("wide3", "", ""),
+    "full2c": ("full2c", "", ""),
+    "full3c": ("full3c", "", ""),
+    "flatcar": (None, "", ""),
 }
 SETUP = ""
 STATE = "echo state $(cat /proc/version) $(cat /proc/cmdline | tail -c 40)\n"

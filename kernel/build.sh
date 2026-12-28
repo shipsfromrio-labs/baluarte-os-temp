@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 here=$PWD
 case $KIND in
-  lto | cfi | cfi3 | full3 | wide3) export LLVM=1; pacman -S --noconfirm --needed clang lld llvm > /dev/null ;;
+  cfi | full2c | full3c) export LLVM=1; pacman -S --noconfirm --needed clang lld llvm > /dev/null ;;
   k74) echo "7.4 59e4a4492710120c2bbbb4308a230137d40e5c3addfda656ef443153f02c5db6" > version ;;
 esac
 
@@ -31,7 +31,7 @@ grep -q '^DEFINE_STATIC_CALL(calc_group_shares, calc_smp_shares);$' "$fair" ||
 # Nothing about the machine or the moment of the build may reach the result.
 export KBUILD_BUILD_USER=baluarte KBUILD_BUILD_HOST=baluarte KBUILD_BUILD_TIMESTAMP=1970-01-01 KBUILD_BUILD_VERSION=1
 export KCFLAGS=-march=x86-64-v3
-case $KIND in cfi3 | full3 | wide3) KCFLAGS+=" -O3" ;; esac
+case $KIND in full3c) KCFLAGS+=" -O3" ;; esac
 [ "$KIND" != wide3 ] || KCFLAGS+=" -mllvm -inline-threshold=600"
 cd "$source"
 make --silent allnoconfig
