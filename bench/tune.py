@@ -27,16 +27,21 @@ feature = f"echo %s > {D}/features".__mod__
 FLIP = f"if grep -qw HRTICK {D}/features; then echo NO_HRTICK > {D}/features; else echo HRTICK > {D}/features; fi"
 VARIANTS = {
     "base": ("ours", "", ""),
-    "noinit": ("ours", "init_on_alloc=0", ""),
     "nomit": ("ours", "mitigations=off", ""),
-    "soft": ("soft", "", ""),
-    "lto": ("lto", "", ""),
-    "cfi": ("cfi", "", ""),
-    "k74": ("k74", "", ""),
+    "srso": ("ours", "spec_rstack_overflow=off", ""),
+    "retbleed": ("ours", "retbleed=off", ""),
+    "v2": ("ours", "spectre_v2=off", ""),
+    "v2user": ("ours", "spectre_v2_user=off", ""),
+    "tsa": ("ours", "tsa=off", ""),
+    "ssb": ("ours", "nospec_store_bypass_disable", ""),
+    "v1": ("ours", "nospectre_v1", ""),
     "flatcar": (None, "", ""),
 }
 SETUP = ""
-STATE = "echo state $(cat /proc/version) $(cat /proc/cmdline | tail -c 40)\n"
+STATE = (
+    "echo state $(cat /proc/version) $(cat /proc/cmdline | tail -c 60)\n"
+    "for file in /sys/devices/system/cpu/vulnerabilities/*; do echo state ${file##*/}: $(cat $file); done\n"
+)
 
 
 def measure(name):
@@ -46,13 +51,13 @@ def measure(name):
         start = (f"kernels/{kernel}/vmlinuz", f"{LINE} {words}")
         result = vm.boot(IMAGE, SETUP + before + "\n" + STATE + work.INSIDE, kernel=start, **options)
     else:
-        result = vm.boot(f"rivals/{name}.qcow2", work.INSIDE, disk_format="qcow2", **options)
+        result = vm.boot(f"rivals/{name}.qcow2", STATE + work.INSIDE, disk_format="qcow2", **options)
     said = dict(re.findall(r"^(wall|half|slow) ([\d.]+)$", result.output, re.MULTILINE))
     if len(said) != 3:
         raise vm.BootFailed(f"{name} did not finish\n{result.output}\n{result.console[-3000:]}")
     if name not in told:
         told.add(name)
-        print(name, *re.findall(r"^state .*$", result.output, re.MULTILINE), flush=True)
+        print(name, *("\n  " + line for line in re.findall(r"^state .*$", result.output, re.MULTILINE)), flush=True)
     return {
         "build_ms": int(said["wall"]) / 1000,
         "build_cpu_ms": compare.seconds(result.output) * 1000,
