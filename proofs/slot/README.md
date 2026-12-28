@@ -83,7 +83,7 @@ cases with [`compare.py`](compare.py), and then puts in four mistakes. The proof
 comparison must find the fourth. [`proofs.yml`](../../.github/workflows/proofs.yml) runs it for every pull request
 that changes the model, its twin, or the files of the image that the model is about.
 
-[Run 52220501035](https://github.com/cfigueiroa/baluarte-os/actions/runs/52220501035) of 2026-12-28 proved the model.
+[Run 52224309991](https://github.com/cfigueiroa/baluarte-os/actions/runs/52224309991) of 2026-12-28 proved the model.
 Both programs printed the same 471,679 lines for 20,000 cases. Half of the cases began with a disk as the image is
 made, and none of those ever started a broken slot. These were refused:
 
