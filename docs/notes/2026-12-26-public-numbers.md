@@ -30,7 +30,7 @@ Read it with care:
 - The machines differ from run to run. The [comparison before this one](https://github.com/cfigueiroa/baluarte-os/actions/runs/52104370589),
   on an AMD EPYC 7763, gave 2,874 ms for ours and 10,330 ms for Ubuntu: only the systems inside one run can be compared.
 - A short process was a tie on the private machines, which were busy. Here the difference holds against all four.
-- CachyOS, which the scoreboard names, publishes no disk image that this test can boot, and has no number yet.
+- CachyOS, which the scoreboard names, publishes no disk image. It has [its own table](#against-cachyos).
 
 ### Against four more
 
@@ -52,6 +52,28 @@ ties in every line.
 | Sandboxed command on busy CPUs, half of them, µs | 5,050 | 7,211 (+1,664 to +2,383) | 5,164 (-302 to +233, a tie) | 23,401 (+17,970 to +18,481) | 8,857 (+2,854 to +4,073) |
 | The same, slowest 1%, µs | 7,948 | 12,724 (+4,036 to +5,243) | 8,547 (+26 to +1,192) | 46,696 (+37,892 to +41,297) | 13,799 (+5,450 to +6,524) |
 | Download, MB | 95 | 607 | 521 | 1,208 | 538 |
+
+### Against CachyOS
+
+It only publishes installers, so `bench/cachyos/` makes an image from the packages of the day: its default kernel, its
+packages for x86-64-v3 and its settings. This was its kernel 7.4.0-6. [52328520701](https://github.com/cfigueiroa/baluarte-os/actions/runs/52328520701),
+on an AMD EPYC 7763, 10 rounds, with three of the others beside it. The machine was busier than most, so read the ties
+as "could not tell". Ours is ahead or ties in every line.
+
+| | Ours | cachyos | ubuntu | debian | flatcar |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Power-on until ready, ms | 3,130 | 9,591 (+6,443 to +6,644) | 10,935 (+7,714 to +7,974) | 9,204 (+6,013 to +6,185) | 19,657 (+16,423 to +16,674) |
+| CPU time of the whole machine until then, ms | 4,015 | 9,885 (+5,750 to +6,070) | 16,340 (+12,170 to +12,660) | 11,850 (+7,780 to +7,970) | 25,760 (+21,380 to +22,020) |
+| Memory in use, MiB | 206 | 309 (+96 to +109) | 322 (+113 to +120) | 272 (+61 to +70) | 403 (+195 to +200) |
+| CPU time to start and end a short process, µs | 900 | 896 (-46 to +20, a tie) | 1,132 (+216 to +250) | 1,078 (+156 to +187) | 1,151 (+209 to +259) |
+| Build a fixed Rust project, ms | 14,228 | 14,240 (-1,004 to +785, a tie) | 15,445 (+830 to +2,025) | 14,566 (-201 to +798, a tie) | 14,782 (-419 to +1,428, a tie) |
+| CPU time of that build, ms | 25,538 | 26,212 (-1,242 to +1,990, a tie) | 27,902 (+1,504 to +3,093) | 26,106 (-477 to +1,440, a tie) | 26,626 (-573 to +2,566, a tie) |
+| Sandboxed command on busy CPUs, half of them, µs | 9,758 | 15,025 (+4,914 to +7,082) | 14,070 (+3,898 to +5,124) | 10,073 (-399 to +1,777, a tie) | 10,406 (-209 to +1,750, a tie) |
+| The same, slowest 1%, µs | 14,804 | 21,314 (+5,189 to +9,333) | 22,418 (+7,092 to +8,274) | 17,480 (+1,870 to +3,810) | 15,839 (-42 to +2,490, a tie) |
+| Download, MB | 95 | none | 404 | 342 | 588 |
+
+It also had 10 listening sockets, 15 programs that run as somebody else and 6,625 files that the kernel can load. Ours
+has none of the three.
 
 ### Where ours loses
 
@@ -135,7 +157,9 @@ The time of a build changed by less than 1.2% in every line of ours. So:
   time](https://github.com/cfigueiroa/baluarte-os/actions/runs/52316523212), on three machines with AMD, that one gave
   -29.3% and -29.6%, and each of the six others less than 2%. It makes every return from a function of the kernel
   dearer. It stays, and the others pay it too. ThinLTO probably wins there because it leaves fewer functions to return
-  from.
+  from. [Six more machines](https://github.com/cfigueiroa/baluarte-os/actions/runs/52330260350) agree: optimised as one
+  whole, with `-O3`, the kernel answers half of the commands 13.0% sooner on four with AMD (-14.5 to -11.4), and the
+  slowest 1% 12.9% sooner. On the two with Intel it is +1.0% and -2.4%. It has every protection, and is 16% larger.
 
 ### Where ours lost, and what changed
 
