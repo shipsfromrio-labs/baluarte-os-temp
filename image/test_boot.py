@@ -29,16 +29,21 @@ systemctl stop one many
 share "{COUNT}"
 share "while :; do /usr/bin/true; done"
 """
-result = vm.boot(sys.argv[1], START + SHARE + compare.SURFACE + "uname -r; systemctl --failed --no-legend --plain")
-waited, *used, ports, setuid, modules, result.output = result.output.split("\n", 6)
+# image/mkosi.conf leaves out libraries. None of them may be one that a program or a library of the image needs.
+BROKEN = """echo without: $(find /usr/bin /usr/lib -type f \\( -perm /111 -o -name '*.so*' \\) \
+  -exec ldd {} + 2> /dev/null | sed -n 's/^\\s*\\(.*\\) => not found$/\\1/p' | sort -u)
+"""
+rest = compare.SURFACE + BROKEN + "uname -r; systemctl --failed --no-legend --plain"
+result = vm.boot(sys.argv[1], START + SHARE + rest)
+waited, *used, ports, setuid, modules, broken, result.output = result.output.split("\n", 7)
 shares = [int(time) / SECONDS / 1e9 for time in used]
 surface = [ports, setuid, modules]
 print(f"{result.state}: ready in {result.ready_ms:.0f} ms, {result.ready_cpu_ms:.0f} ms of CPU")
 print(f"systemd got ready in {int(waited) / 1000:.0f} ms")
 print(f"one process got {shares[0]:.2f} of a CPU against eight, and {shares[1]:.2f} against eight that start commands")
-print(*surface, result.output, sep="\n")
+print(*surface, broken, result.output, sep="\n")
 bad = result.state != "running" or int(waited) > 300_000 or shares[0] < 0.8 or shares[1] < 0.7
 # The kernel starts quietly, so whatever systemd says on the console went wrong.
 said = [line for line in result.console.splitlines() if "systemd" in line]
 print(*said, sep="\n")
-sys.exit(bad or bool(said) or surface != ["ports 0", "setuid 0", "modules 0"])
+sys.exit(bad or bool(said) or broken != "without:" or surface != ["ports 0", "setuid 0", "modules 0"])
