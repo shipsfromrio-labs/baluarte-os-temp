@@ -1,15 +1,15 @@
-# Throwaway: what makes the usual command on busy CPUs later than on Linux 6.12.
-name: scratch-median
+# Throwaway: why a boot in a few hundred never reports ready.
+name: scratch-hang
 
 on:
   push:
-    branches: [scratch/median]
+    branches: [scratch/hang]
 
 permissions:
   contents: read
 
 concurrency:
-  group: scratch-median
+  group: scratch-hang
   cancel-in-progress: true
 
 jobs:
@@ -25,8 +25,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
-      MODE: final
-      MINUTES: 35
+      MINUTES: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,17 +48,16 @@ jobs:
           sudo modprobe vhost_vsock
           sudo udevadm trigger --name-match=vhost-vsock --settle
           test -w /dev/vhost-vsock
-          mkdir -p rivals results kernels image/out
+          mkdir -p results kernels image/out
           mv got/image/image/out/* image/out/
           mv got/image/kernel/out kernels/main
           for folder in got/kernel-*; do mv "$folder" "kernels/${folder#got/kernel-}"; done
-          python3 bench/rivals.py rivals debian flatcar
           { lscpu | grep -E '^(Model name|CPU\(s\))'; uname -r; sha256sum kernels/*/vmlinuz; } | tee results/machine.txt
-      - name: Take turns
+      - name: Boot over and over
         run: |
-          set -o pipefail
-          cargo build --release --locked --examples
-          python3 bench/tune.py "$MODE" "$MINUTES" | tee results/tune.txt
+          for n in 1 2 3; do python3 bench/hang.py "$MINUTES" "$n" > "results/hang-$n.txt" 2>&1 & done
+          wait
+          grep -h -E '^(TOTAL|STUCK [a-z])' results/hang-*.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
