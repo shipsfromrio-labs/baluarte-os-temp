@@ -36,11 +36,11 @@ jobs:
       - name: Without a library that is needed the test must fail
         run: |
           cp image/mkosi.conf /tmp/conf
-          printf 'RemoveFiles=\n    /usr/lib/libpcre2-8.so*\n' >> image/mkosi.conf
+          printf 'RemoveFiles=\n    /usr/lib/libcurl.so*\n' >> image/mkosi.conf
           OUT=broken image/build.sh
           if python3 image/test_boot.py image/broken/baluarte.raw > red.txt; then cat red.txt; exit 1; fi
           cat red.txt
-          grep '^left out and needed: .*libpcre2-8' red.txt
+          grep '^left out and needed: .*libcurl' red.txt
           cp /tmp/conf image/mkosi.conf
       - name: Before and after
         run: |
