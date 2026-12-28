@@ -64,7 +64,7 @@ and that a kernel which hangs before systemd needs the host.
 
 ## What the model showed
 
-Both points were read in the sources and in the model. Neither was tried in a virtual machine.
+Both points were read in the sources and in the model. Only the second was then tried in a virtual machine.
 
 - **A cut during the rename ends the trial before it began.** Under the short name the kernel image has no counter.
   The boot loader starts the new version without counting, `trial.timer` does not run, and `repair-entries` then
@@ -74,7 +74,9 @@ Both points were read in the sources and in the model. Neither was tried in a vi
   writes of Linux in order. The boot loader's own rename, at each attempt, goes through the firmware instead.
 - **An update during a trial would write over the version that works.** `ProtectVersion=%A` protects what is
   running, which is then the new version. The model has no such step, so the theorem says nothing about it.
-  `update.service` does not look whether a trial is going on.
+  [In a virtual machine](https://github.com/cfigueiroa/baluarte-os/actions/runs/52224941467) the entry of the version
+  that worked was gone afterwards, and the update reported success. So `update.service` has to wait for the end of a
+  trial, and nothing here proves that it does.
 
 ## Checking it
 
