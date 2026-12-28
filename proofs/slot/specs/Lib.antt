@@ -60,7 +60,7 @@ named_entry d = record {
 }
 
 abbrev pub short_entry : Disk → Entry
-short_entry d = record { version = d.idle; spent = false; seen = d.short; intact = d.hashes && d.system }
+short_entry d = record { version = d.idle; spent = false; seen = false; intact = d.hashes && d.system }
 
 abbrev pub entries : Disk → List Entry
 entries d = [ kept_entry d, stale_entry d, pending_entry d, named_entry d, short_entry d ]
@@ -122,11 +122,9 @@ keep d = record {
 
 abbrev pub repair : Disk → Disk
 repair d =
-    cond (d.short && ltb d.kept d.idle)
-      (record d { pending = Absent; named = Whole; counted = false; left = 0; short = false })
-      (cond (is_whole d.named)
-        (record d { pending = Absent; short = false })
-        (record d { pending = Absent; named = Absent; short = false }))
+    cond (is_whole d.named)
+      (record d { pending = Absent; short = false })
+      (record d { pending = Absent; named = Absent; short = false })
 
 abbrev pub renamed_halfway : Disk → Disk
 renamed_halfway d = record d { named = Damaged; short = true }

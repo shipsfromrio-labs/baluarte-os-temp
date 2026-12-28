@@ -66,7 +66,8 @@ impl Disk {
         self.hashes && self.system
     }
 
-    /// The first entry of the menu, in the order of systemd-boot.
+    /// The first entry of the menu, in the order of systemd-boot. A short name does not match the pattern in
+    /// `loader.conf`, and the kept version always does.
     fn pick(&self) -> Entry {
         let mut menu = vec![Entry { version: self.kept, spent: false, intact: self.kept_whole }];
         if self.stale {
@@ -76,9 +77,6 @@ impl Disk {
         if self.named == Whole {
             let spent = self.counted && self.left == 0;
             menu.push(Entry { version: self.idle, spent, intact: self.idle_whole() });
-        }
-        if self.short {
-            menu.push(Entry { version: self.idle, spent: false, intact: self.idle_whole() });
         }
         menu.sort_by_key(|entry| (entry.spent, Reverse(entry.version)));
         menu.swap_remove(0)
@@ -173,10 +171,7 @@ impl Disk {
 
     fn repair(&mut self) {
         self.pending = Absent;
-        if self.short && self.idle > self.kept {
-            self.named = Whole;
-            self.uncount();
-        } else if self.named == Damaged {
+        if self.named == Damaged {
             self.named = Absent;
         }
         self.short = false;
@@ -235,9 +230,10 @@ mod tests {
         assert_eq!(starts_after(&[(1, 6), (2, 0), (3, 0), (5, 0), (6, 0), (9, 0), (9, 0), (9, 0)]), 5);
     }
 
-    /// Without the counter in its name the new version is on no trial any more.
+    /// Without the counter in its name the new version would be on no trial any more.
     #[test]
-    fn a_cut_during_a_rename_ends_the_trial() {
-        assert_eq!(starts_after(&[(1, 6), (2, 0), (3, 0), (5, 0), (7, 0), (9, 0), (9, 0), (9, 0)]), 6);
+    fn a_version_that_lost_its_counter_does_not_start() {
+        assert_eq!(starts_after(&[(1, 6), (2, 0), (3, 0), (5, 0), (6, 0), (10, 0)]), 5);
+        assert_eq!(starts_after(&[(1, 6), (2, 0), (3, 0), (5, 0), (7, 0), (13, 0)]), 5);
     }
 }
