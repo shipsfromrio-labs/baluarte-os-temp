@@ -25,6 +25,10 @@ ln -s usr/bin "$root/bin"
 ln -s usr/sbin "$root/sbin"
 ln -s usr/lib "$root/lib"
 ln -s usr/lib64 "$root/lib64"
+# Where the running system mounts things. No package brings these, and the system is read-only.
+mkdir -p "$root"/{boot,dev,efi,home,mnt,proc,root,run,srv,sys,tmp}
+chmod 1777 "$root/tmp"
+chmod 0700 "$root/root"
 # Only one set of locales: the package would otherwise make every one of them.
 echo "C.UTF-8 UTF-8" > "$root/etc/locale.gen"
 
@@ -42,9 +46,10 @@ printf '%s\n' dev-lang/perl-5.44.0 app-admin/perl-cleaner-2.31-r3 dev-perl/Error
 printf '%s\n' x11-libs/libX11-1.8.14 x11-libs/libSM-1.2.6 x11-libs/libICE-1.1.2 x11-libs/libXt-1.3.1-r1 \
   >> /etc/portage/profile/package.provided
 # --usepkgonly: nothing is ever compiled here. --binpkg-respect-use=n: of each version the index has one build, chosen
-# by cut.py, and it comes even where its options are not exactly the ones of the stage's profile.
+# by cut.py, and it comes even where its options are not exactly the ones of the stage's profile. --jobs=1: in
+# parallel the order of the lines of /etc/passwd and /etc/group would change from build to build.
 FEATURES="binpkg-request-signature -ipc-sandbox -network-sandbox -pid-sandbox" PKGDIR=$cache/binpkgs \
-  emerge --root="$root" --getbinpkg --usepkgonly --binpkg-respect-use=n --with-bdeps=n --jobs=4 \
+  emerge --root="$root" --getbinpkg --usepkgonly --binpkg-respect-use=n --with-bdeps=n --jobs=1 \
   sys-apps/baselayout sys-libs/glibc app-shells/bash sys-apps/coreutils app-misc/ca-certificates sys-fs/dosfstools \
   dev-vcs/git sys-apps/systemd sys-apps/util-linux sys-apps/findutils sys-apps/grep sys-apps/sed
 
