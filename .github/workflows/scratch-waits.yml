@@ -1,0 +1,52 @@
+name: scratch-waits
+
+on:
+  push:
+    branches: [scratch/waits]
+
+permissions:
+  contents: read
+
+jobs:
+  waits:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: What systemd-bless-boot says, from the sources of systemd 263
+        run: |
+          git init -q "$RUNNER_TEMP/systemd" && cd "$RUNNER_TEMP/systemd"
+          git fetch -q --depth 1 https://github.com/systemd/systemd 43cffb16c8aa4da3a4511c8636e3ec925fab15c3
+          git checkout -q FETCH_HEAD
+          cat src/bless-boot/bless-boot.c src/bless-boot/bless-boot-generator.c
+          cat units/systemd-bless-boot.service.in units/systemd-boot-check-no-failures.service.in units/boot-complete.target
+          sed -n '/ProtectVersion=/,/<\/varlistentry>/p' man/sysupdate.d.xml
+      - name: How two others do it
+        run: |
+          cd "$RUNNER_TEMP"
+          git clone -q --depth 1 https://github.com/rauc/rauc && git -C rauc log -1 --format='rauc %H'
+          grep -rn -i "mark-good\|not marked good\|bootstate\|boot status" rauc/src/install.c rauc/src/mark.c rauc/src/main.c | head -40
+          git clone -q --depth 1 https://github.com/coreos/rpm-ostree && git -C rpm-ostree log -1 --format='rpm-ostree %H'
+          git clone -q --depth 1 https://github.com/flatcar/update_engine && git -C update_engine log -1 --format='update_engine %H'
+          grep -rn -i "successful\|MarkBoot\|NEED_REBOOT\|UPDATED_NEED_REBOOT" update_engine/src/update_engine/update_attempter.cc update_engine/src/update_engine/main.cc | head -40
+          git clone -q --depth 1 https://android.googlesource.com/platform/system/update_engine aosp && git -C aosp log -1 --format='aosp %H'
+          grep -rn -i "MarkBootSuccessful\|IsSlotMarkedSuccessful\|not.*marked.*successful" aosp --include='*.cc' | head -40
+        continue-on-error: true
+      - name: Prepare virtual machines
+        run: |
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            'KERNEL=="vhost-vsock", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-virt-firmware
+          sudo modprobe vhost_vsock
+          sudo udevadm trigger --name-match=vhost-vsock --settle
+          test -w /dev/vhost-vsock
+      - run: image/build.sh
+      - run: OUT=out2 VERSION=9999 image/build.sh
+      - run: python3 image/test_update.py image/out/baluarte.raw image/out2/update
+      - run: python3 image/look.py image/out/baluarte.raw image/out2/update
+        if: always()
