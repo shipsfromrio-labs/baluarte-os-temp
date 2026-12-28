@@ -13,6 +13,7 @@ import sys
 DELETE, ERASE, HASHES, SYSTEM, PART, FULL, NAME, NAME_CUT, NAME_TWICE = range(9)
 ATTEMPT, ATTEMPT_CUT, KEEP, KEEP_CUT, REPAIR = range(9, 14)
 FIELDS = 13
+PENDING, NAMED, SHORT = 8, 9, 12
 
 
 def any_disk(chance):
@@ -67,6 +68,7 @@ def main():
         sys.exit(f"{wanted} lines wanted, and there are {len(proved)} and {len(twin)}")
 
     at, started, disks = 0, {"kept": 0, "new": 0}, set()
+    cuts = {"a whole kernel image under its pending name": 0, "an empty file under the final name": 0, "a short name": 0}
     for number, (_, events) in enumerate(cases):
         for step in range(1 + len(events)):
             if proved[at] != twin[at]:
@@ -76,10 +78,16 @@ def main():
                 if fields[-1] != "1":
                     sys.exit(f"case {number}, after step {step}: a broken slot starts\n{lines[number]}\n{proved[at]}")
                 started["kept" if fields[FIELDS] == fields[0] else "new"] += 1
+                for cut, there in zip(cuts, (fields[PENDING] == "2", fields[NAMED] == "1", fields[SHORT] == "1"), strict=True):
+                    cuts[cut] += there
                 disks.add(tuple(fields[1:2] + fields[3:6] + fields[7:FIELDS]))
             at += 1
     print(f"{options.cases} cases, {wanted} disks: the same lines")
     print(f"from a fresh disk: {started['kept']} times the kept version starts, {started['new']} times the new one")
+    for cut, times in cuts.items():
+        print(f"{times:>7} of them with {cut}")
+    if not all(cuts.values()):
+        sys.exit("a state that a power cut leaves was never reached")
     print(f"{len(disks)} kinds of disk apart from their versions, and never a broken slot")
 
 

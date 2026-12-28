@@ -79,3 +79,14 @@ Both points were read in the sources and in the model. Neither was tried in a vi
 `proofs/slot/check.sh` needs `guizo` and `cargo`. It proves the model, gives it and the Rust twin the same random
 cases with [`compare.py`](compare.py), and then puts in four mistakes. The proof must refuse three, and the
 comparison must find the fourth. Continuous integration does not run it yet.
+
+[Run 52220501035](https://github.com/cfigueiroa/baluarte-os/actions/runs/52220501035) of 2026-12-28 proved the model.
+Both programs printed the same 471,679 lines for 20,000 cases. Half of the cases began with a disk as the image is
+made, and none of those ever started a broken slot. These were refused:
+
+| Mistake | Who refused it |
+| --- | --- |
+| The kernel image is written when only one of the two partitions is complete | The theorem, at the step `Full` |
+| The boot loader does not put entries without attempts last | The theorem, at the choice |
+| The program does not count an attempt, and its description does | The contract of `step` |
+| The Rust twin does not count an attempt | The comparison, in its fifth case |
