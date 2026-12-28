@@ -66,6 +66,9 @@ chroot "$root" /usr/bin/bash -c '
   done
   exit $missing'
 
+# mkosi would run locale-gen where it finds this file, and the program is not in the tree.
+rm -f "$root/etc/locale.gen"
+
 (cd "$root/var/db/pkg" && for package in */*; do echo "$package $(cat "$package/BUILD_ID" 2> /dev/null || echo -)"; done) |
   LC_ALL=C sort > "$cache/packages"
 cat "$cache/packages"
