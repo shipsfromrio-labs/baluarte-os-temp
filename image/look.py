@@ -1,55 +1,53 @@
-"""Scratch: which version starts after a cut, without and with the pattern in loader.conf. Usage: look.py <image> <update>"""
+"""Scratch: a disk that takes no write at all, with a short name on it. Usage: look.py <image> <update>"""
 
-import mmap
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
-from test_update import CUT, GUEST, LOOK, changed_byte, copy_disk, unfit, update_to
+from test_update import copy_disk, unfit, version
 import vm
 
-STAY = """. /etc/os-release
+FIRST = """mkdir /run/update && mount -o ro /dev/vdb /run/update && systemctl start update.service
+cd /efi/EFI/Linux && mv baluarte_{new}+3-0.efi cut.tmp && mv cut.tmp BALUAR~2.EFI; {more} cd /; ls /efi/EFI/Linux; sync
+"""
+THEN = """. /etc/os-release
 echo "started $IMAGE_VERSION"
-[ "{writable}" ] || mount -o remount,ro /efi
-grep " /efi vfat" /proc/mounts | cut -c1-60
-systemctl start update.service && echo updated || echo "refused: $(journalctl --unit update.service --output cat | tail -n 3)"
-sleep 90
+ls /efi/EFI/Linux
+grep " /efi vfat" /proc/mounts | cut -c1-40
+touch /efi/x || :
+mkdir /run/update && mount -o ro /dev/vdb /run/update
+systemctl start update.service && echo updated || journalctl --unit update.service --output cat | tail -n 4
+sleep 100
 echo "up for $(cut -d. -f1 /proc/uptime) s, status $(/usr/lib/systemd/systemd-bless-boot status), stub $(bootctl --print-stub-path)"
-""" + LOOK
-ALONE = CUT.replace("  sync &&", "  rm baluarte_2*.efi; sync &&")
-assert ALONE != CUT
-# The same version again is no update, so this only shows that the service gets as far as systemd-sysupdate.
-WRITABLE = STAY.replace("{writable}", "yes")
-READ_ONLY = STAY.replace("{writable}", "")
+ls /efi/EFI/Linux
+"""
+
+image, update = map(Path, sys.argv[1:])
+new = version(update)
+writable = vm.written_disk
 
 
-def main():
-    image, update, before = map(Path, sys.argv[1:])
-    copy_disk(image, before)
-    pattern = b"preferred baluarte_*"
-    with before.open("r+b") as file, mmap.mmap(file.fileno(), 0) as data:
-        at = data.find(pattern)
-        assert at >= 0 and data.find(pattern, at + 1) < 0
-        data[at] = ord("#")
-    boot = vm.boot
-    vm.boot = lambda *args, **more: boot(*args, **{**more, "timeout": 240})
-    cases = [
-        ("before", "good", None, CUT + LOOK),
-        ("before", "unfit", unfit, CUT + LOOK),
-        ("before", "unfit, and then an update", unfit, CUT + GUEST),
-        ("before", "changed byte", changed_byte, CUT + LOOK),
-        ("after", "good", None, CUT + LOOK),
-        ("after", "unfit", unfit, CUT + LOOK),
-        ("after", "changed byte", changed_byte, CUT + LOOK),
-        ("after", "boot partition read-only", unfit, CUT + READ_ONLY),
-        ("after", "nothing else to start", None, ALONE + WRITABLE),
-        ("after", "nothing else to start, read-only", None, ALONE + READ_ONLY),
-    ]
-    for disk, name, spoil, guest in cases:
-        print(f"== {disk}: {name}", flush=True)
-        try:
-            print(update_to(before if disk == "before" else image, update, spoil, guest), flush=True)
-        except vm.BootFailed as error:
-            print("FAILED", error, flush=True)
+def refuses(disk, log):
+    return [word.replace("node-name=file,", "node-name=file,read-only=on,").replace("node-name=disk,", "node-name=disk,read-only=on,")
+            for word in writable(disk, log)]  # fmt: skip
 
 
-main()
+for name, spoil, more in [
+    ("beside the version that works", unfit, ""),
+    ("alone", None, "rm baluarte_2*.efi;"),
+]:
+    print(f"== {name}", flush=True)
+    with tempfile.TemporaryDirectory() as folder:
+        disk, files = Path(folder) / "disk.raw", Path(folder) / "update"
+        copy_disk(image, disk)
+        shutil.copytree(update, files)
+        if spoil:
+            spoil(files)
+        for command, nodes in [(FIRST.format(new=new, more=more), writable), (THEN, refuses)]:
+            vm.written_disk = nodes
+            try:
+                result = vm.boot(disk, command, files=files, keep=True, timeout=300)
+                print(result.state, result.output, sep="\n", flush=True)
+            except vm.BootFailed as error:
+                print("FAILED", error, flush=True)

@@ -28,9 +28,5 @@ jobs:
           test -w /dev/vhost-vsock
       - run: image/build.sh
       - run: OUT=out2 VERSION=9999 image/build.sh
-      - run: python3 image/look.py image/out/baluarte.raw image/out2/update before.raw
-        if: always()
-      - run: python3 image/test_update.py image/out/baluarte.raw image/out2/update
-        if: always()
-      - run: python3 image/test_powercut.py image/out/baluarte.raw image/out2/update --cuts 120 --seed 1
+      - run: python3 image/look.py image/out/baluarte.raw image/out2/update
         if: always()
