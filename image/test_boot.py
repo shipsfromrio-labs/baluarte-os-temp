@@ -35,11 +35,7 @@ share "while :; do /usr/bin/true; done"
 """
 # image/mkosi.conf leaves out libraries, and nothing in the image may need one of them. Some programs of the packages
 # need others that were never there, like the one of git for the passwords of a desktop.
-LEFT_OUT = re.findall(
-    r"^ +/usr/lib/(lib\S+)$",
-    (HERE / "mkosi.conf").read_text(encoding="utf-8"),
-    re.MULTILINE,
-)
+LEFT_OUT = re.findall(r"^ +/usr/lib/(lib\S+)$", (HERE / "mkosi.conf").read_text(encoding="utf-8"), re.MULTILINE)
 BROKEN = """echo without: $(find /usr/bin /usr/lib -type f \\( -perm /111 -o -name '*.so*' \\) \
   -exec ldd {} + 2> /dev/null | sed -n 's/^\\s*\\(.*\\) => not found$/\\1/p' | sort -u)
 """
@@ -56,15 +52,14 @@ WITHOUT = {
     "apparmor": "the kernel is built without it",
     "archive": "nothing here imports or exports a system as a tar file",
     "bpf": "no service here limits itself to some network cards or some kinds of file system",
+    "cryptsetup": "the kernel opens and checks the disk by itself",
     "microhttpd": "nobody reads the journal of this machine over HTTP",
     "tpm": "the kernel has no driver for one",
 }
-
-
 # When a library is missing, systemd starts a service without the limits that needed it, and says so to nobody. So one
 # service shows that its limits are real: system calls are filtered, and it cannot reach even its own machine. Over UDP,
 # because a connection that may not leave is tried again for minutes.
-LOCKED = """systemd-run --quiet --pipe --wait -p SystemCallFilter=~reboot -p IPAddressDeny=any \
+LOCKED = """systemd-run --quiet --collect --pipe --wait -p SystemCallFilter=~reboot -p IPAddressDeny=any \
   bash -c 'grep ^Seccomp: /proc/self/status; echo > /dev/udp/127.0.0.1/9' 2>&1 | tr '\\n\\t' '  '; echo
 """
 
@@ -74,8 +69,9 @@ def absent(here, notes):
     found = {}
     for program, note in re.findall(r"(/usr/\S+?):(\[\{.*?\}\])", notes):
         for wanted in json.loads(note):
-            if wanted.get("priority") in ("required", "recommended") and not here & set(wanted["soname"]):
-                found.setdefault(wanted["feature"], program)
+            names = wanted["soname"]
+            if wanted.get("priority", "recommended") != "suggested" and not here & set(names):
+                found.setdefault(wanted.get("feature", names[0]), program)
     return found
 
 
