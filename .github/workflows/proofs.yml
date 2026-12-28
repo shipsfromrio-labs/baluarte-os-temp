@@ -3,8 +3,8 @@
 name: proofs
 
 on:
-  workflow_dispatch:
-  pull_request:
+  push:
+    branches: [scratch/proofs]
     paths:
       - "proofs/**"
       - "slot/**"
