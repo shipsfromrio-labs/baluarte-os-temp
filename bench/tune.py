@@ -2,8 +2,8 @@
 
 Usage: tune.py triage|final <minutes>
 
-`triage` changes one thing at a time on kernels with debugfs. `final` runs bench/work.py's own work on kernels as they
-would ship. Both take turns until the minutes are over.
+`triage` changes one thing at a time on kernels with debugfs. `final` takes the
+changes that won on one machine and lost on another. Both take turns until the minutes are over.
 """
 
 import json
@@ -46,12 +46,9 @@ TRIAGE = {
     "debian": (None, "", ""),
     "flatcar": (None, "", ""),
 }
-FINAL = {
-    "main": ("main", "", ""),
-    "full": ("full", "", ""),
-    "debian": (None, "", ""),
-    "flatcar": (None, "", ""),
-}
+THREE = "\n".join((slices(250_000), feature("NO_RUN_TO_PARITY"), feature("NEXT_BUDDY")))
+FINAL = {name: TRIAGE[name] for name in ("base", "s250", "noparity", "nextbuddy", "k612-s500", "debian", "flatcar")}
+FINAL["three"] = ("dbg", "", THREE)
 VARIANTS = TRIAGE if mode == "triage" else FINAL
 SETUP = f"""mountpoint -q /sys/kernel/debug || mount -t debugfs d /sys/kernel/debug
 [ ! -e {D}/cgroup_mode ] || echo smp > {D}/cgroup_mode
@@ -65,8 +62,6 @@ idle = "echo idle $(" + call.strip().replace("time 1000", "time 300") + ")\n"
 
 
 def script(kernel, before):
-    if mode == "final":
-        return work.INSIDE
     return head + (SETUP + before + "\n" + STATE if kernel else "") + idle + busy
 
 
@@ -80,8 +75,6 @@ def measure(name):
         result = vm.boot(f"rivals/{name}.qcow2", script(None, ""), disk_format="qcow2", **options)
     said = dict(re.findall(r"^(wall|half|slow) ([\d.]+)$", result.output, re.MULTILINE))
     found = {"half_us": float(said["half"]) * 1000, "slow_us": float(said["slow"]) * 1000} if "slow" in said else {}
-    if mode == "final" and "wall" in said:
-        found |= {"build_ms": int(said["wall"]) / 1000, "build_cpu_ms": compare.seconds(result.output) * 1000}
     if pair := re.search(r"^idle half ([\d.]+) slow ([\d.]+)$", result.output, re.MULTILINE):
         found |= {"idle_us": float(pair[1]) * 1000, "idleslow_us": float(pair[2]) * 1000}
     if len(found) != 4:

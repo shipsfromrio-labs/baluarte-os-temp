@@ -13,73 +13,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  kernel:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: dbg, extra: dbg.config }
-          - { name: dbg1000, extra: dbg1000.config }
-          - { name: k612, extra: k612.config, version: k612 }
-          - { name: full, extra: full.config }
-          - { name: full500, extra: full.config, slice: "500000" }
-          - { name: lazy500, slice: "500000" }
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build
-        env:
-          EXTRA: ${{ matrix.extra }}
-          KVER: ${{ matrix.version }}
-          SLICE: ${{ matrix.slice }}
-        run: |
-          docker build --quiet --build-arg SNAPSHOT="$(cat image/snapshot)" --tag builder image/builder > /dev/null
-          docker run --rm --privileged --volume "$PWD:/work" --workdir /work/image --env EXTRA --env KVER --env SLICE \
-            builder ../kernel/build.sh
-          ls -l kernel/out
-          grep -E 'CONFIG_(HZ|PREEMPT\w*|SCHED_HRTICK|HRTIMER_REARM\w*)=' kernel/out/config
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: kernel-${{ matrix.name }}
-          path: kernel/out/
-          if-no-files-found: error
-          retention-days: 30
-
-  image:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: image/build.sh
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: image
-          path: |
-            image/out/baluarte.raw
-            image/out/cmdline
-            kernel/out/vmlinuz
-            kernel/out/config
-          if-no-files-found: error
-          retention-days: 30
-
   measure:
-    needs: [kernel, image]
-    # A kernel that did not build only loses its own variants.
-    if: ${{ !cancelled() && needs.image.result == 'success' }}
+    # The kernels and the image are the ones that the triage built.
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
-        machine: [1, 2, 3, 4]
+        machine: [1, 2, 3]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     env:
-      MODE: triage
-      MINUTES: 14
+      MODE: final
+      MINUTES: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,6 +34,9 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: got
+          run-id: 52191934557
+          github-token: ${{ github.token }}
+          pattern: '{kernel-*,image}'
       - name: Prepare virtual machines
         run: |
           # Rules and not a chmod: udev sets the mode again whenever it looks at a device, also after a chmod.
