@@ -27,11 +27,5 @@ jobs:
           sudo modprobe vhost_vsock
           sudo udevadm trigger --name-match=vhost-vsock --settle
           mkdir rivals results
-          cargo build --release --locked --examples
-          for rival in arch microos; do
-            echo "===== $rival"
-            python3 bench/rivals.py rivals $rival || continue
-            python3 bench/compare.py --pairs 1 --out results/$rival.json "$rival=rivals/$rival.qcow2:qcow2" || echo "$rival DOES NOT START"
-            python3 bench/work.py --pairs 1 --out results/$rival-work.json "$rival=rivals/$rival.qcow2:qcow2" || echo "$rival DOES NOT WORK"
-            rm rivals/$rival.qcow2
-          done
+          python3 bench/rivals.py rivals arch
+          python3 ask.py
