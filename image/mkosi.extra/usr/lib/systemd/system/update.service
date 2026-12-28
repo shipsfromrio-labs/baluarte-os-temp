@@ -1,8 +1,13 @@
 [Unit]
 Description=Write the version in /run/update into the free slot
+# While a version is on trial, the other slot is not free: it holds the version that works. An update that is asked for
+# before the trial is decided waits for that, and is refused when the version did not prove itself.
+After=systemd-bless-boot.service
 
 [Service]
 Type=oneshot
+# "clean" is a start without a counter. On the last attempt an undecided trial is called "dirty", not "indeterminate".
+ExecStartPre=/bin/sh -c 'case "$(/usr/lib/systemd/systemd-bless-boot status)" in good|clean) ;; *) echo "This version is still on trial" >&2; exit 1 ;; esac'
 # A power cut in the middle of an earlier update leaves half a version behind. systemd-sysupdate then
 # refuses to go on, or trips over it, until that is cleared away: https://github.com/systemd/systemd/issues/42187.
 # image/test_powercut.py shows both.
