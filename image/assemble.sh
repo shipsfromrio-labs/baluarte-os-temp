@@ -38,7 +38,10 @@ trap 'rm -r "$work"' EXIT
 mkdir -p "$work"/{definitions,esp/EFI/BOOT,esp/EFI/Linux,esp/loader}
 cp /usr/lib/systemd/boot/efi/systemd-bootx64.efi "$work/esp/EFI/BOOT/BOOTX64.EFI"
 # Without a menu nobody can edit the command line, and the loader does not wait 100 ms for a key.
-echo "timeout menu-disabled" > "$work/esp/loader/loader.conf"
+# A power cut while the loader counts an attempt can leave a kernel image with its short name only, BALUAR~2.EFI, and
+# so without a counter. It would start as if it had proved itself. The pattern passes over it for as long as a version
+# with a whole name can start.
+printf '%s\n' "timeout menu-disabled" "preferred baluarte_*" > "$work/esp/loader/loader.conf"
 ukify build --linux ../kernel/out/vmlinuz --uname "$(cat ../kernel/out/release)" --cmdline "$cmdline" \
   --os-release "$(printf 'ID=baluarte\nNAME="Baluarte OS"\nPRETTY_NAME="Baluarte OS %s"\nVERSION_ID=%s\n' "$version" "$version")" \
   --output "$work/esp/EFI/Linux/baluarte_$version.efi" > /dev/null

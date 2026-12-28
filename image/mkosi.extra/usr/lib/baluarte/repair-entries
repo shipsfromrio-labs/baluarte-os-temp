@@ -2,8 +2,9 @@
 # Gives the boot entries their names back after a power cut.
 #
 # FAT keeps the long name of a file apart from the file, and has no journal. A cut while systemd renames the entry of a
-# new version can leave the name on an empty file and the kernel image as BALUAR~2.EFI: the boot loader starts it, but
-# systemd-sysupdate and systemd-bless-boot know their files by name. image/test_powercut.py found it.
+# new version can leave the name on an empty file and the kernel image as BALUAR~2.EFI. The boot loader starts that one
+# only when no other version is left (see loader.conf in image/assemble.sh), and systemd-sysupdate and
+# systemd-bless-boot know their files by name. image/test_powercut.py found it.
 set -eu
 . /etc/os-release
 running=$(bootctl --print-stub-path)
