@@ -32,12 +32,13 @@ jobs:
           sudo modprobe vhost_vsock
           sudo udevadm trigger --name-match=vhost-vsock --settle
           test -w /dev/vhost-vsock
-      - name: The tree alone, to fail early
-        run: |
-          mkdir -p image/cache
-          docker build --quiet --tag early image/gentoo
-          docker run --rm --privileged --volume "$PWD:/work" early /work/image/gentoo/tree.sh
       - run: BASE=gentoo image/build.sh
+      - name: Sizes
+        run: |
+          wc -l image/cache/gentoo/packages
+          wc -c image/out/update/* image/out/system.root.raw
+      - name: Same boot test
+        run: python3 image/test_boot.py image/out/baluarte.raw
       - name: Look at the tree
         run: |
           sudo du -xsh image/cache/gentoo/root image/cache/gentoo/binpkgs
@@ -56,9 +57,3 @@ jobs:
           OUT=out2 image/list.sh > list2
           wc -l list list2
           python3 bench/same.py list list2 || echo "NOT THE SAME"
-      - name: Sizes
-        run: |
-          wc -l image/cache/gentoo/packages
-          wc -c image/out/update/* image/out/system.root.raw
-      - name: Same boot test
-        run: python3 image/test_boot.py image/out/baluarte.raw
