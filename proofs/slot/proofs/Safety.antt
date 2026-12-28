@@ -27,12 +27,14 @@ picks_intact : (kept best : Entry) (rest : List Entry)
     → is_intact (pick_from (some best) rest) ≡ true
 picks_intact _ _ [] _ intact _ = intact
 picks_intact kept best (entry ∷ rest) all intact first =
-    go (entry.seen && before entry best) refl
+    go (entry.seen && before entry best) refl (λ next. picks_intact kept next rest all.1)
   where
     go : (wins : Bool) → (entry.seen && before entry best) ≡ wins
+        → ((next : Entry) → next.intact ≡ true → before kept next ≡ false
+            → is_intact (pick_from (some next) rest) ≡ true)
         → is_intact (pick_from (cond wins (some entry) (some best)) rest) ≡ true
-    go true won = picks_intact kept entry rest all.1 (grind_qf (all.0, won, first)) (grind_qf (all.0, won, first))
-    go false _ = picks_intact kept best rest all.1 intact first
+    go true won onward = onward entry (grind_qf (all.0, won, first)) (grind_qf (all.0, won, first))
+    go false _ onward = onward best intact first
 
 pub step_safe : (d : Disk) (event : Event) → safe d ≡ true → safe (step d event) ≡ true
 step_safe d Delete is = grind_qf
