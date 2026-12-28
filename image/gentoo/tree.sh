@@ -48,6 +48,9 @@ FEATURES="binpkg-request-signature -ipc-sandbox -network-sandbox -pid-sandbox" P
 # from the pinned stage. glibc opens it by itself, to stop a thread.
 cp "$(gcc -print-file-name=libgcc_s.so.1)" "$root/usr/lib64/"
 
+# zstd's parallel program is written in C++, whose library stays out. Nothing here calls it.
+rm -f "$root/usr/bin/pzstd"
+
 # Leaving packages out must not leave a program without its libraries.
 # shellcheck disable=SC2016
 chroot "$root" /usr/bin/bash -c '
