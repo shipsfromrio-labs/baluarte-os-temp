@@ -27,6 +27,8 @@ grep -q '^DEFINE_STATIC_CALL(calc_group_shares, calc_smp_shares);$' "$fair" ||
 # Nothing about the machine or the moment of the build may reach the result.
 export KBUILD_BUILD_USER=baluarte KBUILD_BUILD_HOST=baluarte KBUILD_BUILD_TIMESTAMP=1970-01-01 KBUILD_BUILD_VERSION=1
 export KCFLAGS=-march=x86-64-v3
+# Only Clang can build the kernel with checked calls (CONFIG_CFI).
+export LLVM=1
 cd "$source"
 make --silent allnoconfig
 scripts/kconfig/merge_config.sh -m .config "$here/base.config" "$here/security.config" > /dev/null

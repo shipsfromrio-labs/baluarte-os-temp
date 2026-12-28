@@ -62,6 +62,8 @@ WITHOUT = {
 LOCKED = """systemd-run --quiet --collect --pipe --wait -p SystemCallFilter=~reboot -p IPAddressDeny=any \
   bash -c 'grep ^Seccomp: /proc/self/status; echo > /dev/udp/127.0.0.1/9' 2>&1 | tr '\\n\\t' '  '; echo
 """
+# What the kernel says about the check of its own calls. Which of its ways it takes depends on the processor.
+CALLS = "echo $(dmesg | grep -o 'Using .*CFI.*')\n"
 
 
 def absent(here, notes):
@@ -75,9 +77,9 @@ def absent(here, notes):
     return found
 
 
-rest = compare.SURFACE + BROKEN + OPENED + LOCKED + "uname -r; systemctl --failed --no-legend --plain"
+rest = compare.SURFACE + BROKEN + OPENED + LOCKED + CALLS + "uname -r; systemctl --failed --no-legend --plain"
 result = vm.boot(sys.argv[1], START + SHARE + rest)
-waited, *used, ports, setuid, modules, broken, here, notes, locked, result.output = result.output.split("\n", 10)
+waited, *used, ports, setuid, modules, broken, here, notes, locked, calls, result.output = result.output.split("\n", 11)
 lacks = absent(set(here.split()), notes)
 unexplained = {feature: program for feature, program in lacks.items() if feature not in WITHOUT}
 shares = [int(time) / SECONDS / 1e9 for time in used]
@@ -89,11 +91,12 @@ print(f"one process got {shares[0]:.2f} of a CPU against eight, and {shares[1]:.
 print(*surface, broken, f"left out and needed: {missed}", sep="\n")
 print(f"{notes.count('soname')} notes on libraries to open; not here: {lacks}; without a reason: {unexplained}")
 print(f"a service with limits says: {locked}")
+print(f"the kernel says of its calls: {calls}")
 print(result.output)
 bad = result.state != "running" or int(waited) > 300_000 or shares[0] < 0.8 or shares[1] < 0.7
 # The kernel starts quietly, so whatever systemd says on the console went wrong.
 said = [line for line in result.console.splitlines() if "systemd" in line]
 print(*said, sep="\n")
 bad = bad or bool(missed) or not LEFT_OUT or bool(unexplained) or not notes.strip()
-bad = bad or "Seccomp: 2" not in locked or "Operation not permitted" not in locked
+bad = bad or "Seccomp: 2" not in locked or "Operation not permitted" not in locked or not calls
 sys.exit(bad or bool(said) or surface != ["ports 0", "setuid 0", "modules 0"])

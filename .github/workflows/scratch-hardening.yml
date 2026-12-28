@@ -1,9 +1,9 @@
 # Throwaway: what does the public checker of kernel hardening say about our kernel, and about those of the rivals?
-name: scratch-hardening
+name: scratch-hardening-2
 
 on:
   push:
-    branches: [scratch/hardening]
+    branches: [scratch/hardening-2]
 
 permissions:
   contents: read
@@ -28,12 +28,12 @@ jobs:
           sudo udevadm trigger --name-match=vhost-vsock --settle
           mkdir -p rivals results
       - run: image/build.sh
-      - run: python3 bench/rivals.py rivals ubuntu debian flatcar coreos fedora
+      - run: python3 bench/rivals.py rivals fedora
       - name: Ask
         run: |
           lscpu | grep '^Model name' | tee results/machine.txt
-          python3 bench/hardening.py ours=image/out/baluarte.raw ubuntu=rivals/ubuntu.qcow2 debian=rivals/debian.qcow2 \
-            flatcar=rivals/flatcar.qcow2 coreos=rivals/coreos.qcow2 fedora=rivals/fedora.qcow2 || true
+          python3 image/test_boot.py image/out/baluarte.raw
+          python3 bench/hardening.py ours=image/out/baluarte.raw fedora=rivals/fedora.qcow2
           [ -s results/ours.config ] || cp kernel/out/config results/ours.config
       - name: Check
         if: always()
@@ -41,7 +41,7 @@ jobs:
           git init -q checker && cd checker
           git fetch -q --depth 1 https://github.com/a13xp0p0v/kernel-hardening-checker b2acfd4f8fba4e91996224b29c992cf83be30904
           git checkout -q FETCH_HEAD && cd ..
-          for name in ours ubuntu debian flatcar coreos fedora; do
+          for name in ours fedora; do
             words=(-c "results/$name.config" -l "results/$name.cmdline" -s "results/$name.sysctl")
             checker/bin/kernel-hardening-checker "${words[@]}" > "results/$name.txt" 2>&1 || true
             echo "$name: $(tail -1 "results/$name.txt")"
