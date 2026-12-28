@@ -49,7 +49,7 @@ TRIAGE = {
 THREE = "\n".join((slices(250_000), feature("NO_RUN_TO_PARITY"), feature("NEXT_BUDDY")))
 FINAL = {name: TRIAGE[name] for name in ("base", "s250", "noparity", "nextbuddy", "k612-s500", "debian", "flatcar")}
 FINAL["three"] = ("dbg", "", THREE)
-VARIANTS = {"base": TRIAGE["base"], "s350": ("dbg", "", slices(350_000)), "s250": TRIAGE["s250"]}
+VARIANTS = {"base": TRIAGE["base"], "s350": ("dbg", "", slices(350_000)), "s250": TRIAGE["s250"], "s125": ("dbg", "", slices(125_000))}
 SETUP = f"""mountpoint -q /sys/kernel/debug || mount -t debugfs d /sys/kernel/debug
 [ ! -e {D}/cgroup_mode ] || echo smp > {D}/cgroup_mode
 """
