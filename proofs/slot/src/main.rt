@@ -1,0 +1,424 @@
+//! Which system starts after an update that was interrupted: a model of the two slots, the entries of the boot
+//! menu and the boot loader's choice. `specs/` says what each function does, and `README.md` what is proved.
+//!
+//! This checks the design. The image does not run it: systemd-boot chooses, and systemd-sysupdate writes.
+//!
+//! Reads disks and events from standard input, one case on each line, and prints every disk and what starts from it.
+
+#![targets("x86_64-linux")]
+
+/// A kernel image under one name on the boot partition.
+#[derive(Clone, Copy)]
+pub enum File {
+    Absent,
+    /// The name is there, and the contents are not, or not all of them.
+    Damaged,
+    Whole,
+}
+
+/// The slot of the version that is kept, the other slot, and the names on the boot partition.
+#[derive(Clone, Copy)]
+pub struct Disk {
+    /// The version that proved itself. Its entry has no counter, and no step touches its slot.
+    pub kept: u64,
+    pub kept_whole: bool,
+    /// The version that the other slot is for, and which of its two partitions are complete.
+    pub idle: u64,
+    pub hashes: bool,
+    pub system: bool,
+    /// The entry of the version that was in the other slot before.
+    pub stale: bool,
+    pub stale_version: u64,
+    pub stale_spent: bool,
+    /// The kernel image of `idle` as `.sysupdate.pending.*`, a name that the boot loader skips.
+    pub pending: File,
+    /// The same under the name that it keeps, with the counter in that name.
+    pub named: File,
+    pub counted: bool,
+    pub left: u64,
+    /// The same under a short name like `BALUAR~2.EFI`, whole and without a counter.
+    pub short: bool,
+}
+
+/// What the boot loader knows of an entry, and whether the slot that it leads to is complete.
+#[derive(Clone, Copy)]
+pub struct Entry {
+    pub version: u64,
+    /// It has a counter, and no attempt is left.
+    pub spent: bool,
+    pub seen: bool,
+    pub intact: bool,
+}
+
+/// One step. The power can go before or after each. A step whose time has not come changes nothing.
+#[derive(Clone, Copy)]
+pub enum Event {
+    /// The entries of the other slot are deleted.
+    Delete,
+    /// The first write to the other slot, for this version.
+    Erase(u64),
+    /// The partition with the hashes is complete.
+    Hashes,
+    /// The partition with the system is complete.
+    System,
+    /// A part of the kernel image is there, under the pending name.
+    Part,
+    /// All of it is.
+    Full,
+    /// It gets its name, with three attempts.
+    Name,
+    /// The power goes during that: the name is on an empty file, and the contents have the short name.
+    NameCut,
+    /// Or the contents have both names.
+    NameTwice,
+    /// The boot loader counts an attempt, by giving the file another name.
+    Attempt,
+    /// The power goes during that.
+    AttemptCut,
+    /// The new version proved itself, and loses its counter.
+    Keep,
+    /// The power goes during that.
+    KeepCut,
+    /// `repair-entries` and `systemd-sysupdate vacuum`.
+    Repair,
+}
+
+#[total]
+fn is_absent(file: File) -> bool
+    ensures { result ≡ specs.is_absent file }
+{
+    match file {
+        File::Absent => true,
+        File::Damaged => false,
+        File::Whole => false,
+    }
+}
+
+#[total]
+fn is_whole(file: File) -> bool
+    ensures { result ≡ specs.is_whole file }
+{
+    match file {
+        File::Absent => false,
+        File::Damaged => false,
+        File::Whole => true,
+    }
+}
+
+/// Whether the boot loader puts `a` before `b`.
+#[total]
+fn before(a: Entry, b: Entry) -> bool
+    ensures { result ≡ specs.before a b }
+{
+    if a.spent { b.spent && b.version < a.version } else { b.spent || b.version < a.version }
+}
+
+/// What the boot loader starts.
+#[total]
+pub fn pick(entries: &[Entry]) -> Option<Entry>
+    ensures { result ≡ specs.pick_from None entries.now }
+{
+    let mut best = None;
+    for &entry in entries {
+        best = better(best, entry);
+    }
+    best
+}
+
+#[total]
+fn better(best: Option<Entry>, entry: Entry) -> Option<Entry>
+    ensures { result ≡ specs.better best entry }
+{
+    match best {
+        None => if entry.seen { Some(entry) } else { None },
+        Some(other) => if entry.seen && before(entry, other) { Some(entry) } else { Some(other) },
+    }
+}
+
+/// Everything on the boot partition that could be an entry.
+#[total]
+pub fn entries(disk: Disk) -> [Entry; 5]
+    ensures { result ≡ specs.entries disk }
+{
+    let intact = disk.hashes && disk.system;
+    [
+        Entry { version: disk.kept, spent: false, seen: true, intact: disk.kept_whole },
+        Entry {
+            version: disk.stale_version,
+            spent: disk.stale_spent,
+            seen: disk.stale,
+            intact: intact && disk.idle == disk.stale_version,
+        },
+        Entry { version: disk.idle, spent: false, seen: false, intact },
+        Entry { version: disk.idle, spent: disk.counted && disk.left == 0, seen: is_whole(disk.named), intact },
+        Entry { version: disk.idle, spent: false, seen: disk.short, intact },
+    ]
+}
+
+/// The disk after a step.
+#[total]
+pub fn step(disk: Disk, event: Event) -> Disk
+    ensures { result ≡ specs.step disk event }
+{
+    match event {
+        Event::Delete => Disk { stale: false, named: File::Absent, counted: false, left: 0, ..disk },
+        Event::Erase(version) => erase(retire(disk), disk, version),
+        Event::Hashes => Disk { hashes: true, ..disk },
+        Event::System => Disk { system: true, ..disk },
+        Event::Part => {
+            if is_absent(disk.pending) { Disk { pending: File::Damaged, ..disk } } else { disk }
+        }
+        Event::Full => {
+            if disk.hashes && disk.system { Disk { pending: File::Whole, ..disk } } else { disk }
+        }
+        Event::Name => name(disk, File::Absent, File::Whole, false),
+        Event::NameCut => name(disk, File::Absent, File::Damaged, true),
+        Event::NameTwice => name(disk, File::Whole, File::Whole, false),
+        Event::Attempt => {
+            if can_attempt(disk) { Disk { left: disk.left.saturating_sub(1), ..disk } } else { disk }
+        }
+        Event::AttemptCut => {
+            if can_attempt(disk) { Disk { named: File::Damaged, short: true, ..disk } } else { disk }
+        }
+        Event::Keep => if can_keep(disk) { keep(disk) } else { disk },
+        Event::KeepCut => {
+            if can_keep(disk) { Disk { named: File::Damaged, short: true, ..disk } } else { disk }
+        }
+        Event::Repair => repair(disk),
+    }
+}
+
+/// The entry of a version that did not prove itself becomes the one that is left from before.
+#[total]
+fn retire(disk: Disk) -> Disk
+    ensures { result ≡ specs.retire disk }
+{
+    if is_whole(disk.named) && !disk.stale {
+        Disk {
+            stale: true,
+            stale_version: disk.idle,
+            stale_spent: disk.counted && disk.left == 0,
+            named: File::Absent,
+            counted: false,
+            left: 0,
+            ..disk
+        }
+    } else {
+        disk
+    }
+}
+
+/// Writes to the other slot only when no entry can lead there before the kept one.
+#[total]
+fn erase(retired: Disk, disk: Disk, version: u64) -> Disk
+    ensures { result ≡ specs.erase retired disk version }
+{
+    let clear = is_absent(retired.pending) && is_absent(retired.named) && !retired.short;
+    let harmless = !retired.stale || retired.stale_spent || retired.stale_version < retired.kept;
+    if clear && harmless { Disk { idle: version, hashes: false, system: false, ..retired } } else { disk }
+}
+
+#[total]
+fn name(disk: Disk, pending: File, named: File, short: bool) -> Disk
+    ensures { result ≡ specs.name disk pending named short }
+{
+    if is_whole(disk.pending) && !disk.stale {
+        Disk { pending, named, counted: true, left: 3, short, ..disk }
+    } else {
+        disk
+    }
+}
+
+#[total]
+fn can_attempt(disk: Disk) -> bool
+    ensures { result ≡ specs.can_attempt disk }
+{
+    is_whole(disk.named) && disk.counted && disk.left > 0
+}
+
+#[total]
+fn can_keep(disk: Disk) -> bool
+    ensures { result ≡ specs.can_keep disk }
+{
+    is_whole(disk.named) && is_absent(disk.pending) && !disk.stale && !disk.short && disk.kept < disk.idle
+}
+
+/// The slots change places.
+#[total]
+fn keep(disk: Disk) -> Disk
+    ensures { result ≡ specs.keep disk }
+{
+    Disk {
+        kept: disk.idle,
+        kept_whole: disk.hashes && disk.system,
+        idle: disk.kept,
+        hashes: disk.kept_whole,
+        system: disk.kept_whole,
+        stale: true,
+        stale_version: disk.kept,
+        stale_spent: false,
+        pending: File::Absent,
+        named: File::Absent,
+        counted: false,
+        left: 0,
+        short: false,
+    }
+}
+
+/// A file with a short name gets its long one back when it is what runs, and goes away when it is not.
+#[total]
+fn repair(disk: Disk) -> Disk
+    ensures { result ≡ specs.repair disk }
+{
+    if disk.short && disk.kept < disk.idle {
+        Disk { pending: File::Absent, named: File::Whole, counted: false, left: 0, short: false, ..disk }
+    } else if is_whole(disk.named) {
+        Disk { pending: File::Absent, short: false, ..disk }
+    } else {
+        Disk { pending: File::Absent, named: File::Absent, short: false, ..disk }
+    }
+}
+
+/// What starts after these steps. The list ends where the power goes.
+#[total]
+pub fn starts_after(disk: Disk, events: &[Event]) -> Option<Entry>
+    ensures value { result ≡ specs.pick_from None (specs.entries (specs.run disk events.now)) }
+    ensures an_intact_slot { specs.safe disk ≡ true → specs.is_intact result ≡ true }
+{
+    let mut now = disk;
+    for &event in events {
+        now = step(now, event);
+    }
+    pick(&entries(now))
+}
+
+/// A disk as the image is made: one version, and an empty slot.
+#[total]
+pub fn fresh(version: u64) -> Disk
+    ensures { specs.safe result ≡ true }
+{
+    Disk {
+        kept: version,
+        kept_whole: true,
+        idle: 0,
+        hashes: false,
+        system: false,
+        stale: false,
+        stale_version: 0,
+        stale_spent: false,
+        pending: File::Absent,
+        named: File::Absent,
+        counted: false,
+        left: 0,
+        short: false,
+    }
+}
+
+fn file(number: u64) -> File {
+    match number {
+        0 => File::Absent,
+        1 => File::Damaged,
+        _ => File::Whole,
+    }
+}
+
+fn number(file: File) -> u64 {
+    match file {
+        File::Absent => 0,
+        File::Damaged => 1,
+        File::Whole => 2,
+    }
+}
+
+fn event(code: u64, version: u64) -> Option<Event> {
+    match code {
+        0 => Some(Event::Delete),
+        1 => Some(Event::Erase(version)),
+        2 => Some(Event::Hashes),
+        3 => Some(Event::System),
+        4 => Some(Event::Part),
+        5 => Some(Event::Full),
+        6 => Some(Event::Name),
+        7 => Some(Event::NameCut),
+        8 => Some(Event::NameTwice),
+        9 => Some(Event::Attempt),
+        10 => Some(Event::AttemptCut),
+        11 => Some(Event::Keep),
+        12 => Some(Event::KeepCut),
+        13 => Some(Event::Repair),
+        _ => None,
+    }
+}
+
+/// The thirteen fields of a disk, and then two numbers for each event: its code and a version.
+fn read(line: &str) -> Option<(Disk, Vec<Event>)> {
+    let mut numbers: Vec<u64> = Vec::new();
+    for word in line.split_whitespace() {
+        numbers.push(word.parse::<u64>().ok()?);
+    }
+    if numbers.len() < 13 {
+        return None;
+    }
+    let (fields, rest) = numbers.split_at(13);
+    let disk = Disk {
+        kept: fields[0],
+        kept_whole: fields[1] == 1,
+        idle: fields[2],
+        hashes: fields[3] == 1,
+        system: fields[4] == 1,
+        stale: fields[5] == 1,
+        stale_version: fields[6],
+        stale_spent: fields[7] == 1,
+        pending: file(fields[8]),
+        named: file(fields[9]),
+        counted: fields[10] == 1,
+        left: fields[11],
+        short: fields[12] == 1,
+    };
+    let mut events = Vec::new();
+    let mut code = None;
+    for &word in rest {
+        match code {
+            None => code = Some(word),
+            Some(known) => {
+                events.push(event(known, word)?);
+                code = None;
+            }
+        }
+    }
+    Some((disk, events))
+}
+
+#[unconfined]
+fn show(d: Disk) {
+    print!("{} {} {} {} {} ", d.kept, d.kept_whole as u8, d.idle, d.hashes as u8, d.system as u8);
+    print!("{} {} {} ", d.stale as u8, d.stale_version, d.stale_spent as u8);
+    print!("{} {} {} {} {}", number(d.pending), number(d.named), d.counted as u8, d.left, d.short as u8);
+    match pick(&entries(d)) {
+        None => println!(" none"),
+        Some(e) => println!(" {} {} {}", e.version, e.spent as u8, e.intact as u8),
+    }
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut line = String::new();
+    loop {
+        line.clear();
+        match std::io::stdin().read_line(&mut line) {
+            Ok(0) => return 0,
+            Ok(_) => {}
+            Err(_) => return 1,
+        }
+        let Some((disk, events)) = read(&line) else {
+            eprintln!("this is no case");
+            return 2;
+        };
+        let mut now = disk;
+        show(now);
+        for &event in &events {
+            now = step(now, event);
+            show(now);
+        }
+    }
+}
