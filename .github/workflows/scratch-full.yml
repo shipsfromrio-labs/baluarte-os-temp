@@ -1,0 +1,115 @@
+# Throwaway: what is left to know before the base can become Debian.
+name: scratch-full
+
+on:
+  push:
+    branches: [scratch/full]
+
+permissions: {}
+
+jobs:
+  cuts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    env:
+      BASE: debian
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare virtual machines
+        run: |
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            'KERNEL=="vhost-vsock", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-virt-firmware
+          sudo modprobe vhost_vsock
+          sudo udevadm trigger --name-match=vhost-vsock --settle
+          test -w /dev/vhost-vsock
+      - run: image/build.sh
+      - run: OUT=out2 VERSION=9999 image/build.sh
+      - run: python3 image/test_powercut.py image/out/baluarte.raw image/out2/update --cuts 300 --seed 28
+
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    env:
+      # A pull request only shows that the bench works.
+      BASE: debian
+      PAIRS: 10
+      RIVALS: ubuntu debian flatcar coreos
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare virtual machines
+        run: |
+          # Rules and not a chmod: udev sets the mode again whenever it looks at a device, also after a chmod.
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            'KERNEL=="vhost-vsock", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends btrfs-progs bubblewrap qemu-system-x86 ovmf
+          sudo modprobe vhost_vsock
+          sudo udevadm trigger --name-match=vhost-vsock --settle
+          test -w /dev/vhost-vsock
+          mkdir rivals results
+      - run: image/build.sh
+      - run: python3 bench/rivals.py rivals $RIVALS
+      - name: Say what is measured, and where
+        run: |
+          cp rivals/*.json results/
+          {
+            lscpu | grep -E '^(Model name|CPU\(s\)|Hypervisor vendor)'
+            uname -r
+            qemu-system-x86_64 --version | head -1
+            sha256sum image/out/baluarte.raw
+            wc -c image/out/update/* rivals/*.qcow2
+          } | tee results/machine.txt
+      - name: Take turns
+        run: |
+          set -o pipefail
+          images=(ours=image/out/baluarte.raw)
+          for rival in $RIVALS; do images+=("$rival=rivals/$rival.qcow2:qcow2"); done
+          python3 bench/compare.py --pairs "$PAIRS" --out results/compare.json "${images[@]}" | tee results/compare.txt
+      - name: Work as agents do
+        run: |
+          set -o pipefail
+          cargo build --release --locked --examples
+          images=(ours=image/out/baluarte.raw)
+          for rival in $RIVALS; do images+=("$rival=rivals/$rival.qcow2:qcow2"); done
+          python3 bench/work.py --pairs "$PAIRS" --out results/work.json "${images[@]}" | tee results/work.txt
+      - name: Start from the memory of a booted machine
+        if: always()
+        run: |
+          set -o pipefail
+          python3 bench/restore.py image/out/baluarte.raw | tee results/restore.txt
+      - name: Copy a repository
+        if: always()
+        run: |
+          set -o pipefail
+          python3 bench/copies.py image/out/baluarte.raw | tee results/copies.txt
+      - name: Summary
+        if: always()
+        run: |
+          for file in machine compare work restore copies; do
+            [ ! -f "results/$file.txt" ] || { echo '```'; cat "results/$file.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: compare-${{ matrix.machine }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 90
