@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+sed -i 's/^ID_LIKE=.*/ID_LIKE=gentoo/' /usr/lib/os-release
