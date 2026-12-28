@@ -28,7 +28,7 @@ jobs:
           sudo udevadm trigger --name-match=vhost-vsock --settle
           mkdir rivals results
           cargo build --release --locked --examples
-          for rival in arch fedora microos alma gentoo; do
+          for rival in arch microos; do
             echo "===== $rival"
             python3 bench/rivals.py rivals $rival || continue
             python3 bench/compare.py --pairs 1 --out results/$rival.json "$rival=rivals/$rival.qcow2:qcow2" || echo "$rival DOES NOT START"
