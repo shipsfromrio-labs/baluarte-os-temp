@@ -1,15 +1,15 @@
-# Throwaway: what makes the usual command on busy CPUs later than on Linux 6.12.
-name: scratch-median
+# Throwaway: what shorter turns cost a build, and what they give the usual command.
+name: scratch-slice
 
 on:
   push:
-    branches: [scratch/median]
+    branches: [scratch/slice]
 
 permissions:
   contents: read
 
 concurrency:
-  group: scratch-median
+  group: scratch-slice
   cancel-in-progress: true
 
 jobs:
@@ -21,31 +21,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        machine: [1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
       MODE: final
       MINUTES: 35
     steps:
-      # The loss was seen on an Intel machine, and the first eight were all AMD.
-      - id: cpu
-        run: |
-          lscpu | grep 'Model name'
-          if grep -q GenuineIntel /proc/cpuinfo; then echo intel=yes >> "$GITHUB_OUTPUT"; fi
-      - if: steps.cpu.outputs.intel == 'yes'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: steps.cpu.outputs.intel == 'yes'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: got
           run-id: 52191934557
           github-token: ${{ github.token }}
           pattern: '{kernel-*,image}'
-      - if: steps.cpu.outputs.intel == 'yes'
-        name: Prepare virtual machines
+      - name: Prepare virtual machines
         run: |
           # Rules and not a chmod: udev sets the mode again whenever it looks at a device, also after a chmod.
           printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -61,15 +53,13 @@ jobs:
           mv got/image/image/out/* image/out/
           mv got/image/kernel/out kernels/main
           for folder in got/kernel-*; do mv "$folder" "kernels/${folder#got/kernel-}"; done
-          python3 bench/rivals.py rivals debian flatcar
           { lscpu | grep -E '^(Model name|CPU\(s\))'; uname -r; sha256sum kernels/*/vmlinuz; } | tee results/machine.txt
-      - if: steps.cpu.outputs.intel == 'yes'
-        name: Take turns
+      - name: Take turns
         run: |
           set -o pipefail
           cargo build --release --locked --examples
           python3 bench/tune.py "$MODE" "$MINUTES" | tee results/tune.txt
-      - if: always() && steps.cpu.outputs.intel == 'yes'
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: measured-${{ matrix.machine }}

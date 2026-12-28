@@ -49,7 +49,7 @@ TRIAGE = {
 THREE = "\n".join((slices(250_000), feature("NO_RUN_TO_PARITY"), feature("NEXT_BUDDY")))
 FINAL = {name: TRIAGE[name] for name in ("base", "s250", "noparity", "nextbuddy", "k612-s500", "debian", "flatcar")}
 FINAL["three"] = ("dbg", "", THREE)
-VARIANTS = TRIAGE if mode == "triage" else FINAL
+VARIANTS = {"base": TRIAGE["base"], "s350": ("dbg", "", slices(350_000)), "s250": TRIAGE["s250"]}
 SETUP = f"""mountpoint -q /sys/kernel/debug || mount -t debugfs d /sys/kernel/debug
 [ ! -e {D}/cgroup_mode ] || echo smp > {D}/cgroup_mode
 """
@@ -67,22 +67,21 @@ def script(kernel, before):
 
 def measure(name):
     kernel, words, before = VARIANTS[name]
-    options = {"memory": 4096, "timeout": 300, "disks": [disk]}
-    if kernel:
-        start = (f"kernels/{kernel}/vmlinuz", f"{LINE} {words}")
-        result = vm.boot(IMAGE, script(kernel, before), kernel=start, **options)
-    else:
-        result = vm.boot(f"rivals/{name}.qcow2", script(None, ""), disk_format="qcow2", **options)
+    start = (f"kernels/{kernel}/vmlinuz", f"{LINE} {words}")
+    inside = SETUP + before + "\n" + STATE + work.INSIDE
+    result = vm.boot(IMAGE, inside, kernel=start, memory=4096, timeout=600, disks=[disk])
     said = dict(re.findall(r"^(wall|half|slow) ([\d.]+)$", result.output, re.MULTILINE))
-    found = {"half_us": float(said["half"]) * 1000, "slow_us": float(said["slow"]) * 1000} if "slow" in said else {}
-    if pair := re.search(r"^idle half ([\d.]+) slow ([\d.]+)$", result.output, re.MULTILINE):
-        found |= {"idle_us": float(pair[1]) * 1000, "idleslow_us": float(pair[2]) * 1000}
-    if len(found) != 4:
+    if len(said) != 3:
         raise vm.BootFailed(f"{name} did not finish\n{result.output}\n{result.console[-3000:]}")
     if name not in told:
         told.add(name)
         print(name, *re.findall(r"^state .*$", result.output, re.MULTILINE), flush=True)
-    return found
+    return {
+        "build_ms": int(said["wall"]) / 1000,
+        "build_cpu_ms": compare.seconds(result.output) * 1000,
+        "half_us": float(said["half"]) * 1000,
+        "slow_us": float(said["slow"]) * 1000,
+    }
 
 
 told = set()
