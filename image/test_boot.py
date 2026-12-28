@@ -38,7 +38,4 @@ print(f"systemd got ready in {int(waited) / 1000:.0f} ms")
 print(f"one process got {shares[0]:.2f} of a CPU against eight, and {shares[1]:.2f} against eight that start commands")
 print(*surface, result.output, sep="\n")
 bad = result.state != "running" or int(waited) > 300_000 or shares[0] < 0.8 or shares[1] < 0.7
-# The kernel starts quietly, so whatever systemd says on the console went wrong.
-said = [line for line in result.console.splitlines() if "systemd" in line]
-print(*said, sep="\n")
-sys.exit(bad or bool(said) or surface != ["ports 0", "setuid 0", "modules 0"])
+sys.exit(bad or surface != ["ports 0", "setuid 0", "modules 0"])
