@@ -2,7 +2,8 @@
 
 The host publishes one index that changes all the time and keeps no index of past days. It does keep older builds
 for some months, and says when each was made. Without the later ones, the index is close to the one of that day.
-It also holds builds of the SELinux profile, often the newest of their version. Those are left out too.
+It also holds several builds of one version, for other profiles and with more options, often the newest ones. Of each
+version only the build with the fewest options stays: SELinux, a keyring or X would bring much behind them.
 """
 
 import sys
@@ -10,14 +11,23 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
+def rank(fields):
+    """Smaller is better: fewer options, then built with a profile of its run (pgo), then newer."""
+    use = set(fields.get("USE", "").split())
+    return len(use - {"pgo"}), "pgo" not in use, -int(fields["BUILD_TIME"])
+
+
 def cut(text, limit, address):
-    """The index with the builds made before `limit` (seconds since 1970) without SELinux, fetched from `address`."""
+    """The index with one build of each version made before `limit` (seconds since 1970), fetched from `address`."""
     head, *entries = text.strip("\n").split("\n\n")
-    kept = []
+    best = {}
     for entry in entries:
         fields = dict(line.split(": ", 1) for line in entry.split("\n") if ": " in line)
-        if int(fields["BUILD_TIME"]) < limit and "selinux" not in fields.get("USE", "").split():
-            kept.append(entry)
+        if int(fields["BUILD_TIME"]) >= limit or "selinux" in fields.get("USE", "").split():
+            continue
+        if fields["CPV"] not in best or rank(fields) < best[fields["CPV"]][0]:
+            best[fields["CPV"]] = rank(fields), entry
+    kept = [entry for _, entry in best.values()]
     if not kept:
         raise ValueError("no build is older than the date")
     lines = [line for line in head.split("\n") if not line.startswith(("PACKAGES:", "URI:", "TIMESTAMP:"))]

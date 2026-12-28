@@ -37,8 +37,8 @@ mkdir -p /etc/portage/profile
 printf '%s\n' dev-lang/perl-5.44.0 app-admin/perl-cleaner-2.31-r3 dev-perl/Error-0.170.300-r1 dev-perl/MailTools-2.220.0 \
   dev-perl/Authen-SASL-2.200.0 virtual/perl-libnet-3.150.0-r3 app-alternatives/gpg-1-r3 sys-auth/polkit-999 \
   > /etc/portage/profile/package.provided
-# --usepkgonly: nothing is ever compiled here. --binpkg-respect-use=n: of each package comes the newest build the
-# host made, even where its options are not exactly the ones of the stage's profile.
+# --usepkgonly: nothing is ever compiled here. --binpkg-respect-use=n: of each version the index has one build, chosen
+# by cut.py, and it comes even where its options are not exactly the ones of the stage's profile.
 FEATURES="binpkg-request-signature -ipc-sandbox -network-sandbox -pid-sandbox" PKGDIR=$cache/binpkgs \
   emerge --root="$root" --getbinpkg --usepkgonly --binpkg-respect-use=n --with-bdeps=n --jobs=4 \
   sys-apps/baselayout sys-libs/glibc app-shells/bash sys-apps/coreutils app-misc/ca-certificates sys-fs/dosfstools \
