@@ -62,9 +62,10 @@ WITHOUT = {
 
 
 # When a library is missing, systemd starts a service without the limits that needed it, and says so to nobody. So one
-# service shows that its limits are real: system calls are filtered, and it cannot reach even its own machine.
+# service shows that its limits are real: system calls are filtered, and it cannot reach even its own machine. Over UDP,
+# because a connection that may not leave is tried again for minutes.
 LOCKED = """systemd-run --quiet --pipe --wait -p SystemCallFilter=~reboot -p IPAddressDeny=any \
-  bash -c 'grep ^Seccomp: /proc/self/status; : > /dev/tcp/127.0.0.1/9' 2>&1 | tr '\\n\\t' '  '; echo
+  bash -c 'grep ^Seccomp: /proc/self/status; echo > /dev/udp/127.0.0.1/9' 2>&1 | tr '\\n\\t' '  '; echo
 """
 
 
