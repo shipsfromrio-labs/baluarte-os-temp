@@ -9,7 +9,9 @@ MEDIANS = {
     "memory_mib": (200, 300),
     "spawn_cpu_us": (750, 760),
 }
-MACHINE = " 8000000 image/out/update/a.efi\n100000000 image/out/update/b.raw\n400000000 rivals/other.qcow2\n508000000 total\n"
+MACHINE = (
+    " 8000000 image/out/update/a.efi\n100000000 image/out/update/b.raw\n400000000 rivals/other.qcow2\n508000000 total\n"
+)
 
 
 def compared():
@@ -28,6 +30,11 @@ class Score(unittest.TestCase):
     def test_our_size_counts_our_files_and_theirs_what_they_publish(self):
         size = self.rows[-1]
         self.assertEqual((size["metric"], size["ours"], size["rivals"]), ("size", 108, {"other": {"is": 342}}))
+
+    def test_an_image_we_made_has_no_download(self):
+        rows = score.rows(compared(), {"other": {"made": "other/build.sh"}}, MACHINE)
+        self.assertEqual(rows[-1]["rivals"], {})
+        self.assertTrue(score.markdown(rows).splitlines()[-1].endswith("| 108 | none |"))
 
     def test_the_tables_are_valid_and_carry_the_run(self):
         text = "\n\n".join(score.table(row, "https://example.org/1", "2026-12-26", 10) for row in self.rows)

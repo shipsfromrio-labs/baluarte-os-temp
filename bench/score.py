@@ -45,9 +45,9 @@ def rows(compare, rivals, machine):
                 "verdicts": {name: line["verdict"] for name, line in others.items()},
             }
         )
-    # A download is one number and has no interval.
+    # A download is one number and has no interval. An image that we made was never one.
     ours = sum(int(size) for size in re.findall(r"^\s*(\d+) image/out/update/", machine, re.MULTILINE))
-    size = {name: {"is": round(rivals[name]["bytes"] / 1e6)} for name in names[1:]}
+    size = {name: {"is": round(rivals[name]["bytes"] / 1e6)} for name in names[1:] if "bytes" in rivals[name]}
     result.append({"metric": "size", "ours": round(ours / 1e6), "rivals": size, "verdicts": {}})
     return result
 
@@ -70,7 +70,11 @@ def markdown(result):
     for row in result:
         title = SIZE if row["metric"] == "size" else METRICS[row["metric"]][1]
         cells = []
-        for name, values in row["rivals"].items():
+        for name in names:
+            values = row["rivals"].get(name)
+            if not values:
+                cells.append("none")
+                continue
             text = f"{values['is']:,}"
             if "from" in values:
                 text += f" ({values['from']:+,} to {values['to']:+,}"

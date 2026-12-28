@@ -34,5 +34,11 @@ class Newest(unittest.TestCase):
             rivals.newest(self.PAGE, "image-*.qcow2")
 
 
+class Made(unittest.TestCase):
+    def test_the_record_carries_the_version_of_every_package(self):
+        listed = '{"manifest_version": 1, "packages": [{"name": "linux", "version": "7.4-6", "type": "pacman"}]}'
+        self.assertEqual(rivals.versions(listed), {"linux": "7.4-6"})
+
+
 if __name__ == "__main__":
     unittest.main()
