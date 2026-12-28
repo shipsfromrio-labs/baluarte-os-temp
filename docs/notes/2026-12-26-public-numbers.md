@@ -1,27 +1,27 @@
 # The first numbers anyone can check
 
-2026-12-26 and 27. Everything here comes from GitHub's free runners, and each number links to the run that made it. The
+2026-12-26 to 28. Everything here comes from GitHub's free runners, and each number links to the run that made it. The
 [scoreboard](../../scoreboard.toml) holds the ones it asks for, written by `bench/score.py`.
 
 ## Against four published systems
 
-[52163308488](https://github.com/cfigueiroa/baluarte-os/actions/runs/52163308488), on an Intel Xeon 6973P-C:
+[52282111840](https://github.com/cfigueiroa/baluarte-os/actions/runs/52282111840), on an Intel Xeon Platinum 8573C:
 10 rounds, the five systems in a new random order in each, 2 CPUs and 1 GiB each, and 4 GiB for the build and the busy
 machine (`bench/work.py`). Medians; in brackets, the 95% interval of the difference to ours.
 
 | | Ours | ubuntu | debian | flatcar | coreos |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Power-on until ready, ms | 2,670 | 9,283 (+6,562 to +6,695) | 8,305 (+5,607 to +5,734) | 16,629 (+13,827 to +14,095) | 19,127 (+16,347 to +16,925) |
-| CPU time of the whole machine until then, ms | 2,930 | 12,435 (+9,460 to +9,595) | 9,520 (+6,510 to +6,680) | 19,085 (+15,880 to +16,450) | 20,515 (+17,250 to +17,750) |
-| Memory in use, MiB | 208 | 328 (+116 to +129) | 278 (+64 to +76) | 410 (+194 to +207) | 462 (+250 to +261) |
-| CPU time to start and end a short process, µs | 606 | 799 (+186 to +202) | 688 (+63 to +91) | 776 (+159 to +181) | 653 (+36 to +60) |
+| Power-on until ready, ms | 2,639 | 9,510 (+6,808 to +6,927) | 8,348 (+5,597 to +5,803) | 17,096 (+14,323 to +14,638) | 20,352 (+17,109 to +18,445) |
+| CPU time of the whole machine until then, ms | 3,075 | 13,280 (+10,045 to +10,330) | 9,990 (+6,790 to +6,965) | 20,230 (+16,940 to +17,520) | 21,600 (+18,335 to +18,600) |
+| Memory in use, MiB | 206 | 330 (+117 to +125) | 272 (+64 to +69) | 417 (+197 to +215) | 462 (+250 to +261) |
+| CPU time to start and end a short process, µs | 591 | 776 (+174 to +188) | 687 (+80 to +126) | 754 (+146 to +179) | 647 (+43 to +66) |
 | Listening sockets, TCP and UDP | 0 | 8 (+8 to +8) | 8 (+8 to +8) | 7 (+7 to +7) | 12 (+12 to +12) |
 | Programs that run as somebody else | 0 | 18 (+18 to +18) | 16 (+16 to +16) | 19 (+19 to +19) | 17 (+17 to +17) |
 | Files the kernel can load into itself | 0 | 6,903 (+6,903 to +6,903) | 1,138 (+1,138 to +1,138) | 958 (+958 to +958) | 4,788 (+4,788 to +4,788) |
-| Build a fixed Rust project, ms | 12,130 | 12,541 (+150 to +1,078) | 11,992 (-247 to +33, a tie) | 12,230 (-73 to +662, a tie) | 12,968 (+505 to +3,429) |
-| CPU time of that build, ms | 21,827 | 22,972 (+645 to +1,489) | 21,880 (-214 to +230, a tie) | 22,088 (-45 to +667, a tie) | 22,994 (+590 to +1,432) |
-| Sandboxed command on busy CPUs, slowest 1%, µs | 9,035 | 18,040 (+8,370 to +9,862) | 11,990 (+2,727 to +3,686) | 9,062 (-648 to +788, a tie) | 19,279 (+9,226 to +11,408) |
-| Download, MB | 114 | 404 | 342 | 588 | 895 |
+| Build a fixed Rust project, ms | 12,941 | 13,371 (+321 to +572) | 12,820 (-247 to +87, a tie) | 12,987 (-189 to +149, a tie) | 13,460 (+275 to +852) |
+| CPU time of that build, ms | 23,269 | 24,642 (+1,170 to +1,567) | 23,488 (-37 to +364, a tie) | 23,622 (+15 to +452) | 24,444 (+976 to +1,380) |
+| Sandboxed command on busy CPUs, slowest 1%, µs | 7,984 | 17,129 (+8,949 to +10,085) | 11,917 (+3,545 to +4,183) | 8,906 (+495 to +1,207) | 17,988 (+9,368 to +10,472) |
+| Download, MB | 95 | 404 | 342 | 588 | 895 |
 
 Read it with care:
 
@@ -34,9 +34,10 @@ Read it with care:
 
 ### Where ours loses
 
-**The usual command on busy CPUs, on Intel.** Its slowest 1% is in the table: ours beats three and ties with Flatcar. But
-half of the commands end within 5.9 ms here, within 5.5 on Debian (-0.7 to -0.3) and within 5.2 on Flatcar (-1.0 to
--0.3). Ubuntu and CoreOS need 9.2 and 9.1. That was one Intel machine.
+**The usual command on busy CPUs, on Intel.** Its slowest 1% is in the table, and there ours beats all four. Half of the
+commands end within 5.2 ms here, and Debian (-0.2 to +0.2) and Flatcar (-0.3 to +0.1) tie. Ubuntu and CoreOS need 9.1
+and 9.0. That is one Intel machine. On [the one before it](https://github.com/cfigueiroa/baluarte-os/actions/runs/52163308488), with turns of 0.5 ms,
+Debian and Flatcar had half of the commands sooner, and Flatcar tied in the slowest 1%.
 
 Twelve more took turns for 35 minutes each, 14 to 26 rounds: [eight with
 AMD](https://github.com/cfigueiroa/baluarte-os/actions/runs/52202440354) and [four with
@@ -65,13 +66,29 @@ four lengths for 45 minutes each. Difference to 0.5 ms:
 | 0.25 ms | -0.4% (-3.1 to +2.6) | -1.8% (-6.2 to +2.2) | +1.1% (+0.4 to +1.5) | +0.5% (0.0 to +0.8) |
 | 0.125 ms | +9.3% (+4.9 to +13.8) | +1.7% (-1.9 to +5.8) | +1.0% (+0.3 to +1.7) | +0.4% (-0.1 to +0.9) |
 
-0.35 ms was better in both columns on each of the six. The kernel has it since then, and the tables above are from
-before.
+0.35 ms was better in both columns on each of the six. The kernel has it since then. The first table above is from after
+that, and the second from before.
 
 What is not worth trying again: `NEXT_BUDDY` and `NO_RUN_TO_PARITY` made no difference to half of the commands. [Before
 that](https://github.com/cfigueiroa/baluarte-os/actions/runs/52191934557), on three machines, 1,000 interruptions a second,
 longer turns, a share for each busy CPU and `NO_DELAY_DEQUEUE` each had half of the commands later (+8% to +67% on
 average), and `preempt=full` made no difference. Without `HRTICK` they took four times as long.
+
+Nor these, on [four machines with AMD and two with
+Intel](https://github.com/cfigueiroa/baluarte-os/actions/runs/52281241935), 10 to 12 rounds each. Difference to our kernel:
+
+| | Half, AMD | Half, Intel | Slowest 1%, AMD | Slowest 1%, Intel |
+| --- | ---: | ---: | ---: | ---: |
+| [BORE](https://github.com/firelzrd/bore-scheduler) 7.0.6, turns of 0.35 ms | +8.8% (+6.1 to +12.9) | +19.4% (+14.5 to +24.3) | +6.2% (+3.2 to +8.2) | +9.2% (+8.0 to +10.4) |
+| BORE with its own turns, 2 ms | +64.1% (+61.8 to +66.4) | +35.7% (+32.9 to +38.5) | +80.2% (+77.2 to +83.2) | +75.5% (+71.4 to +79.6) |
+| Who weighs more interrupts at once | -0.9% (-1.7 to -0.1) | +0.2% (-2.4 to +2.8) | -0.4% (-3.5 to +2.9) | -0.5% (-0.8 to -0.3) |
+| A new process may interrupt at once | -0.3% (-2.3 to +1.4) | +3.4% (+2.7 to +4.2) | -1.1% (-2.9 to +0.1) | +1.4% (+0.4 to +2.3) |
+| Flatcar, on the same machines | +13.2% (+4.3 to +27.8) | **-26.0%** (-30.7 to -21.3) | +20.0% (+7.6 to +43.4) | -0.9% (-6.0 to +4.2) |
+
+BORE gives an advantage to whoever slept, and lost here on every machine. In return its builds
+took 1.7% less time on AMD with short turns, and 2% to 3% less with long ones. The two others are changes of ours to the
+kernel's own scheduler, and neither is worth keeping. Two machines are few for an interval, so read the Intel columns as
+a direction. What Flatcar does better on Intel is still open.
 
 ### Where ours lost, and what changed
 
@@ -105,11 +122,11 @@ on a free machine.
 
 | | |
 | --- | ---: |
-| Boot until the answer to a first command, ms | 3,243 |
-| Clone until the answer to a first command, ms, median | 358 (336 to 372) |
-| Memory of one more clone, MiB | 111 |
+| Boot until the answer to a first command, ms | 3,323 |
+| Clone until the answer to a first command, ms, median | 370 (355 to 852) |
+| Memory of one more clone, MiB | 110 |
 | Clones that shared random bytes with another | 0 |
-| Clock of a clone, at worst | 10 ms wrong |
+| Clock of a clone, at worst | 13 ms wrong |
 
 The clock was 3 s wrong in the first public run, because `clock.service` read it from an emulated chip that counts
 whole seconds. It now asks the host through `ptp_kvm`.
@@ -121,13 +138,13 @@ same run (`bench/copies.py`). Every copy had all the files, a clean `git status`
 
 | | Copy, ms | At worst, ms | First `git status`, ms |
 | --- | ---: | ---: | ---: |
-| `git worktree`, ext4 | 669.3 | 765.7 | 362.9 |
-| `cp --reflink=auto`, ext4 | 831.6 | 1,013.9 | 469.7 |
-| overlay, ext4 | 56.5 | 69.3 | 74.8 |
-| `git worktree`, btrfs | 1,626.1 | 1,712.6 | 183.6 |
-| `cp --reflink=auto`, btrfs | 1,092.2 | 1,117.2 | 2,583.7 |
-| overlay, btrfs | 2.2 | 2.8 | 84.8 |
-| snapshot, btrfs | 3.5 | 6.9 | 82.1 |
+| `git worktree`, ext4 | 691.6 | 879.3 | 434.4 |
+| `cp --reflink=auto`, ext4 | 921.2 | 1,516.7 | 537.7 |
+| overlay, ext4 | 56.6 | 64.9 | 75.7 |
+| `git worktree`, btrfs | 1,650.1 | 1,768.1 | 154.9 |
+| `cp --reflink=auto`, btrfs | 1,184.8 | 1,258.0 | 2,771.7 |
+| overlay, btrfs | 1.9 | 2.3 | 85.2 |
+| snapshot, btrfs | 4.0 | 8.2 | 82.7 |
 
 A snapshot of btrfs and an overlay both beat the goal of 100 ms, because neither touches the files. The first
 `git status` in the copy costs more than the copy itself, unless the copy is one that git or `cp` wrote: then every
@@ -140,8 +157,8 @@ Two free runners build the image from the same sources, each by itself, and `ben
 pull request repeats it.
 
 The packages are taken as Arch publishes them, and other people build them again. Of the 92 in the image,
-[86 came out the same, 93.5%](https://github.com/cfigueiroa/baluarte-os/actions/runs/52081190183). The other six are acl,
-attr, coreutils, findutils, grep and kmod. The goal is 100.
+[91 came out the same, 98.9%](https://github.com/cfigueiroa/baluarte-os/actions/runs/52282442255). The other one is kmod. On
+2026-12-27 it was [86](https://github.com/cfigueiroa/baluarte-os/actions/runs/52081190183): acl, attr, coreutils, findutils and grep differed too. The goal is 100.
 
 ## Known flaws
 
@@ -162,6 +179,10 @@ Debian unstable and not yet testing, where the packages come from.
 revision of Debian shares. The fix itself was three days old. And the 0 left out what Debian had patched and Arch had
 not, which the run only listed for somebody to look at. [Somebody did](2026-12-28-flaws.md): six flaws are open in the
 image, the same one of glibc among them. The oldest has had a fix in Debian since 2017.
+
+Nothing needed the other five, so [they are gone](https://github.com/cfigueiroa/baluarte-os/pull/64). The one of
+glibc is still there, and [the count is 3 days](https://github.com/cfigueiroa/baluarte-os/actions/runs/52282442255),
+on the packages of Arch and on those of Debian: only Debian unstable has the fix.
 
 ## Power cuts
 
