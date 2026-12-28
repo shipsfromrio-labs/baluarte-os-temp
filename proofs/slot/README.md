@@ -29,7 +29,7 @@ The choice is that of systemd 263, the version in the image, read at commit `43c
 | What the model says | Where systemd does it |
 | --- | --- |
 | An entry with no attempt left comes last. Among the others the newest version comes first | `boot_entry_compare`, `src/boot/boot.c` |
-| The first entry of that order starts | `config_select_default_entry`, the same file |
+| In that order, the first entry with an attempt left that matches `preferred` in `loader.conf` starts | `config_select_default_entry`, the same file |
 | A name that begins with a dot is no entry | `config_load_type2_entries`, the same file |
 | A name without `+` has no counter | `boot_entry_parse_tries`, the same file |
 | An attempt is counted by a rename, before the kernel starts | `boot_entry_bump_counters`, the same file |
@@ -64,12 +64,14 @@ and that a kernel which hangs before systemd needs the host.
 
 ## What the model showed
 
-Both points were read in the sources and in the model. Only the second was then tried in a virtual machine.
+Both points were read in the sources and in the model, and then tried in a virtual machine.
 
-- **A cut during the rename ends the trial before it began.** Under the short name the kernel image has no counter.
-  The boot loader starts the new version without counting, `trial.timer` does not run, and `repair-entries` then
-  gives it the name of a version that proved itself. It is complete, so the theorem holds. If it does not work, the
-  machine does not go back by itself. The test `a_cut_during_a_rename_ends_the_trial` of the Rust twin shows it.
+- **A cut during the rename ended the trial before it began.** Under the short name the kernel image has no counter.
+  The boot loader started the new version without counting, `trial.timer` did not run, and `repair-entries` then
+  gave it the name of a version that proved itself. It was complete, so the theorem held. If it did not work, the
+  machine did not go back by itself. Now `preferred baluarte_*` in `loader.conf` makes the boot loader pass over such a
+  name, and `repair-entries` deletes the file. The model has this rule since then, and the test
+  `a_version_that_lost_its_counter_does_not_start` of the Rust twin shows it.
   The cause is that a rename on FAT is not atomic. The image mounts the partition with `dirsync`, which puts the
   writes of Linux in order. The boot loader's own rename, at each attempt, goes through the firmware instead.
 - **An update during a trial would write over the version that works.** `ProtectVersion=%A` protects what is
@@ -85,7 +87,7 @@ cases with [`compare.py`](compare.py), and then puts in four mistakes. The proof
 comparison must find the fourth. [`proofs.yml`](../../.github/workflows/proofs.yml) runs it for every pull request
 that changes the model, its twin, or the files of the image that the model is about.
 
-[Run 52224309991](https://github.com/cfigueiroa/baluarte-os/actions/runs/52224309991) of 2026-12-28 proved the model.
+[Run 52244385503](https://github.com/cfigueiroa/baluarte-os/actions/runs/52244385503) of 2026-12-28 proved the model.
 Both programs printed the same 471,679 lines for 20,000 cases. Half of the cases began with a disk as the image is
 made, and none of those ever started a broken slot. These were refused:
 
