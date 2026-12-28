@@ -30,7 +30,7 @@ echo "C.UTF-8 UTF-8" > "$root/etc/locale.gen"
 
 # The signatures are checked with the keyring of the pinned stage. Left alone, portage makes one inside the new tree,
 # with a key of its own that would differ in every build.
-export PORTAGE_TRUST_HELPER=true BINPKG_GPG_VERIFY_GPG_HOME=/etc/portage/gnupg
+printf 'PORTAGE_TRUST_HELPER="true"\nBINPKG_GPG_VERIFY_GPG_HOME="/etc/portage/gnupg"\n' >> /etc/portage/make.conf
 # --usepkgonly: nothing is ever compiled here. A package without a fitting build stops the whole thing.
 FEATURES="binpkg-request-signature -ipc-sandbox -network-sandbox -pid-sandbox" PKGDIR=$cache/binpkgs \
   emerge --root="$root" --getbinpkg --usepkgonly --with-bdeps=n --jobs=4 \
