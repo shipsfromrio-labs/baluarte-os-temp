@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bench"))
@@ -31,6 +32,21 @@ case $(now) in
   *) systemctl start update.service && systemctl reboot && sleep 60
      journalctl --unit update.service --output cat ;;
 esac
+"""
+
+# On a version that is still on trial: ask for the next one, which `later` holds. The version that works must survive
+# that, or there is nothing to go back to. Its entry is the only one without a counter.
+IMPATIENT = """. /etc/os-release
+if [ "$IMAGE_VERSION" = {new} ]; then
+  mkdir /run/disk /run/update && mount -o ro /dev/vdb /run/disk && mount --bind /run/disk/later /run/update
+  systemctl start update.service || journalctl --unit update.service --output cat
+  umount /run/update /run/disk && rmdir /run/update
+fi
+kept=
+for entry in /efi/EFI/Linux/baluarte_*.efi; do case $entry in *+*) ;; *) kept=$entry ;; esac; done
+if [ -z "$kept" ]; then echo "$IMAGE_VERSION: only" /efi/EFI/Linux/*
+else
+""" + GUEST + """fi
 """
 
 
@@ -62,11 +78,21 @@ def unfit(update):
     edit(one(update, ".efi"), b"systemd.show_status=error", b"systemd.mask=cell.service")
 
 
+def unfit_with_later(update):
+    unfit(update)
+    # The same files under other names are enough for systemd-sysupdate, which knows a version by the name.
+    names = {".efi": "", ".root.raw": f"_{uuid.uuid4()}", ".verity.raw": f"_{uuid.uuid4()}"}
+    later = update / "later"
+    later.mkdir()
+    for ending, partition in names.items():
+        shutil.copy(one(update, ending), later / f"baluarte_{version(update)}9{partition}{ending}")
+
+
 def version(update):
     return one(update, ".efi").stem.removeprefix("baluarte_")
 
 
-def update_to(image, update, spoil=None):
+def update_to(image, update, spoil=None, guest=GUEST):
     """Returns the versions the machine went through and its last list of boot entries."""
     with tempfile.TemporaryDirectory() as folder:
         disk, files = Path(folder) / "disk.raw", Path(folder) / "update"
@@ -74,7 +100,7 @@ def update_to(image, update, spoil=None):
         shutil.copytree(update, files)
         if spoil:
             spoil(files)
-        result = vm.boot(disk, GUEST.format(new=version(update)), files=files, keep=True, timeout=600)
+        result = vm.boot(disk, guest.format(new=version(update)), files=files, keep=True, timeout=600)
         return result.state + "\n" + result.output
 
 
@@ -82,8 +108,13 @@ if __name__ == "__main__":
     image, update = sys.argv[1:]
     new = version(update)
     wrong = 0
-    for name, spoil, stays in [("good", None, True), ("changed byte", changed_byte, False), ("unfit", unfit, False)]:
-        output = update_to(image, update, spoil)
+    for name, spoil, stays, guest in [
+        ("good", None, True, GUEST),
+        ("changed byte", changed_byte, False, GUEST),
+        ("unfit", unfit, False, GUEST),
+        ("update during a trial", unfit_with_later, False, IMPATIENT),
+    ]:
+        output = update_to(image, update, spoil, guest)
         last = output.strip().splitlines()[-1]
         right = last.startswith(new) == stays and (f"baluarte_{new}.efi" in last) == stays
         wrong += not right
