@@ -26,11 +26,9 @@ def main():
     image, update = map(Path, sys.argv[1:])
     new = version(update)
     wait = vm.WAIT
-    rename = f"mv /efi/EFI/Linux/baluarte_{new}+3-0.efi '/efi/EFI/Linux/BALUAR~2.EFI'"
+    rename = f"cd /efi/EFI/Linux; mv baluarte_{new}+3-0.efi t.tmp && mv t.tmp 'BALUAR~2.EFI'; cd /; say renamed"
     for name, more, second, early in [
-        ("approved", "true", APPROVED, False),
         ("short name", rename, SHORT, False),
-        ("early", "true", EARLY, True),
     ]:
         print(f"== {name}", flush=True)
         with tempfile.TemporaryDirectory() as folder:

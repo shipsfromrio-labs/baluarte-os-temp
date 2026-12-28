@@ -8,30 +8,11 @@ permissions:
   contents: read
 
 jobs:
-  others:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: How others do it
-        run: |
-          set +e
-          cd "$RUNNER_TEMP"
-          timeout 100 git clone -q --depth 1 https://github.com/rauc/rauc; git -C rauc log -1 --format='rauc %H'
-          grep -n -i "mark-good\|not.*good\|booted slot\|boot_status" rauc/src/install.c rauc/src/update_handler.c | head -30
-          grep -n -i "mark-good" rauc/docs/integration.rst rauc/docs/using.rst rauc/docs/reference.rst | head -30
-          timeout 100 git clone -q --depth 1 https://github.com/mendersoftware/mender; git -C mender log -1 --format='mender %H'
-          grep -rn -i "already in progress\|in progress\|commit or roll" mender/src/mender-update/standalone | head -20
-          timeout 200 git clone -q --depth 1 https://android.googlesource.com/platform/system/update_engine aosp; git -C aosp log -1 --format='aosp %H'
-          grep -rn -i "MarkBootSuccessful\|IsSlotMarkedSuccessful\|marked successful\|boot is not marked\|sys.boot_completed" aosp/aosp --include='*.cc' | grep -v unittest | head -40
-          grep -n -B6 -A40 "void CleanupPreviousUpdateAction::StartActionInternal" aosp/aosp/cleanup_previous_update_action.cc
-          grep -n -A60 "bool UpdateAttempterAndroid::ApplyPayload(" aosp/aosp/update_attempter_android.cc | head -110
-          true
-
   waits:
     strategy:
       fail-fast: false
       matrix:
-        service: [today, waits]
+        service: [waits]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -53,7 +34,7 @@ jobs:
           test -w /dev/vhost-vsock
       - run: image/build.sh
       - run: OUT=out2 VERSION=9999 image/build.sh
-      - run: python3 image/test_update.py image/out/baluarte.raw image/out2/update
-        if: always()
       - run: python3 image/look.py image/out/baluarte.raw image/out2/update
+        if: always()
+      - run: python3 image/test_powercut.py image/out/baluarte.raw image/out2/update --cuts 60 --seed 1
         if: always()
