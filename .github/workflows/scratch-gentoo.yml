@@ -32,13 +32,11 @@ jobs:
           sudo modprobe vhost_vsock
           sudo udevadm trigger --name-match=vhost-vsock --settle
           test -w /dev/vhost-vsock
-      - name: What the profile wants
+      - name: The tree alone, to fail early
         run: |
+          mkdir -p image/cache
           docker build --quiet --tag early image/gentoo
-          docker run --rm early emerge --root=/tmp/root --pretend --verbose --with-bdeps=n --color=n --nospinner \
-            sys-apps/baselayout sys-libs/glibc app-shells/bash sys-apps/coreutils app-misc/ca-certificates \
-            sys-fs/dosfstools dev-vcs/git sys-apps/systemd sys-apps/util-linux || true
-      - run: false
+          docker run --rm --privileged --volume "$PWD:/work" early /work/image/gentoo/tree.sh
       - run: BASE=gentoo image/build.sh
       - name: Look at the tree
         run: |
