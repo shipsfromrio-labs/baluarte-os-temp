@@ -1,0 +1,59 @@
+name: scratch-gentoo
+
+on:
+  push:
+    branches: [image/gentoo]
+
+permissions: {}
+
+concurrency:
+  group: scratch-gentoo
+  cancel-in-progress: true
+
+jobs:
+  gentoo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare virtual machines
+        run: |
+          # Rules and not a chmod: udev sets the mode again whenever it looks at a device, also after a chmod.
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            'KERNEL=="vhost-vsock", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf
+          sudo modprobe vhost_vsock
+          sudo udevadm trigger --name-match=vhost-vsock --settle
+          test -w /dev/vhost-vsock
+      - run: BASE=gentoo image/build.sh
+      - name: Look at the tree
+        run: |
+          sudo du -xsh image/cache/gentoo/root image/cache/gentoo/binpkgs
+          sudo du -xh --max-depth=3 image/cache/gentoo/root | sort -rh | head -40
+          for tool in systemd-sysupdate systemd-bless-boot systemd-repart systemd-nspawn systemd-resolved; do
+            echo "$tool: $(cd image/cache/gentoo/root && find . -name "$tool" -type f | head -1)"
+          done
+      - name: Again, with everything already there
+        run: |
+          start=$(date +%s.%N)
+          BASE=gentoo OUT=out2 image/build.sh
+          echo "build with kernel and packages there: $(echo "$(date +%s.%N) - $start" | bc) s"
+      - name: Two builds, one result
+        run: |
+          image/list.sh > list
+          OUT=out2 image/list.sh > list2
+          wc -l list list2
+          python3 bench/same.py list list2 || echo "NOT THE SAME"
+      - name: Sizes
+        run: |
+          wc -l image/cache/gentoo/packages
+          wc -c image/out/update/* image/out/system.root.raw
+      - name: Same boot test
+        run: python3 image/test_boot.py image/out/baluarte.raw
