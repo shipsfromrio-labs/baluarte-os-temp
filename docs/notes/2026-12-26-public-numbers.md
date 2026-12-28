@@ -34,34 +34,44 @@ Read it with care:
 
 ### Where ours loses
 
-**The usual command on busy CPUs, on one Intel machine.** Its slowest 1% is in the table: ours beats three and ties
-with Flatcar. But half of the commands end within 5.9 ms here, within 5.5 on Debian (-0.7 to -0.3) and within 5.2 on
-Flatcar (-1.0 to -0.3). Ubuntu and CoreOS need 9.2 and 9.1.
+**The usual command on busy CPUs, on Intel.** Its slowest 1% is in the table: ours beats three and ties with Flatcar. But
+half of the commands end within 5.9 ms here, within 5.5 on Debian (-0.7 to -0.3) and within 5.2 on Flatcar (-1.0 to
+-0.3). Ubuntu and CoreOS need 9.2 and 9.1. That was one Intel machine.
 
-On AMD this is not so. [Eight machines](https://github.com/cfigueiroa/baluarte-os/actions/runs/52202440354), five with an
-EPYC 7763 and three with an EPYC 9V45, took turns for 35 minutes each, 14 to 22 rounds. GitHub gave no Intel one, so the
-loss of the table was neither repeated nor explained. Difference to our kernel, built with debugfs, as the mean of seven
-machines with its 95% interval. The eighth is left out: there our system [missed a
+Twelve more took turns for 35 minutes each, 14 to 26 rounds: [eight with
+AMD](https://github.com/cfigueiroa/baluarte-os/actions/runs/52202440354) and [four with
+Intel](https://github.com/cfigueiroa/baluarte-os/actions/runs/52217643211). Difference to our kernel, built with debugfs, as
+the mean of the machines with its 95% interval. One with AMD is left out: there our system [missed a
 start](https://github.com/cfigueiroa/baluarte-os/issues/55).
 
-| | Half of the commands | Slowest 1% | On a free machine |
-| --- | ---: | ---: | ---: |
-| Debian | +0.6% (-0.8 to +2.2) | +22.3% (+19.2 to +26.7) | +12.7% (+11.3 to +14.0) |
-| Flatcar | +4.4% (+0.7 to +7.2) | +8.9% (+7.5 to +11.0) | +26.7% (+24.8 to +28.6) |
-| Our system on Linux 6.12, also with turns of 0.5 ms | -14.2% (-17.0 to -12.1) | +10.9% (+8.1 to +14.3) | -5.2% (-6.4 to -3.9) |
-| Turns of 0.25 ms | -3.0% (-6.1 to +0.5) | -0.6% (-5.3 to +3.8) | +1.1% (+0.1 to +1.9) |
-| `NO_RUN_TO_PARITY` | -0.3% (-1.4 to +1.3) | -0.4% (-2.1 to +1.8) | +0.2% (-0.8 to +1.1) |
-| `NEXT_BUDDY` | -0.1% (-1.0 to +1.6) | +1.2% (-1.8 to +3.3) | +0.6% (-0.1 to +1.5) |
-| The three settings together | +8.5% (+3.8 to +12.3) | +8.7% (+1.9 to +15.1) | +1.0% (-0.1 to +2.3) |
+| | Half, AMD | Half, Intel | Slowest 1%, AMD | Slowest 1%, Intel |
+| --- | ---: | ---: | ---: | ---: |
+| Debian | +0.6% (-0.8 to +2.2) | +1.5% (-3.9 to +5.0) | +22.3% (+19.2 to +26.7) | +44.2% (+34.7 to +51.0) |
+| Flatcar | +4.4% (+0.7 to +7.2) | **-14.2%** (-20.4 to -7.5) | +8.9% (+7.5 to +11.0) | -0.6% (-2.2 to +1.3) |
+| Our system on Linux 6.12, also with turns of 0.5 ms | **-14.2%** (-17.0 to -12.1) | **-33.5%** (-40.6 to -25.0) | +10.9% (+8.1 to +14.3) | +26.6% (+18.1 to +32.8) |
 
-So the time comes with Linux 7.3, and none of these settings gives it back. Linux 6.12 answers half of the commands
-sooner and lets the slowest wait longer, and the slowest are what we tune for: nothing changed. Turns of 0.25 ms help on
-the 9V45 (-10% to -7% in the slowest 1%) and harm on the 7763 (0% to +5%).
+On a free machine the command takes 7% to 13% longer on Debian and 23% to 27% longer on Flatcar. So the tie with Debian
+holds on both. Flatcar keeps its lead on Intel, where half of its commands end sooner and the slowest 1% as late as
+ours. The time comes with the kernel version: Linux 6.12 answers half of the commands sooner and lets the slowest wait
+longer, and the slowest are what we tune for.
 
-[Before that](https://github.com/cfigueiroa/baluarte-os/actions/runs/52191934557), on three machines, one change at a time
-said what is not worth trying again. 1,000 interruptions a second, longer turns, a share for each busy CPU and
-`NO_DELAY_DEQUEUE` each had half of the commands later (+8% to +67% on average), and `preempt=full` made no difference.
-Without `HRTICK` they took four times as long.
+**Turns of 0.35 ms, and not 0.5, win some of it back.** [Six other
+machines](https://github.com/cfigueiroa/baluarte-os/actions/runs/52224042399), four with AMD and two with Intel, compared
+four lengths for 45 minutes each. Difference to 0.5 ms:
+
+| Turns | Half of the commands | Slowest 1% | Time of a build | CPU of a build |
+| --- | ---: | ---: | ---: | ---: |
+| **0.35 ms** | -5.3% (-7.2 to -1.7) | -3.7% (-5.5 to -1.9) | +0.6% (0.0 to +1.0) | +0.2% (-0.3 to +0.5) |
+| 0.25 ms | -0.4% (-3.1 to +2.6) | -1.8% (-6.2 to +2.2) | +1.1% (+0.4 to +1.5) | +0.5% (0.0 to +0.8) |
+| 0.125 ms | +9.3% (+4.9 to +13.8) | +1.7% (-1.9 to +5.8) | +1.0% (+0.3 to +1.7) | +0.4% (-0.1 to +0.9) |
+
+0.35 ms was better in both columns on each of the six. The kernel has it since then, and the tables above are from
+before.
+
+What is not worth trying again: `NEXT_BUDDY` and `NO_RUN_TO_PARITY` made no difference to half of the commands. [Before
+that](https://github.com/cfigueiroa/baluarte-os/actions/runs/52191934557), on three machines, 1,000 interruptions a second,
+longer turns, a share for each busy CPU and `NO_DELAY_DEQUEUE` each had half of the commands later (+8% to +67% on
+average), and `preempt=full` made no difference. Without `HRTICK` they took four times as long.
 
 ### Where ours lost, and what changed
 
