@@ -1,0 +1,10 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Safety use always_starts
+
+pub mod Safety
+
+-- It answers every goal that has no proof of its own.
+pub ruleset default_tactic = (auto, always_starts)

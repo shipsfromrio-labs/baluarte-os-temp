@@ -8,25 +8,23 @@ permissions:
   contents: read
 
 jobs:
-  # What decides today which entry starts, from the sources of the version in the image.
-  source:
+  proof:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The version of systemd in the image
+      - run: cargo fmt --all --check && cargo clippy --package slot --all-targets --locked -- -D warnings && cargo test --package slot --locked
+      - name: The compiler of Guizo, an alpha release
         run: |
-          curl -fsSL --retry 5 "https://archive.archlinux.org/repos/$(cat image/snapshot)/core/os/x86_64/core.db" -o core.db
-          tar tf core.db | grep '^systemd-[0-9]'
-      - name: The functions
-        run: |
-          git init -q systemd && cd systemd
-          git fetch -q --depth 1 https://github.com/systemd/systemd 43cffb16c8aa4da3a4511c8636e3ec925fab15c3
-          git checkout -q FETCH_HEAD
-          for file in src/boot/boot.c src/sysupdate/sysupdate.c src/sysupdate/sysupdate-transfer.c \
-              $(grep -rl 'strverscmp_improved(const' src/fundamental --include='*.c'); do
-            sha256sum "$file"
-            sed "s|^|$(basename "$file"): |" "$file"
-          done
+          curl -fsSL --retry 5 -o guizo.tar.zst https://github.com/cfigueiroa/guizo/releases/download/v0.1.0-alpha.6/guizo-x86_64-linux.tar.zst
+          echo "25e4abdca1556cad8f652ed027f3afca0c8fcb154603c96107f2050be464200a  guizo.tar.zst" | sha256sum --check
+          mkdir toolchain && tar --zstd -xf guizo.tar.zst -C toolchain --strip-components 1
+          rm guizo.tar.zst
+          mv toolchain "$HOME/.guizo"
+          echo "$HOME/.guizo/bin" >> "$GITHUB_PATH"
+      - run: guizo version && guizo --help
+      - run: guizo check proofs/slot
+        if: always()
+      - run: bash proofs/slot/check.sh 20000
