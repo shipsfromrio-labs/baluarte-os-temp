@@ -1,10 +1,13 @@
+import tomllib
 import unittest
 from datetime import date
 from itertools import pairwise
+from pathlib import Path
 
 import exposure
 
 NAMES = {"debian": {"xz": "xz-utils"}, "nothing_listed": ["tzdata"], "not_shipped": ["perl"]}
+TOML = Path(__file__).with_name("exposure.toml")
 PADDING = {f"package{number}": {} for number in range(1000)}
 
 
@@ -88,6 +91,35 @@ Version: 5.3-2
             self.assertEqual((findings["a"]["behind"], len(gone)), (left, 1 - len(left)))
         with self.assertRaises(exposure.Unknown):
             exposure.leave_out({"a": {"behind": [text]}}, programs, [])
+
+    def test_a_checked_flaw_stays_out_only_in_the_version_that_was_checked(self):
+        record = {"flaw": "CVE-1", "package": "a", "version": "1-1", "verdict": "patched", "why": "w",
+                  "link": "https://example.org"}  # fmt: skip
+
+        def found():
+            kinds = {"behind": ["CVE-1, fixed in 2"], "patched": ["CVE-1, 1-2", "CVE-11, 1-2"], "open": ["CVE-1"]}
+            return {"a": kinds, "b": {"behind": [], "patched": ["CVE-1, 1-2"], "open": []}}
+
+        findings = found()
+        checked = exposure.looked_at(findings, [record], {"a": "1-1", "b": "1-1"})
+        self.assertEqual(findings["a"], {"behind": ["CVE-1, fixed in 2"], "patched": ["CVE-11, 1-2"], "open": []})
+        self.assertEqual(findings["b"], found()["b"])
+        self.assertEqual(len(checked), 2)
+        for version in ["1-2", "2-1", "1:1-1"]:
+            findings = found()
+            self.assertEqual(exposure.looked_at(findings, [record], {"a": version}), [])
+            self.assertEqual(findings, found())
+        findings = found()
+        self.assertEqual(exposure.looked_at(findings, [record], {"a": "1-1"}, from_debian=True), [])
+        self.assertEqual(findings, found())
+
+    def test_a_record_without_a_reason_is_no_answer(self):
+        record = {"flaw": "CVE-1", "package": "a", "version": "1-1", "verdict": "absent", "why": "w",
+                  "link": "https://example.org"}  # fmt: skip
+        for key, value in [("verdict", "fine"), ("why", ""), ("link", "trust me")]:
+            with self.assertRaises(exposure.Unknown):
+                exposure.looked_at({}, [record | {key: value}], {})
+        exposure.looked_at({}, tomllib.loads(TOML.read_text(encoding="utf-8"))["looked_at"], {})
 
     def test_the_wait_starts_when_the_fix_entered_the_archive(self):
         tracker = PADDING | {"xz-utils": {"CVE-1": flaw("resolved", "1:5.8.6+dfsg-1"), "CVE-2": flaw("open")}}
