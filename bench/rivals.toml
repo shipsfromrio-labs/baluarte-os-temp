@@ -1,6 +1,7 @@
 # Published images of the systems we compare with, taken as they are. bench/rivals.py downloads and checks
 # them. A system belongs here when it publishes a UEFI disk image for KVM and boots with systemd. A * in the last part
-# of an address is the newest file of that folder.
+# of an address is the newest file of that folder. One that publishes no such image is made here out of its own packages,
+# by the script that `make` names.
 #
 # Arch is not here. Its cloud image waits without end for a time server before it is ready, and the machines of the
 # bench have a network that leads nowhere. Its other image never writes to the console, and never got ready either.
@@ -35,3 +36,6 @@ sums = "https://repo.almalinux.org/almalinux/10/cloud/x86_64/images/CHECKSUM"
 [gentoo]
 url = "https://distfiles.gentoo.org/releases/amd64/autobuilds/current-di-amd64-cloudinit/di-amd64-cloudinit-*.qcow2"
 sums = "https://distfiles.gentoo.org/releases/amd64/autobuilds/current-di-amd64-cloudinit/di-amd64-cloudinit-*.qcow2.sha256"
+
+[cachyos]
+make = "cachyos/build.sh"
