@@ -17,6 +17,7 @@ jobs:
           persist-credentials: false
       - run: cargo fmt --all --check && cargo clippy --package slot --all-targets --locked -- -D warnings && cargo test --package slot --locked
       - name: The compiler of Guizo, an alpha release
+        if: always()
         run: |
           curl -fsSL --retry 5 -o guizo.tar.zst https://github.com/cfigueiroa/guizo/releases/download/v0.1.0-alpha.6/guizo-x86_64-linux.tar.zst
           echo "25e4abdca1556cad8f652ed027f3afca0c8fcb154603c96107f2050be464200a  guizo.tar.zst" | sha256sum --check
@@ -25,6 +26,8 @@ jobs:
           mv toolchain "$HOME/.guizo"
           echo "$HOME/.guizo/bin" >> "$GITHUB_PATH"
       - run: guizo version && guizo --help
+        if: always()
       - run: guizo check proofs/slot
         if: always()
       - run: bash proofs/slot/check.sh 20000
+        if: always()

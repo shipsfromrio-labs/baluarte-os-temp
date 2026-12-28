@@ -200,8 +200,8 @@ fn main() -> io::Result<()> {
         let (fields, events) = numbers.split_at(13);
         let mut disk = Disk::parse(fields);
         disk.show(&mut out)?;
-        for event in events.chunks_exact(2) {
-            disk.step(event[0], event[1]);
+        for &[code, version] in events.as_chunks::<2>().0 {
+            disk.step(code, version);
             disk.show(&mut out)?;
         }
     }
