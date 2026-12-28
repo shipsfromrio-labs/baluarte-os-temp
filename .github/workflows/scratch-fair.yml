@@ -1,0 +1,49 @@
+# Throwaway: Arch against Debian again, now that both filter system calls.
+name: scratch-fair
+
+on:
+  push:
+    branches: [scratch/fair]
+
+permissions:
+  contents: read
+
+jobs:
+  fair:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare virtual machines
+        run: |
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            'KERNEL=="vhost-vsock", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends bubblewrap qemu-system-x86 ovmf
+          sudo modprobe vhost_vsock
+          sudo udevadm trigger --name-match=vhost-vsock --settle
+          mkdir results
+      - run: image/build.sh
+      - run: BASE=debian OUT=debian image/build.sh
+      - name: Take turns
+        run: |
+          set -o pipefail
+          lscpu | grep '^Model name' | tee results/machine.txt
+          cargo build --release --locked --examples
+          both=(ours=image/out/baluarte.raw debian=image/debian/baluarte.raw)
+          python3 bench/compare.py --pairs 30 --out results/compare.json "${both[@]}" | tee results/compare.txt
+          python3 bench/work.py --pairs 15 --out results/work.json "${both[@]}" | tee results/work.txt
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fair-${{ matrix.machine }}
+          path: results/
+          retention-days: 90
