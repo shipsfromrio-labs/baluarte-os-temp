@@ -37,6 +37,10 @@ class Cut(unittest.TestCase):
         self.assertIn("PACKAGES: 1", out)
         self.assertIn("BUILD_TIME: 120", out)
 
+    def test_systemd_counts_before_the_number_of_options(self):
+        builds = "BUILD_TIME: 100\nCPV: a/b-1\nUSE: amd64\n\nBUILD_TIME: 90\nCPV: a/b-1\nUSE: amd64 systemd\n\n"
+        self.assertIn("BUILD_TIME: 90", cut("ARCH: amd64\n\n" + builds, 200, "https://host/packages"))
+
     def test_refuses_to_give_an_empty_index(self):
         with self.assertRaises(ValueError):
             cut(INDEX, 100, "https://host/packages")
