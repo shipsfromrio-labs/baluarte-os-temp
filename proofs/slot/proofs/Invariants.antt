@@ -1,0 +1,18 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.slot.crate.given use pick-given, starts_after-given
+from Rattle.slot.specs use pick_from, run
+from std.Option use none
+from std.Path use ◌≡◌
+
+-- What is left to do gives the same answer as the whole.
+abbrev pub pick {𝓁} : pick-given {𝓁, _}
+pick = record {
+  loop-entry = λ now. pick_from now.best now.entry-iterator ≡ pick_from none now.args.entries.now;
+}
+
+abbrev pub starts_after {𝓁} : starts_after-given {𝓁, _}
+starts_after = record {
+  loop-event = λ now. run now.now now.event-iterator ≡ run now.args.disk now.args.events.now;
+}
