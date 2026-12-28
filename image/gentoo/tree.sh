@@ -37,19 +37,23 @@ mkdir -p /etc/portage/profile
 printf '%s\n' dev-lang/perl-5.44.0 app-admin/perl-cleaner-2.31-r3 dev-perl/Error-0.170.300-r1 dev-perl/MailTools-2.220.0 \
   dev-perl/Authen-SASL-2.200.0 virtual/perl-libnet-3.150.0-r3 app-alternatives/gpg-1-r3 sys-auth/polkit-999 \
   > /etc/portage/profile/package.provided
+# The only builds of dbus for systemd come with X, which serves one program of it, dbus-launch. The libraries of X
+# stay out and that program goes. The check of the libraries below stops the build if something else wanted them.
+printf '%s\n' x11-libs/libX11-1.8.14 x11-libs/libSM-1.2.6 x11-libs/libICE-1.1.2 x11-libs/libXt-1.3.1-r1 \
+  >> /etc/portage/profile/package.provided
 # --usepkgonly: nothing is ever compiled here. --binpkg-respect-use=n: of each version the index has one build, chosen
 # by cut.py, and it comes even where its options are not exactly the ones of the stage's profile.
 FEATURES="binpkg-request-signature -ipc-sandbox -network-sandbox -pid-sandbox" PKGDIR=$cache/binpkgs \
   emerge --root="$root" --getbinpkg --usepkgonly --binpkg-respect-use=n --with-bdeps=n --jobs=4 \
   sys-apps/baselayout sys-libs/glibc app-shells/bash sys-apps/coreutils app-misc/ca-certificates sys-fs/dosfstools \
-  dev-vcs/git sys-apps/systemd sys-apps/util-linux
+  dev-vcs/git sys-apps/systemd sys-apps/util-linux sys-apps/findutils sys-apps/grep sys-apps/sed
 
 # On Gentoo the support library of C comes with the compiler, which no package asks for. Only that file is taken,
 # from the pinned stage. glibc opens it by itself, to stop a thread.
 cp "$(gcc -print-file-name=libgcc_s.so.1)" "$root/usr/lib64/"
 
-# zstd's parallel program is written in C++, whose library stays out. Nothing here calls it.
-rm -f "$root/usr/bin/pzstd"
+# zstd's parallel program is written in C++, whose library stays out. Nothing here calls it, nor dbus-launch.
+rm -f "$root/usr/bin/pzstd" "$root/usr/bin/dbus-launch"
 
 # Leaving packages out must not leave a program without its libraries.
 # shellcheck disable=SC2016

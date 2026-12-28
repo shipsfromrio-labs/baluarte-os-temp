@@ -1,7 +1,7 @@
 """Cuts the index of Gentoo's binary host at a date. Usage: cut.py <Packages> <YYYY/MM/DD> <address> <out>
 
-The host publishes one index that changes all the time and keeps no index of past days. It does keep older builds
-for some months, and says when each was made. Without the later ones, the index is close to the one of that day.
+The host publishes one index, of today. Each entry says when the build was made. Builds made after the date are
+left out. A build that the host no longer lists cannot be taken, so the result is not the index of that day.
 It also holds several builds of one version, for other profiles and with more options, often the newest ones. Of each
 version one build stays: one with what a system with systemd needs, and then with the fewest other options, because
 a keyring or X would bring much behind them.
