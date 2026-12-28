@@ -132,6 +132,13 @@ def dependencies(body):
     return {d.strip() for d in match.group(1).split(",")} if match else set()
 
 
+def tried(run, number, proposed):
+    """A run that ended well and opened no pull request got no pass: no agent ran, and nothing was spent."""
+    if run["status"] != "completed":
+        return True
+    return run["conclusion"] != "skipped" and (run["conclusion"] != "success" or number in proposed)
+
+
 def pick(issues, runs, pulls, main_green, enabled, config, now):
     """Returns the issue numbers to start now, and the reason when there are none."""
     step = config["steps"][str(config["step"])]
@@ -140,12 +147,16 @@ def pick(issues, runs, pulls, main_green, enabled, config, now):
     if not main_green:
         return [], "main is not green"
 
+    # Closed ones count too: an owner who closed a pull request does not want it written again.
+    proposed = {int(m.group(1)) for p in pulls if (m := re.match(r"^agent/(\d+)$", p["headRefName"]))}
     active, attempts, today = set(), {}, 0
     for run in runs:
         match = RUN_TITLE.match(run["displayTitle"])
         if not match:
             continue
         number = int(match.group(1))
+        if not tried(run, number, proposed):
+            continue
         attempts[number] = attempts.get(number, 0) + 1
         if run["status"] != "completed":
             active.add(number)
@@ -156,8 +167,6 @@ def pick(issues, runs, pulls, main_green, enabled, config, now):
     if slots <= 0:
         return [], "no free slot or the day's budget is spent"
 
-    # Closed ones count too: an owner who closed a pull request does not want it written again.
-    proposed = {int(m.group(1)) for p in pulls if (m := re.match(r"^agent/(\d+)$", p["headRefName"]))}
     done = closed_tasks(issues)
     ready = []
     for issue in sorted(issues, key=lambda i: i["number"]):

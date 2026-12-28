@@ -24,9 +24,14 @@ def issue(number, title="[T01] x", author="cfigueiroa", state="OPEN", label="rea
     }
 
 
-def run(number, status="completed", hours=1):
+def run(number, status="completed", hours=1, conclusion="failure"):
     created = (NOW - timedelta(hours=hours)).isoformat().replace("+00:00", "Z")
-    return {"displayTitle": f"agent #{number}", "status": status, "createdAt": created}
+    return {
+        "displayTitle": f"agent #{number}",
+        "status": status,
+        "conclusion": conclusion if status == "completed" else "",
+        "createdAt": created,
+    }
 
 
 def pick(issues, runs=(), pulls=(), green=True, enabled=True, config=CONFIG):
@@ -60,8 +65,16 @@ class Pick(unittest.TestCase):
         self.assertEqual(pick([issue(1)], runs=old), [])
 
     def test_respects_the_daily_budget(self):
-        self.assertEqual(pick([issue(1)], runs=[run(n) for n in range(100, 112)]), [])
-        self.assertEqual(pick([issue(1)], runs=[run(n, hours=25) for n in range(100, 112)]), [1])
+        self.assertEqual(pick([issue(1)], runs=[run(n) for n in range(100, 104)]), [])
+        self.assertEqual(pick([issue(1)], runs=[run(n) for n in range(100, 103)]), [1])
+        self.assertEqual(pick([issue(1)], runs=[run(n, hours=25) for n in range(100, 104)]), [1])
+
+    def test_a_run_without_a_pass_is_no_attempt_and_costs_nothing(self):
+        self.assertEqual(pick([issue(1)], runs=[run(1, conclusion="success")] * 9), [1])
+        spent = [run(n, conclusion="success") for n in range(100, 104)]
+        pulls = [{"headRefName": f"agent/{n}"} for n in range(100, 104)]
+        self.assertEqual(pick([issue(1)], runs=spent, pulls=pulls), [])
+        self.assertEqual(pick([issue(1)], runs=[run(1, "queued")]), [])
 
 
 class Run(unittest.TestCase):

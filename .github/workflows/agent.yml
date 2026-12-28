@@ -44,9 +44,12 @@ jobs:
     needs: brief
     runs-on: ubuntu-24.04
     timeout-minutes: 180
-    environment: agent # holds the Claude key
+    environment: agent # part of the identity that opens the pass
     permissions:
       contents: read
+      id-token: write # trades the identity of this run for a pass; see Known gaps in RULES.md
+    outputs:
+      pass: ${{ steps.agent.outputs.pass }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,25 +59,42 @@ jobs:
           name: brief
           path: ${{ runner.temp }}/brief
       - run: engine/install.sh
+      - name: Keep a copy of the engine that the agent does not edit
+        run: |
+          mkdir "$RUNNER_TEMP/clean"
+          git archive HEAD engine engine.toml | tar -x -C "$RUNNER_TEMP/clean"
       # The log is public: what the agent read and said stays in a file that dies with the machine.
-      # From here on the machine is the agent's, so no later step may hold a secret.
+      # The pass goes from pass.py to the agent it becomes, and to no file and no other step.
       - name: Run the agent
-        continue-on-error: true # the next step says why it failed
+        id: agent
+        continue-on-error: true # the next steps say why it failed
+        timeout-minutes: 160 # leaves time to close the pass, which would live for 180
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: exec bash engine/agent.sh "$RUNNER_TEMP/brief/brief.md" > "$RUNNER_TEMP/result.json" 2> "$RUNNER_TEMP/errors"
-      - run: python3 engine/guard.py report "$RUNNER_TEMP/result.json"
+          ENGINE_URL: ${{ secrets.ENGINE_URL }}
+        run: |
+          exec python3 "$RUNNER_TEMP/clean/engine/pass.py" run bash engine/agent.sh "$RUNNER_TEMP/brief/brief.md" \
+            > "$RUNNER_TEMP/result.json" 2> "$RUNNER_TEMP/errors"
+      # From here on the machine is the agent's, so no later step may hold what opens anything but this pass.
+      - name: Close the pass
+        if: always()
+        continue-on-error: true # it dies by itself in 3 hours
+        env:
+          ENGINE_URL: ${{ secrets.ENGINE_URL }}
+        run: python3 "$RUNNER_TEMP/clean/engine/pass.py" close
+      # Not a failure: the issue was not tried, and guard.py does not count this run against it.
+      - if: steps.agent.outputs.pass != 'true'
+        run: grep -a '^::warning title=pass::' "$RUNNER_TEMP/errors" || echo "::warning title=pass::no pass"
+      - if: steps.agent.outputs.pass == 'true'
+        run: python3 "$RUNNER_TEMP/clean/engine/guard.py" report "$RUNNER_TEMP/result.json"
       - name: Take the patch
+        if: steps.agent.outputs.pass == 'true'
         env:
           BASE: ${{ github.sha }}
         run: |
           git add -A
           git diff --cached --binary --no-renames --no-ext-diff --no-textconv "$BASE" > "$RUNNER_TEMP/agent.patch"
-          if grep -a -q sk-ant- "$RUNNER_TEMP/agent.patch"; then
-            echo "::error::the patch contains a key"
-            exit 1
-          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.agent.outputs.pass == 'true'
         with:
           name: patch
           path: ${{ runner.temp }}/agent.patch
@@ -83,6 +103,7 @@ jobs:
   # Judges the patch without running it.
   guard:
     needs: agent
+    if: needs.agent.outputs.pass == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

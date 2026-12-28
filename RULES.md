@@ -21,7 +21,8 @@ welcome work.
 5. The brief holds the title and the body of that issue, and no comments. **code** The agent does not go
    looking for comments, issues or pull requests from strangers. **review**
 6. One issue, one branch, one pull request. Two agents never hold the same issue. **code**
-7. An issue that failed three times, or whose pull request the owner closed, stops there. **code**
+7. An issue that failed three times, or whose pull request the owner closed, stops there. A run that got no
+   pass to the model did not try the issue, and does not count. **code**
 
 ## What a change must prove
 
@@ -47,7 +48,15 @@ welcome work.
 
 ## Known gaps
 
-- The agent's job holds the Claude key and has network access. The commands an agent runs do not see the key,
-  and briefs are trusted (rules 4 and 5). That lowers the risk of a stolen key; it does not remove it. The
-  key must be one that can be revoked alone and that has its own spending limit.
+- No key to the model is kept here. Each run trades the identity GitHub gives it for a pass that is good for that
+  run and a small sum, and gives it back at the end (`engine/pass.py`). While the agent works, the pass is in the
+  memory of its program, on a machine with network access. Read, Edit and commands do not reach it in
+  `engine/try_agent.py`; that is a test and not a proof, and the maker of the program says its sandbox is not a
+  security boundary. A stolen pass is worth what is left of its sum, until the run ends.
+- The job of the agent may ask GitHub for its identity (`id-token: write`), and GitHub gives that to every step.
+  The agent's own commands do not get it, but the steps after the agent run on a machine and a repository it has
+  changed. So nothing may ever trust `agent.yml` or the environment `agent`: no cloud, no package registry, no
+  signature. The one exception is whoever gives the pass, and it gives one per run. **review**
+- What an agent reads can leave the machine: its commands have network access. Briefs are trusted (rules 4 and
+  5), web pages are not.
 - The engine's own tests run in CI, but `agent.yml` and `dispatch.yml` have not run on GitHub yet.

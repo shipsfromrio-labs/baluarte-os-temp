@@ -1,4 +1,4 @@
-# Scratch: measures on the branch, and is never merged.
+# Scratch: measures on the branch, and is never merged. Nothing here has a secret or leaves the machine.
 name: scratch-pass
 
 on:
@@ -13,41 +13,114 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  probe:
+  tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -v -s engine
+
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        broken: [nothing, reads, writes, unboxed, scrub, close, tokens]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: engine/install.sh
-      - env:
-          OUT: ${{ runner.temp }}/probe.json
-        run: python3 scratch/probe.py
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: probe
-          path: ${{ runner.temp }}/probe.json
-          if-no-files-found: error
-          retention-days: 5
-
-  # Which steps of a job may ask GitHub who they are. Counts and names, never a value.
-  identity:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: A step sees
-        run: env | cut -d= -f1 | grep ACTIONS_ID_TOKEN || echo none
-      - name: The next step sees
-        run: env | cut -d= -f1 | grep ACTIONS_ID_TOKEN || echo none
-      - name: The other processes of the machine show
+      - name: Break one thing on purpose
+        env:
+          BROKEN: ${{ matrix.broken }}
         run: |
-          exec env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL bash -c '
-            for p in /proc/[0-9]*; do
-              n=$(sudo cat "$p/environ" 2> /dev/null | tr "\0" "\n" | grep -a -c ^ACTIONS_ID_TOKEN)
-              [ "$n" = 0 ] || echo "$(cat "$p/comm"): $n"
-            done
-            echo end'
+          case "$BROKEN" in
+            nothing) exit 0 ;;
+            reads) sed -i 's/"blockReadsOutsideWorkingDirectories": true/"blockReadsOutsideWorkingDirectories": false/' engine/agent.sh ;;
+            writes) sed -i 's/"blockWritesOutsideWorkingDirectories": true/"blockWritesOutsideWorkingDirectories": false/' engine/agent.sh ;;
+            unboxed) sed -i 's/"allowUnsandboxedCommands": false/"allowUnsandboxedCommands": true/' engine/agent.sh ;;
+            scrub) sed -i '/ENV_SCRUB=1/d' engine/agent.sh ;;
+            tokens) sed -i 's/CLAUDE_CODE_MAX_OUTPUT_TOKENS=32000//' engine/agent.sh ;;
+            close) sed -i 's/^            close(env)$/            pass/' engine/pass.py ;;
+          esac
+          ! git diff --exit-code
+      - name: Try
+        env:
+          BROKEN: ${{ matrix.broken }}
+        run: |
+          code=0
+          python3 engine/try_agent.py || code=$?
+          echo "broken: $BROKEN, code: $code"
+          if [ "$BROKEN" = nothing ]; then [ "$code" = 0 ]; else [ "$code" != 0 ]; fi
+
+  # The steps of the job `agent` in agent.yml, as they are there, against a giver of passes on this machine.
+  steps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [talk, broken, shut]
+    env:
+      ENGINE_URL: http://127.0.0.1:8099
+      ACTIONS_ID_TOKEN_REQUEST_URL: http://127.0.0.1:8099/identity?version=1
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: the-token-of-the-job-also-only-a-mark
+      KIND: ${{ matrix.kind }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: engine/install.sh
+      - run: |
+          mkdir "$RUNNER_TEMP/brief"
+          echo "The task of this test is to look around." > "$RUNNER_TEMP/brief/brief.md"
+          nohup python3 scratch/serve.py 8099 "$KIND" > "$RUNNER_TEMP/serve.log" 2>&1 &
+          sleep 3
+      - name: Keep a copy of the engine that the agent does not edit
+        run: |
+          mkdir "$RUNNER_TEMP/clean"
+          git archive HEAD engine engine.toml | tar -x -C "$RUNNER_TEMP/clean"
+      - name: Run the agent
+        id: agent
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          exec python3 "$RUNNER_TEMP/clean/engine/pass.py" run bash engine/agent.sh "$RUNNER_TEMP/brief/brief.md" \
+            > "$RUNNER_TEMP/result.json" 2> "$RUNNER_TEMP/errors"
+      - name: Close the pass
+        if: always()
+        continue-on-error: true
+        run: python3 "$RUNNER_TEMP/clean/engine/pass.py" close
+      - if: steps.agent.outputs.pass != 'true'
+        run: grep -a '^::warning title=pass::' "$RUNNER_TEMP/errors" || echo "::warning title=pass::no pass"
+      - id: report
+        if: steps.agent.outputs.pass == 'true'
+        continue-on-error: true
+        run: python3 "$RUNNER_TEMP/clean/engine/guard.py" report "$RUNNER_TEMP/result.json"
+      - name: Take the patch
+        if: steps.agent.outputs.pass == 'true'
+        env:
+          BASE: ${{ github.sha }}
+        run: |
+          git add -A
+          git diff --cached --binary --no-renames --no-ext-diff --no-textconv "$BASE" > "$RUNNER_TEMP/agent.patch"
+      - name: What happened
+        env:
+          PASS: ${{ steps.agent.outputs.pass }}
+          AGENT: ${{ steps.agent.outcome }}
+          REPORT: ${{ steps.report.outcome }}
+        run: |
+          cat "$RUNNER_TEMP/errors"
+          state=$(curl -s http://127.0.0.1:8099/state)
+          echo "$KIND: pass=$PASS agent=$AGENT report=$REPORT state=$state"
+          case "$KIND" in
+            talk) want='true success success {"given": 1, "closed": 1, "live": false, "requests": 2}' ;;
+            broken) want='true failure failure {"given": 1, "closed": 1, "live": false, "requests": 1}' ;;
+            shut) want=' failure skipped {"given": 0, "closed": 1, "live": false, "requests": 0}' ;;
+          esac
+          [ "$PASS $AGENT $REPORT $state" = "$want" ]
+          [ "$KIND" != talk ] || python3 "$RUNNER_TEMP/clean/engine/guard.py" check-patch "$RUNNER_TEMP/agent.patch"

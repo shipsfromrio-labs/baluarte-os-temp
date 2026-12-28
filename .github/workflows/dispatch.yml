@@ -33,7 +33,7 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           gh issue list --state all --limit 1000 --json number,title,body,author,state,labels > issues.json
-          gh run list --workflow agent.yml --limit 1000 --json displayTitle,status,createdAt > runs.json
+          gh run list --workflow agent.yml --limit 1000 --json displayTitle,status,conclusion,createdAt > runs.json
           gh pr list --state all --limit 1000 --json headRefName > pulls.json
           last=$(gh run list --workflow ci.yml --branch main --status completed --limit 1 --json conclusion --jq '.[0].conclusion')
           if [ "$last" = success ]; then echo "GREEN=true"; else echo "GREEN=false"; fi >> "$GITHUB_ENV"
