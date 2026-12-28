@@ -63,6 +63,8 @@ def wait_ready(listener, process, start, timeout):
             peer.settimeout(5)
             try:
                 text = peer.recv(4096).decode(errors="replace")
+                while here["wait"] and text and (part := peer.recv(4096)):
+                    text += part.decode(errors="replace")
             except OSError as error:
                 text = f"ERROR {error!r}"
             notes.append(f"{moment - start:.3f} {text!r}")
@@ -91,12 +93,15 @@ end = time.monotonic() + minutes * 60
 while time.monotonic() < end:
     kind = random.choice(list(KINDS))
     memory = random.choice((1024, 4096))
+    # The same bench, hanging up at once as today, or only when the guest has hung up.
+    here["wait"] = random.random() < 0.5
+    name = "wait" if here["wait"] else "at once"
     try:
         times.append(vm.boot(IMAGE, "true", memory=memory, timeout=60, kernel=KINDS[kind], files=True).ready_ms)
-        good[kind] += 1
+        good[name] += 1
     except vm.BootFailed as error:
-        bad[kind] += 1
-        print(f"STUCK {kind} {memory} after {good.total()} good ones: {error}\nSTUCK-END", flush=True)
+        bad[name] += 1
+        print(f"STUCK {name}, {kind} {memory} after {good.total()} good ones: {error}\nSTUCK-END", flush=True)
 times.sort()
 slow = [round(times[int(len(times) * part)]) for part in (0.5, 0.99, 0.999)] + [round(times[-1])]
 print(f"TOTAL {number}: good {dict(good)}, stuck {dict(bad)}, ready ms at half, 99%, 99.9% and worst {slow}", flush=True)
