@@ -151,7 +151,9 @@ The time of a build changed by less than 1.2% in every line of ours. So:
 - What Flatcar does better on Intel comes with Linux 6.12, as the table with that version above says. It answers
   half of the commands sooner, and on Intel its slowest 1% now comes later than ours.
 - The protections of memory cost 4% to 5% of a command, on all eight. They stay: that is what this system is for.
-- The checked calls cost nothing that we can see, and are [proposed](https://github.com/cfigueiroa/baluarte-os/pull/70).
+- The checked calls, with ThinLTO, save time on AMD in all three runs that have them. On Intel the runs disagree: 0.3%
+  more here, 2.4% less in [a second](https://github.com/cfigueiroa/baluarte-os/actions/runs/52329130204) and 2.4% more
+  in a third, the one with six machines below. Two machines in each of those two are too few to say which.
 - On AMD a third of the command is the price of one protection, against
   [SRSO](https://docs.kernel.org/admin-guide/hw-vuln/srso.html). [Turned off one at a
   time](https://github.com/cfigueiroa/baluarte-os/actions/runs/52316523212), on three machines with AMD, that one gave
@@ -200,8 +202,20 @@ options, the command line and the sysctls of a running system. [Run
 The count says less than the list, because every line weighs the same. Many of the 115 that ours fails are defaults that
 the checker wants spelled out, or concern hardware that a virtual machine does not have. Some are choices: programs here
 may make user namespaces, because the sandbox is made of them. But at least four of the five others have these, and ours
-did not: `MITIGATION_SLS`, `SLAB_BUCKETS`, `DEBUG_WX`, `KFENCE` and nothing mapped below 64 KiB. What they cost
-comes next.
+did not: `MITIGATION_SLS`, `SLAB_BUCKETS`, `DEBUG_WX`, `KFENCE` and nothing mapped below 64 KiB.
+
+[Taking them](https://github.com/cfigueiroa/baluarte-os/pull/72), with a check of the bounds of arrays and without two
+old calls, changed this on [six machines](https://github.com/cfigueiroa/baluarte-os/actions/runs/52329130204), 20 to 29
+rounds each. With the checked calls as well, the checker passes
+[271 lines](https://github.com/cfigueiroa/baluarte-os/actions/runs/52335434936) and not 251.
+
+| Difference to the kernel before | AMD, 4 machines | Intel, 2 machines |
+| --- | ---: | ---: |
+| Half of the commands on busy CPUs | +0.5% (-1.1 to +2.1) | -2.6% (-3.3 to -2.0) |
+| Slowest 1% | +0.5% (-1.2 to +1.8) | -1.6% (-2.3 to -0.9) |
+| Time of a build | +0.3% (0.0 to +0.6) | +0.3% (+0.1 to +0.4) |
+
+We know no reason why more checks would make Intel faster, so read that column as the noise of two machines.
 
 ## From the memory of a booted machine
 
