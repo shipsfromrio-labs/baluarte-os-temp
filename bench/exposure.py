@@ -8,12 +8,12 @@ An image of Debian's own packages is read by the whole version, so what Debian p
 For each flaw behind a fix it says for how many days the fix has been there, which is since the day that Debian's
 archive first had it, and ends with the longest. Few flaws in the tracker have a severity, so all of them count.
 
-`files` is what image/list.sh prints. With it, a flaw does not count when the image left out the one program that has
-it, which exposure.toml names.
-
 A flaw that Debian patched or has not fixed can be checked by hand and recorded in exposure.toml, with the reason
 and a link. The record holds for one version of one package: with any other version the flaw is listed again. It
-never takes away a flaw behind a fix.
+never takes away a flaw behind a fix. One that Debian patched and Arch did not counts as behind Debian's fix.
+
+`files` is what image/list.sh prints. With it, a flaw does not count when the image left out the one file that has
+it, which exposure.toml names.
 
 Exit code: 0 when nothing is behind a fix, 1 when something is, 3 when the answer is not known, because the
 tracker could not be read or nobody watches a package of the image.
@@ -44,6 +44,7 @@ VERDICTS = {
     "patched": "Arch patched it",
     "included": "the authors' version has the fix",
     "absent": "the code with the flaw is not in the image",
+    "present": "the image has it",
 }
 
 
@@ -154,23 +155,23 @@ def kernel_behind(version, releases, today):
     return "its series is no longer published"
 
 
-def leave_out(findings, programs, files):
-    """Takes out the flaws whose only program is not in the image, and returns them."""
+def leave_out(findings, places, files):
+    """Takes out the flaws whose only file is not in the image, and returns them."""
     there = {line.rsplit(" .", 1)[-1] for line in files}
     if "/usr/lib/os-release" not in there:
         raise Unknown("the list of files is not that of an image")
     gone = []
     for found in findings.values():
         for text in list(found["behind"]):
-            program = programs.get(text.split(",")[0])
-            if program and program not in there:
+            place = places.get(text.split(",")[0])
+            if place and place not in there:
                 found["behind"].remove(text)
-                gone.append(f"{text}: {program} is not in the image")
+                gone.append(f"{text}: {place} is not in the image")
     return gone
 
 
 def looked_at(findings, records, packages, from_debian=False):
-    """Takes out the flaws that somebody checked in this very version of the package, and says why for each."""
+    """Puts the flaws that somebody checked in this very version of the package where they belong, and says why."""
     checked = []
     for record in records:
         flaw, package, version = record["flaw"], record["package"], record["version"]
@@ -184,13 +185,19 @@ def looked_at(findings, records, packages, from_debian=False):
             listed = findings.get(package, {}).get(kind, [])
             for text in [text for text in listed if text.split(",")[0] == flaw]:
                 listed.remove(text)
+                if verdict == "present":
+                    if kind == "open":
+                        raise Unknown(f"the record of {flaw} says that the image is behind a fix, and there is none")
+                    findings[package]["behind"].append(text)
                 checked.append(f"{package} {version}: {flaw}, {VERDICTS[verdict]}: {why} {link}")
     return checked
 
 
 def first_seen(files):
-    """The day the archive first had any file of one version of a source package."""
-    days = [copy["first_seen"][:8] for copies in files["fileinfo"].values() for copy in copies]
+    """The day the archive first had one version of a source package."""
+    # Only the .dsc is of this version alone. The authors' archive is the same in every revision of Debian's.
+    copies = [copy for copies in files["fileinfo"].values() for copy in copies]
+    days = [copy["first_seen"][:8] for copy in copies if copy["name"].endswith(".dsc")]
     if not days:
         raise Unknown("the archive has no file of a version that the tracker names")
     return datetime.strptime(min(days), "%Y%m%d").date()
@@ -227,8 +234,8 @@ def main(manifest, files=None, tracker=None):
             packages = debian_sources(packages, fetch(index, lambda file: lzma.decompress(file.read()).decode()))
         flaws = json.loads(tracker.read_text(encoding="utf-8")) if tracker else fetch(TRACKER)
         findings, unwatched = scan(packages, flaws, names, from_debian)
-        gone = leave_out(findings, names["only_in"], files.read_text(encoding="utf-8").splitlines()) if files else []
         checked = looked_at(findings, names.get("looked_at", []), packages, from_debian)
+        gone = leave_out(findings, names["only_in"], files.read_text(encoding="utf-8").splitlines()) if files else []
         today = datetime.now(UTC).date()
         late = kernel_behind(kernel, fetch(KERNELS), today)
         days = waits(findings, flaws, names, today, fetch)
@@ -242,7 +249,7 @@ def main(manifest, files=None, tracker=None):
             for flaw in found[kind]:
                 ago = f", {days[package, flaw]} days ago" if kind == "behind" else ""
                 print(f"  {package} {packages[package]}: {flaw}{ago}")
-    print("\nLeft out with the program that has them:", *gone, sep="\n  ")
+    print("\nLeft out with the file that has them:", *gone, sep="\n  ")
     print("\nChecked by hand in this version:", *checked, sep="\n  ")
     behind = sum(len(found["behind"]) for found in findings.values())
     print(f"\n{len(findings)} of {len(packages)} packages have a history in the tracker; {behind} flaws behind a fix")

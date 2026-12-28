@@ -14,9 +14,14 @@ nothing_listed = [
   "mawk", "nghttp3", "xxhash",
 ]
 
-# Flaws that are in one program only. When the image does not have the program, it does not have the flaw.
+# Flaws that are in one file only. When the image does not have the file, it does not have the flaw.
 [only_in]
+CVE-2017-10140 = "/usr/lib/libdb-5.3.so"
 CVE-2025-69720 = "/usr/bin/infocmp"
+CVE-2026-107161 = "/usr/lib/sasl2/libdigestmd5.so.3.0.0"
+CVE-2026-18739 = "/usr/lib/libpopt.so.0.0.2"
+CVE-2026-18839 = "/usr/lib/libpopt.so.0.0.2"
+CVE-2026-42250 = "/usr/bin/bzip2recover"
 
 [debian]
 dbus-broker-units = "dbus-broker"
@@ -42,7 +47,8 @@ xz = "xz-utils"
 zstd = "libzstd"
 
 # Flaws that somebody checked by hand, for one version of one package of the image from Arch. With another
-# version the record no longer counts, and the flaw is listed again. verdict is patched, included or absent.
+# version the record no longer counts, and the flaw is listed again. verdict is patched, included,
+# absent or present.
 
 [[looked_at]]
 flaw = "CVE-2025-15661"
@@ -195,3 +201,51 @@ version = "2.11.0-1"
 verdict = "absent"
 why = "it needs XML_GE=0 and XML_UNICODE, and the PKGBUILD keeps the defaults, which are neither."
 link = "https://github.com/libexpat/libexpat/blob/R_2_11_0/expat/CMakeLists.txt#L158-L181"
+
+[[looked_at]]
+flaw = "CVE-2026-146837"
+package = "glibc"
+version = "2.44+r95+ga19add984c22-1"
+verdict = "present"
+why = "catopen takes a path from LANG. The package is of the day the flaw became public."
+link = "https://security-tracker.debian.org/tracker/CVE-2026-146837"
+
+[[looked_at]]
+flaw = "CVE-2026-107161"
+package = "libsasl"
+version = "2.1.28-6"
+verdict = "present"
+why = "the PKGBUILD does not have the fix of the DIGEST-MD5 plugin."
+link = "https://security-tracker.debian.org/tracker/CVE-2026-107161"
+
+[[looked_at]]
+flaw = "CVE-2026-42250"
+package = "bzip2"
+version = "1.0.8-6"
+verdict = "present"
+why = "the PKGBUILD does not have the fix of bzip2recover."
+link = "https://security-tracker.debian.org/tracker/CVE-2026-42250"
+
+[[looked_at]]
+flaw = "CVE-2017-10140"
+package = "db5.3"
+version = "5.3.28-7"
+verdict = "present"
+why = "the PKGBUILD does not have the fix: the library reads DB_CONFIG in the current folder."
+link = "https://security-tracker.debian.org/tracker/CVE-2017-10140"
+
+[[looked_at]]
+flaw = "CVE-2026-18739"
+package = "popt"
+version = "1.19-2"
+verdict = "present"
+why = "the PKGBUILD does not have the fix of poptStuffArgs."
+link = "https://security-tracker.debian.org/tracker/CVE-2026-18739"
+
+[[looked_at]]
+flaw = "CVE-2026-18839"
+package = "popt"
+version = "1.19-2"
+verdict = "present"
+why = "the PKGBUILD does not have the fix of the text for --help."
+link = "https://security-tracker.debian.org/tracker/CVE-2026-18839"

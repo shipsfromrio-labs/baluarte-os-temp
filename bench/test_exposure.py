@@ -113,6 +113,15 @@ Version: 5.3-2
         self.assertEqual(exposure.looked_at(findings, [record], {"a": "1-1"}, from_debian=True), [])
         self.assertEqual(findings, found())
 
+    def test_a_flaw_that_debian_patched_and_arch_did_not_is_behind(self):
+        record = {"flaw": "CVE-1", "package": "a", "version": "1-1", "verdict": "present", "why": "w",
+                  "link": "https://example.org"}  # fmt: skip
+        findings = {"a": {"behind": [], "patched": ["CVE-1, 1-2", "CVE-11, 1-2"], "open": []}}
+        exposure.looked_at(findings, [record], {"a": "1-1"})
+        self.assertEqual(findings["a"], {"behind": ["CVE-1, 1-2"], "patched": ["CVE-11, 1-2"], "open": []})
+        with self.assertRaises(exposure.Unknown):
+            exposure.looked_at({"a": {"behind": [], "patched": [], "open": ["CVE-1"]}}, [record], {"a": "1-1"})
+
     def test_a_record_without_a_reason_is_no_answer(self):
         record = {"flaw": "CVE-1", "package": "a", "version": "1-1", "verdict": "absent", "why": "w",
                   "link": "https://example.org"}  # fmt: skip
@@ -128,7 +137,9 @@ Version: 5.3-2
 
         def archive(url):
             asked.append(url)
-            return {"fileinfo": {"a": [{"first_seen": "20261220T010203Z"}], "b": [{"first_seen": "20261216T235959Z"}]}}
+            seen = [("20260810T143018Z", "xz_5.8.6.orig.tar.xz"), ("20261220T010203Z", "xz_5.8.6-1.dsc")]
+            seen.append(("20261216T235959Z", "xz_5.8.6-1.dsc"))
+            return {"fileinfo": {str(at): [{"first_seen": day, "name": name}] for at, (day, name) in enumerate(seen)}}
 
         days = exposure.waits(findings, tracker, NAMES, date(2026, 12, 26), archive)
         self.assertEqual(days, {("xz", "CVE-1, fixed in 5.8.6"): 10})
