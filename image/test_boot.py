@@ -64,6 +64,10 @@ LOCKED = """systemd-run --quiet --collect --pipe --wait -p SystemCallFilter=~reb
 """
 # What the kernel says about the check of its own calls. Which of its ways it takes depends on the processor.
 CALLS = "echo $(dmesg | grep -o 'Using .*CFI.*')\n"
+# Our settings of the kernel, and what the running system has. A file of systemd that is read later can undo ours.
+OURS = (HERE / "mkosi.extra/usr/lib/sysctl.d/60-baluarte.conf").read_text(encoding="utf-8")
+SETTINGS = dict(re.findall(r"^([\w.]+) = (\S+)$", OURS, re.MULTILINE))
+READ = f"echo $(cd /proc/sys; cat {' '.join(name.replace('.', '/') for name in SETTINGS)})\n"
 
 
 def absent(here, notes):
@@ -77,13 +81,15 @@ def absent(here, notes):
     return found
 
 
-rest = compare.SURFACE + BROKEN + OPENED + LOCKED + CALLS + "uname -r; systemctl --failed --no-legend --plain"
+rest = compare.SURFACE + BROKEN + OPENED + LOCKED + CALLS + READ + "uname -r; systemctl --failed --no-legend --plain"
 result = vm.boot(sys.argv[1], START + SHARE + rest)
-waited, *used, ports, setuid, modules, broken, here, notes, locked, calls, result.output = result.output.split("\n", 11)
+lines = result.output.split("\n", 12)
+waited, *used, ports, setuid, modules, broken, here, notes, locked, calls, has, result.output = lines
 lacks = absent(set(here.split()), notes)
 unexplained = {feature: program for feature, program in lacks.items() if feature not in WITHOUT}
 shares = [int(time) / SECONDS / 1e9 for time in used]
 surface = [ports, setuid, modules]
+undone = [name for name, value in zip(SETTINGS, has.split(), strict=True) if value != SETTINGS[name]]
 missed = [name for name in broken.split()[1:] if any(fnmatch(name, pattern) for pattern in LEFT_OUT)]
 print(f"{result.state}: ready in {result.ready_ms:.0f} ms, {result.ready_cpu_ms:.0f} ms of CPU")
 print(f"systemd got ready in {int(waited) / 1000:.0f} ms")
@@ -92,6 +98,7 @@ print(*surface, broken, f"left out and needed: {missed}", sep="\n")
 print(f"{notes.count('soname')} notes on libraries to open; not here: {lacks}; without a reason: {unexplained}")
 print(f"a service with limits says: {locked}")
 print(f"the kernel says of its calls: {calls}")
+print(f"{len(SETTINGS)} settings of ours, and not as we set them: {undone}")
 print(result.output)
 bad = result.state != "running" or int(waited) > 300_000 or shares[0] < 0.8 or shares[1] < 0.7
 # The kernel starts quietly, so whatever systemd says on the console went wrong.
@@ -99,4 +106,5 @@ said = [line for line in result.console.splitlines() if "systemd" in line]
 print(*said, sep="\n")
 bad = bad or bool(missed) or not LEFT_OUT or bool(unexplained) or not notes.strip()
 bad = bad or "Seccomp: 2" not in locked or "Operation not permitted" not in locked or not calls
+bad = bad or not SETTINGS or bool(undone)
 sys.exit(bad or bool(said) or surface != ["ports 0", "setuid 0", "modules 0"])
