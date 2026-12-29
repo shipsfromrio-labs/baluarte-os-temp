@@ -97,6 +97,7 @@ fn stage() -> io::Result<Child> {
     // Doors the system closes for everybody; here the cell alone must hold.
     fs::write("/proc/sys/kernel/yama/ptrace_scope", "0")?;
     fs::write("/proc/sys/fs/protected_hardlinks", "0")?;
+    fs::write("/proc/sys/kernel/io_uring_disabled", "0")?;
     refresh()?;
     victim()
 }

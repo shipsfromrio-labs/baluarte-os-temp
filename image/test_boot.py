@@ -68,6 +68,20 @@ CALLS = "echo $(dmesg | grep -o 'Using .*CFI.*')\n"
 OURS = (HERE / "mkosi.extra/usr/lib/sysctl.d/60-baluarte.conf").read_text(encoding="utf-8")
 SETTINGS = dict(re.findall(r"^([\w.]+) = (\S+)$", OURS, re.MULTILINE))
 READ = f"echo $(cd /proc/sys; cat {' '.join(name.replace('.', '/') for name in SETTINGS)})\n"
+# The kernel starts the program that keeps what a crashed one left, and no other. So two programs crash, the second
+# after somebody has named another program for it: both are kept, and the other program never ran.
+CRASHES = r"""crash() {
+(bash -c 'kill -SEGV $$') 2> /dev/null
+for i in $(seq 50); do [ "$(ls /var/lib/systemd/coredump | wc -l)" -ge "$1" ] && break; sleep 0.1; done
+}
+crash 1
+printf '#!/usr/bin/bash\ntouch /run/other-ran\n' > /run/other
+chmod +x /run/other
+sed 's,^|[^ ]*,|/run/other,' /proc/sys/kernel/core_pattern > /run/pattern
+cat /run/pattern > /proc/sys/kernel/core_pattern
+crash 2
+echo "crashes kept $(ls /var/lib/systemd/coredump | wc -l), others started $(ls /run/other-ran 2> /dev/null | wc -l)"
+"""
 
 
 def absent(here, notes):
@@ -81,10 +95,10 @@ def absent(here, notes):
     return found
 
 
-rest = compare.SURFACE + BROKEN + OPENED + LOCKED + CALLS + READ + "uname -r; systemctl --failed --no-legend --plain"
-result = vm.boot(sys.argv[1], START + SHARE + rest)
-lines = result.output.split("\n", 12)
-waited, *used, ports, setuid, modules, broken, here, notes, locked, calls, has, result.output = lines
+rest = compare.SURFACE + BROKEN + OPENED + LOCKED + CALLS + READ + CRASHES
+result = vm.boot(sys.argv[1], START + SHARE + rest + "uname -r; systemctl --failed --no-legend --plain")
+lines = result.output.split("\n", 13)
+waited, *used, ports, setuid, modules, broken, here, notes, locked, calls, has, crashes, result.output = lines
 lacks = absent(set(here.split()), notes)
 unexplained = {feature: program for feature, program in lacks.items() if feature not in WITHOUT}
 shares = [int(time) / SECONDS / 1e9 for time in used]
@@ -99,6 +113,7 @@ print(f"{notes.count('soname')} notes on libraries to open; not here: {lacks}; w
 print(f"a service with limits says: {locked}")
 print(f"the kernel says of its calls: {calls}")
 print(f"{len(SETTINGS)} settings of ours, and not as we set them: {undone}")
+print(crashes)
 print(result.output)
 bad = result.state != "running" or int(waited) > 300_000 or shares[0] < 0.8 or shares[1] < 0.7
 # The kernel starts quietly, so whatever systemd says on the console went wrong.
@@ -106,5 +121,5 @@ said = [line for line in result.console.splitlines() if "systemd" in line]
 print(*said, sep="\n")
 bad = bad or bool(missed) or not LEFT_OUT or bool(unexplained) or not notes.strip()
 bad = bad or "Seccomp: 2" not in locked or "Operation not permitted" not in locked or not calls
-bad = bad or not SETTINGS or bool(undone)
+bad = bad or not SETTINGS or bool(undone) or crashes != "crashes kept 2, others started 0"
 sys.exit(bad or bool(said) or surface != ["ports 0", "setuid 0", "modules 0"])
