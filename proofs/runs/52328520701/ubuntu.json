@@ -1,0 +1,7 @@
+{
+ "url": "https://cloud-images.ubuntu.com/minimal/releases/resolute/release/ubuntu-26.04-minimal-cloudimg-amd64.img",
+ "bytes": 403728896,
+ "sum": "6276f470cea9c21de7398fddc0bc4fece670cded8b054792a797e5f80586fd2b",
+ "published": "Tue, 15 Dec 2026 09:24:19 GMT",
+ "fetched": "2026-12-28T15:56:16.274090+00:00"
+}

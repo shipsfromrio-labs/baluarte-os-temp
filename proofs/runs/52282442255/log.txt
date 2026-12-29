@@ -1,0 +1,2093 @@
+Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+Hosted Compute Agent
+Version: 20261111.635
+Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+Build Date: 2026-11-11T01:49:01Z
+Worker ID: {ddff6469-c0ec-4591-ae19-b2bc06102e74}
+Region: westus2
+Cloud: Azure
+##[endgroup]
+##[group]Operating System
+Ubuntu
+24.04.5
+LTS
+##[endgroup]
+##[group]Runner Image
+Image: ubuntu-24.04
+Version: 20261129.29.1
+Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+##[endgroup]
+Secret source: Actions
+Cache mode: write
+Prepare workflow directory
+Prepare all required actions
+Getting action download info
+Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+Complete job name: packages
+##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+with:
+  persist-credentials: false
+  repository: cfigueiroa/baluarte-os
+  token: ***
+  ssh-strict: true
+  ssh-user: git
+  clean: true
+  sparse-checkout-cone-mode: true
+  fetch-depth: 1
+  fetch-tags: false
+  show-progress: true
+  lfs: false
+  submodules: false
+  set-safe-directory: true
+  allow-unsafe-pr-checkout: false
+##[endgroup]
+Syncing repository: cfigueiroa/baluarte-os
+##[group]Getting Git version info
+Working directory is '/home/runner/work/baluarte-os/baluarte-os'
+[command]/usr/bin/git version
+git version 2.56.1
+##[endgroup]
+Temporarily overriding HOME='/home/runner/work/_temp/46c15880-4ff3-483d-afff-49e5dc321143' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/baluarte-os/baluarte-os
+Deleting the contents of '/home/runner/work/baluarte-os/baluarte-os'
+##[group]Determining repository object format
+##[endgroup]
+##[group]Initializing the repository
+[command]/usr/bin/git init /home/runner/work/baluarte-os/baluarte-os
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+Initialized empty Git repository in /home/runner/work/baluarte-os/baluarte-os/.git/
+[command]/usr/bin/git remote add origin https://github.com/cfigueiroa/baluarte-os
+##[endgroup]
+##[group]Disabling automatic garbage collection
+[command]/usr/bin/git config --local gc.auto 0
+##[endgroup]
+##[group]Setting up auth
+Removing SSH command configuration
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Removing HTTP extra header
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Removing includeIf entries pointing to credentials config files
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+[command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-01c2bdd2-140c-48ea-930e-e1716df1ca5a.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+[command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/baluarte-os/baluarte-os/.git.path /home/runner/work/_temp/git-credentials-01c2bdd2-140c-48ea-930e-e1716df1ca5a.config
+[command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/baluarte-os/baluarte-os/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-01c2bdd2-140c-48ea-930e-e1716df1ca5a.config
+[command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-01c2bdd2-140c-48ea-930e-e1716df1ca5a.config
+[command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-01c2bdd2-140c-48ea-930e-e1716df1ca5a.config
+##[endgroup]
+##[group]Fetching the repository
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +6a8d9653ba74657cefff9dff4ecab0b8f3a92755:refs/remotes/origin/main
+From https://github.com/cfigueiroa/baluarte-os
+ * [new ref]         6a8d9653ba74657cefff9dff4ecab0b8f3a92755 -> origin/main
+[command]/usr/bin/git branch --list --remote origin/main
+  origin/main
+[command]/usr/bin/git rev-parse refs/remotes/origin/main
+6a8d9653ba74657cefff9dff4ecab0b8f3a92755
+##[endgroup]
+##[group]Determining the checkout info
+##[endgroup]
+[command]/usr/bin/git sparse-checkout disable
+[command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+##[group]Checking out the ref
+[command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+Switched to a new branch 'main'
+branch 'main' set up to track 'origin/main'.
+##[endgroup]
+[command]/usr/bin/git log -1 --format=%H
+6a8d9653ba74657cefff9dff4ecab0b8f3a92755
+##[group]Removing auth
+Removing SSH command configuration
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Removing HTTP extra header
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Removing includeIf entries pointing to credentials config files
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+includeif.gitdir:/home/runner/work/baluarte-os/baluarte-os/.git.path
+includeif.gitdir:/home/runner/work/baluarte-os/baluarte-os/.git/worktrees/*.path
+includeif.gitdir:/github/workspace/.git.path
+includeif.gitdir:/github/workspace/.git/worktrees/*.path
+[command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/baluarte-os/baluarte-os/.git.path
+/home/runner/work/_temp/git-credentials-01c2bdd2-140c-48ea-930e-e1716df1ca5a.config
+[command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/baluarte-os/baluarte-os/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-01c2bdd2\-140c\-48ea\-930e\-e1716df1ca5a\.config
+[command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/baluarte-os/baluarte-os/.git/worktrees/*.path
+/home/runner/work/_temp/git-credentials-01c2bdd2-140c-48ea-930e-e1716df1ca5a.config
+[command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/baluarte-os/baluarte-os/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-01c2bdd2\-140c\-48ea\-930e\-e1716df1ca5a\.config
+[command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+/github/runner_temp/git-credentials-01c2bdd2-140c-48ea-930e-e1716df1ca5a.config
+[command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-01c2bdd2\-140c\-48ea\-930e\-e1716df1ca5a\.config
+[command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+/github/runner_temp/git-credentials-01c2bdd2-140c-48ea-930e-e1716df1ca5a.config
+[command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-01c2bdd2\-140c\-48ea\-930e\-e1716df1ca5a\.config
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Removing credentials config '/home/runner/work/_temp/git-credentials-01c2bdd2-140c-48ea-930e-e1716df1ca5a.config'
+##[endgroup]
+##[group]Run image/build.sh
+^[[36;1mimage/build.sh^[[0m
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded equivalent v1.0.3
+  Downloaded enumflags2_derive v0.7.12
+  Downloaded itoa v1.0.19
+  Downloaded enumflags2 v0.7.12
+  Downloaded zmij v1.0.23
+  Downloaded thiserror-impl v2.0.24
+  Downloaded serde_spanned v1.1.3
+  Downloaded toml_writer v1.2.0+spec-1.1.0
+  Downloaded quote v1.0.47
+  Downloaded serde_derive v1.0.230
+  Downloaded toml_datetime v0.7.5+spec-1.1.0
+  Downloaded thiserror v2.0.24
+  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded landlock v0.4.8
+  Downloaded serde_core v1.0.230
+  Downloaded toml v0.9.12+spec-1.1.0
+  Downloaded unicode-ident v1.0.27
+  Downloaded memchr v2.8.4
+  Downloaded indexmap v2.15.0
+  Downloaded serde v1.0.230
+  Downloaded proc-macro2 v1.0.109
+  Downloaded hashbrown v0.17.2
+  Downloaded winnow v1.0.5
+  Downloaded serde_json v1.0.157
+  Downloaded winnow v0.7.15
+  Downloaded syn v3.0.10
+  Downloaded syn v2.0.119
+  Downloaded libc v0.2.192
+   Compiling proc-macro2 v1.0.109
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling libc v0.2.192
+   Compiling serde_json v1.0.157
+   Compiling serde v1.0.230
+   Compiling thiserror v2.0.24
+   Compiling memchr v2.8.4
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling itoa v1.0.19
+   Compiling winnow v1.0.5
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling serde_spanned v1.1.3
+   Compiling toml_datetime v0.7.5+spec-1.1.0
+   Compiling thiserror-impl v2.0.24
+   Compiling serde_derive v1.0.230
+   Compiling enumflags2_derive v0.7.12
+   Compiling enumflags2 v0.7.12
+   Compiling winnow v0.7.15
+   Compiling landlock v0.4.8
+   Compiling clock v0.1.0 (/work/clock)
+   Compiling slot v0.1.0 (/work/slot)
+   Compiling toml v0.9.12+spec-1.1.0
+   Compiling witness v0.1.0 (/work/witness)
+   Compiling cell v0.1.0 (/work/cell)
+    Finished `release` profile [optimized] target(s) in 19.11s
+‣ Validating certificates and keys
+‣ Syncing package manager metadata: no incremental images, no caches to preserve
+‣ Syncing package manager metadata
+:: Synchronizing package databases...
+ core downloading...
+ extra downloading...
+‣ Populating pacman keyring
+gpg: /etc/pacman.d/gnupg/trustdb.gpg: trustdb created
+gpg: no ultimately trusted keys found
+gpg: starting migration from earlier GnuPG versions
+gpg: porting secret keys from '/etc/pacman.d/gnupg/secring.gpg' to gpg-agent
+gpg: migration succeeded
+==> Generating pacman master key. This may take some time.
+gpg: Generating pacman keyring master key...
+gpg: directory '/etc/pacman.d/gnupg/openpgp-revocs.d' created
+gpg: revocation certificate stored as '/etc/pacman.d/gnupg/openpgp-revocs.d/0A083F28AA6E4D444159F0922C645DC586BDABF7.rev'
+gpg: Done
+==> Updating trust database...
+gpg: marginals needed: 3  completes needed: 1  trust model: pgp
+gpg: depth: 0  valid:   1  signed:   0  trust: 0-, 0q, 0n, 0m, 0f, 1u
+==> Appending keys from archlinux.gpg...
+==> Locally signing trusted keys in keyring...
+  -> Locally signed 5 keys.
+==> Importing owner trust values...
+gpg: setting ownertrust to 4
+gpg: setting ownertrust to 4
+gpg: setting ownertrust to 4
+gpg: inserting ownertrust of 4
+gpg: setting ownertrust to 4
+==> Disabling revoked keys in keyring...
+  -> Disabled 38 keys.
+==> Updating trust database...
+gpg: Note: third-party key signatures using the SHA1 algorithm are rejected
+gpg: (use option "--allow-weak-key-signatures" to override)
+gpg: marginals needed: 3  completes needed: 1  trust model: pgp
+gpg: depth: 0  valid:   1  signed:   5  trust: 0-, 0q, 0n, 0m, 0f, 1u
+gpg: depth: 1  valid:   5  signed:  88  trust: 0-, 0q, 0n, 5m, 0f, 0u
+gpg: depth: 2  valid:  78  signed:  18  trust: 78-, 0q, 0n, 0m, 0f, 0u
+gpg: next trustdb check due at 2027-02-02
+‣ Building main image
+‣ [main]  Installing Arch Linux
+resolving dependencies...
+looking for conflicting packages...
+
+Packages (2) iana-etc-20260617-1  filesystem-2025.10.12-1
+
+Total Download Size:   0.41 MiB
+Total Installed Size:  4.04 MiB
+
+:: Proceed with installation? [Y/n] 
+:: Retrieving packages...
+ iana-etc-20260617-1-any downloading...
+ filesystem-2025.10.12-1-any downloading...
+checking keyring...
+checking package integrity...
+loading package files...
+checking for file conflicts...
+:: Processing package changes...
+installing iana-etc...
+installing filesystem...
+resolving dependencies...
+looking for conflicting packages...
+
+Packages (90) acl-2.4.0-1  attr-2.6.0-1  audit-4.2.2-1  bash-5.3.20-1  brotli-1.2.1-1  bzip2-1.0.8-6  ca-certificates-mozilla-3.135-1  ca-certificates-utils-20240618-1  cryptsetup-2.8.9-1  curl-8.24.0-1  db5.3-5.3.28-7  dbus-1.16.6-1  dbus-broker-37-3  dbus-broker-units-37-3  dbus-units-37-3  device-mapper-2.03.44-1  e2fsprogs-1.47.4-1  expat-2.11.0-1  file-5.48-1  findutils-4.11.0-1  gdbm-1.26-2  glibc-2.44+r95+ga19add984c22-1  gmp-6.3.0-3  gnutls-3.8.14-1  grep-3.12-2  gzip-1.15-1  hwdata-0.414-1  json-c-0.19-1  kbd-2.10.0-1  keyutils-1.6.3-4  kmod-34.4-1  krb5-1.22.5-1  leancrypto-1.9.1-1  libcap-2.78-1  libcap-ng-1.0-1  libelf-0.197-1  libevent-2.1.13-3  libffi-3.8.3-1  libgcc-16.2.1+r23+gd564253eb6c8-1  libgcrypt-1.12.5-1  libgpg-error-1.62-1  libidn2-2.3.8-1  libldap-2.7.2-3  libnghttp2-1.72.0-1  libnghttp3-1.20.0-1  libngtcp2-1.27.0-1  libnsl-2.0.1-2  libp11-kit-0.26.6-1  libpsl-0.21.5-2  libsasl-2.1.28-6  libseccomp-2.6.2-1  libssh2-1.11.1-8  libstdc++-16.2.1+r23+gd564253eb6c8-1  libtasn1-4.21.0-1  libtirpc-1.3.8-1  libunistring-1.5-1  libverto-0.3.2-6  libxcrypt-4.5.2-1  linux-api-headers-7.4-1  lmdb-0.9.35-1  lz4-1:1.11.1-1  ncurses-6.6-2  nettle-4.0-1  openssl-4.1.1-1  p11-kit-0.26.6-1  pam-1.7.4-1  pambase-20260616-1  pcre2-10.50-1  perl-5.44.0-1  perl-error-0.17032-1  perl-mailtools-2.22-3  perl-timedate-2.40-1  popt-1.19-2  readline-8.3.6-1  sed-4.10-2  shadow-4.20.5.arch1-1  sqlite-3.55.0-1  systemd-libs-263-1  tzdata-2026f-1  util-linux-libs-2.42.4-1  xz-5.8.5-1  zlib-1:1.4-1  zlib-ng-2.3.3-1  zstd-1.6.0-1  ca-certificates-20240618-1  coreutils-9.12-3  dosfstools-4.2-5  git-2.98.0-1  systemd-263-1  util-linux-2.42.4-1
+
+Total Download Size:   105.85 MiB
+Total Installed Size:  418.29 MiB
+
+:: Proceed with installation? [Y/n] 
+:: Retrieving packages...
+ perl-5.44.0-1-x86_64 downloading...
+ systemd-263-1-x86_64 downloading...
+ glibc-2.44+r95+ga19add984c22-1-x86_64 downloading...
+ git-2.98.0-1-x86_64 downloading...
+ util-linux-2.42.4-1-x86_64 downloading...
+ openssl-4.1.1-1-x86_64 downloading...
+ coreutils-9.12-3-x86_64 downloading...
+ sqlite-3.55.0-1-x86_64 downloading...
+ bash-5.3.20-1-x86_64 downloading...
+ gnutls-3.8.14-1-x86_64 downloading...
+ pcre2-10.50-1-x86_64 downloading...
+ hwdata-0.414-1-any downloading...
+ linux-api-headers-7.4-1-x86_64 downloading...
+ leancrypto-1.9.1-1-x86_64 downloading...
+ systemd-libs-263-1-x86_64 downloading...
+ krb5-1.22.5-1-x86_64 downloading...
+ curl-8.24.0-1-x86_64 downloading...
+ kbd-2.10.0-1-x86_64 downloading...
+ db5.3-5.3.28-7-x86_64 downloading...
+ e2fsprogs-1.47.4-1-x86_64 downloading...
+ shadow-4.20.5.arch1-1-x86_64 downloading...
+ ncurses-6.6-2-x86_64 downloading...
+ xz-5.8.5-1-x86_64 downloading...
+ cryptsetup-2.8.9-1-x86_64 downloading...
+ libstdc++-16.2.1+r23+gd564253eb6c8-1-x86_64 downloading...
+ libcap-2.78-1-x86_64 downloading...
+ libgcrypt-1.12.5-1-x86_64 downloading...
+ libunistring-1.5-1-x86_64 downloading...
+ libelf-0.197-1-x86_64 downloading...
+ pam-1.7.4-1-x86_64 downloading...
+ util-linux-libs-2.42.4-1-x86_64 downloading...
+ findutils-4.11.0-1-x86_64 downloading...
+ libp11-kit-0.26.6-1-x86_64 downloading...
+ zstd-1.6.0-1-x86_64 downloading...
+ nettle-4.0-1-x86_64 downloading...
+ file-5.48-1-x86_64 downloading...
+ gmp-6.3.0-3-x86_64 downloading...
+ audit-4.2.2-1-x86_64 downloading...
+ readline-8.3.6-1-x86_64 downloading...
+ brotli-1.2.1-1-x86_64 downloading...
+ ca-certificates-mozilla-3.135-1-x86_64 downloading...
+ dbus-1.16.6-1-x86_64 downloading...
+ device-mapper-2.03.44-1-x86_64 downloading...
+ tzdata-2026f-1-x86_64 downloading...
+ libevent-2.1.13-3-x86_64 downloading...
+ libldap-2.7.2-3-x86_64 downloading...
+ libgpg-error-1.62-1-x86_64 downloading...
+ p11-kit-0.26.6-1-x86_64 downloading...
+ libssh2-1.11.1-8-x86_64 downloading...
+ gdbm-1.26-2-x86_64 downloading...
+ grep-3.12-2-x86_64 downloading...
+ libngtcp2-1.27.0-1-x86_64 downloading...
+ sed-4.10-2-x86_64 downloading...
+ lz4-1:1.11.1-1-x86_64 downloading...
+ libtirpc-1.3.8-1-x86_64 downloading...
+ libsasl-2.1.28-6-x86_64 downloading...
+ acl-2.4.0-1-x86_64 downloading...
+ dbus-broker-37-3-x86_64 downloading...
+ expat-2.11.0-1-x86_64 downloading...
+ kmod-34.4-1-x86_64 downloading...
+ dosfstools-4.2-5-x86_64 downloading...
+ libtasn1-4.21.0-1-x86_64 downloading...
+ libidn2-2.3.8-1-x86_64 downloading...
+ lmdb-0.9.35-1-x86_64 downloading...
+ zlib-ng-2.3.3-1-x86_64 downloading...
+ keyutils-1.6.3-4-x86_64 downloading...
+ libnghttp2-1.72.0-1-x86_64 downloading...
+ libseccomp-2.6.2-1-x86_64 downloading...
+ gzip-1.15-1-x86_64 downloading...
+ libxcrypt-4.5.2-1-x86_64 downloading...
+ libnghttp3-1.20.0-1-x86_64 downloading...
+ libpsl-0.21.5-2-x86_64 downloading...
+ zlib-1:1.4-1-x86_64 downloading...
+ libgcc-16.2.1+r23+gd564253eb6c8-1-x86_64 downloading...
+ libcap-ng-1.0-1-x86_64 downloading...
+ popt-1.19-2-x86_64 downloading...
+ attr-2.6.0-1-x86_64 downloading...
+ json-c-0.19-1-x86_64 downloading...
+ libffi-3.8.3-1-x86_64 downloading...
+ perl-mailtools-2.22-3-any downloading...
+ bzip2-1.0.8-6-x86_64 downloading...
+ perl-timedate-2.40-1-any downloading...
+ libnsl-2.0.1-2-x86_64 downloading...
+ perl-error-0.17032-1-any downloading...
+ libverto-0.3.2-6-x86_64 downloading...
+ ca-certificates-utils-20240618-1-any downloading...
+ pambase-20260616-1-any downloading...
+ dbus-broker-units-37-3-x86_64 downloading...
+ dbus-units-37-3-x86_64 downloading...
+ ca-certificates-20240618-1-any downloading...
+checking keyring...
+checking package integrity...
+loading package files...
+checking for file conflicts...
+:: Processing package changes...
+installing linux-api-headers...
+installing tzdata...
+Optional dependencies for tzdata
+    bash: for tzselect [pending]
+    glibc: for zdump, zic [pending]
+installing glibc...
+Optional dependencies for glibc
+    gd: for memusagestat
+    perl: for mtrace [pending]
+installing libgcc...
+installing libstdc++...
+installing ncurses...
+Optional dependencies for ncurses
+    bash: for ncursesw6-config [pending]
+installing readline...
+installing bash...
+Optional dependencies for bash
+    bash-completion: for tab completion
+installing acl...
+installing attr...
+installing gmp...
+installing zlib...
+installing sqlite...
+installing util-linux-libs...
+Optional dependencies for util-linux-libs
+    python: python bindings to libmount
+installing e2fsprogs...
+Optional dependencies for e2fsprogs
+    lvm2: for e2scrub
+    util-linux: for e2scrub [pending]
+    smtp-forwarder: for e2scrub_fail script
+installing keyutils...
+installing gdbm...
+installing brotli...
+installing xz...
+installing lz4...
+installing zstd...
+installing openssl...
+Optional dependencies for openssl
+    ca-certificates [pending]
+    perl [pending]
+installing libsasl...
+installing libldap...
+installing libevent...
+Optional dependencies for libevent
+    python: event_rpcgen.py
+installing libverto...
+installing lmdb...
+installing krb5...
+installing libcap-ng...
+installing audit...
+Optional dependencies for audit
+    audispd-plugins: for audit event dispatcher plugins
+    audispd-plugins-zos: for z/OS audit event dispatcher plugin
+installing libxcrypt...
+installing libtirpc...
+installing libnsl...
+installing pambase...
+installing libgpg-error...
+installing libgcrypt...
+installing systemd-libs...
+installing pam...
+installing libcap...
+installing coreutils...
+installing findutils...
+installing libtasn1...
+installing libffi...
+installing libp11-kit...
+installing p11-kit...
+installing ca-certificates-utils...
+installing ca-certificates-mozilla...
+installing ca-certificates...
+installing dosfstools...
+installing libunistring...
+installing libidn2...
+installing libnghttp2...
+installing libnghttp3...
+installing nettle...
+installing leancrypto...
+installing gnutls...
+Optional dependencies for gnutls
+    tpm2-tss: support for TPM2 wrapped keys
+installing libngtcp2...
+installing libpsl...
+installing libssh2...
+installing curl...
+installing expat...
+installing db5.3...
+installing perl...
+installing perl-error...
+installing perl-timedate...
+installing perl-mailtools...
+installing bzip2...
+installing pcre2...
+Optional dependencies for pcre2
+    sh: for pcre2-config [installed]
+installing grep...
+installing shadow...
+installing zlib-ng...
+installing git...
+Optional dependencies for git
+    git-zsh-completion: upstream zsh completion
+    tk: gitk and git gui
+    openssh: ssh transport and crypto
+    man: show help with `git command --help`
+    perl-libwww: git svn
+    perl-term-readkey: git svn and interactive.singlekey setting
+    perl-io-socket-ssl: git send-email TLS support
+    perl-authen-sasl: git send-email TLS support
+    perl-cgi: gitweb (web interface) support
+    python: git svn & git p4
+    subversion: git svn
+    org.freedesktop.secrets: keyring credential helper
+    libsecret: libsecret credential helper
+    less: the default pager for git
+installing device-mapper...
+installing popt...
+installing json-c...
+installing cryptsetup...
+installing dbus...
+installing dbus-broker...
+installing dbus-broker-units...
+installing dbus-units...
+installing sed...
+installing gzip...
+Optional dependencies for gzip
+    diffutils: zdiff/zcmp support
+    grep: zegrep/zfgrep/zforce/zgrep support [installed]
+    less: zless support
+    util-linux: zmore support [pending]
+installing kbd...
+installing kmod...
+installing hwdata...
+installing libelf...
+installing libseccomp...
+installing file...
+installing util-linux...
+Optional dependencies for util-linux
+    words: default dictionary for look
+installing systemd...
+Creating group 'sys' with GID 3.
+Creating group 'mem' with GID 8.
+Creating group 'ftp' with GID 11.
+Creating group 'mail' with GID 12.
+Creating group 'log' with GID 19.
+Creating group 'smmsp' with GID 25.
+Creating group 'proc' with GID 26.
+Creating group 'games' with GID 50.
+Creating group 'lock' with GID 54.
+Creating group 'network' with GID 90.
+Creating group 'floppy' with GID 94.
+Creating group 'scanner' with GID 96.
+Creating group 'power' with GID 98.
+Creating group 'nobody' with GID 65534.
+Creating group 'adm' with GID 999.
+Creating group 'wheel' with GID 998.
+Creating group 'empower' with GID 997.
+Creating group 'utmp' with GID 996.
+Creating group 'audio' with GID 995.
+Creating group 'clock' with GID 994.
+Creating group 'disk' with GID 993.
+Creating group 'input' with GID 992.
+Creating group 'kmem' with GID 991.
+Creating group 'kvm' with GID 990.
+Creating group 'lp' with GID 989.
+Creating group 'optical' with GID 988.
+Creating group 'render' with GID 987.
+Creating group 'sgx' with GID 986.
+Creating group 'storage' with GID 985.
+Creating group 'tty' with GID 5.
+Creating group 'uucp' with GID 984.
+Creating group 'video' with GID 983.
+Creating group 'users' with GID 982.
+Creating group 'systemd-journal' with GID 981.
+Creating group 'rfkill' with GID 980.
+Creating group 'bin' with GID 1.
+Creating user 'bin' (n/a) with UID 1 and GID 1.
+Creating group 'daemon' with GID 2.
+Creating user 'daemon' (n/a) with UID 2 and GID 2.
+Creating user 'mail' (n/a) with UID 8 and GID 12.
+Creating user 'ftp' (n/a) with UID 14 and GID 11.
+Creating group 'http' with GID 33.
+Creating user 'http' (n/a) with UID 33 and GID 33.
+Creating user 'nobody' (Kernel Overflow User) with UID 65534 and GID 65534.
+Creating group 'dbus' with GID 81.
+Creating user 'dbus' (System Message Bus) with UID 81 and GID 81.
+Creating group 'git' with GID 979.
+Creating user 'git' (git daemon user) with UID 979 and GID 979.
+Creating group 'systemd-coredump' with GID 978.
+Creating user 'systemd-coredump' (systemd Core Dumper) with UID 978 and GID 978.
+Creating group 'systemd-imds' with GID 977.
+Creating user 'systemd-imds' (systemd Instance Metadata) with UID 977 and GID 977.
+Creating group 'systemd-network' with GID 976.
+Creating user 'systemd-network' (systemd Network Management) with UID 976 and GID 976.
+Creating group 'systemd-oom' with GID 975.
+Creating user 'systemd-oom' (systemd Userspace OOM Killer) with UID 975 and GID 975.
+Creating group 'systemd-journal-remote' with GID 974.
+Creating user 'systemd-journal-remote' (systemd Journal Remote) with UID 974 and GID 974.
+Creating group 'systemd-resolve' with GID 973.
+Creating user 'systemd-resolve' (systemd Resolver) with UID 973 and GID 973.
+Creating group 'systemd-timesync' with GID 972.
+Creating user 'systemd-timesync' (systemd Time Synchronization) with UID 972 and GID 972.
+Creating group 'uuidd' with GID 971.
+Creating user 'uuidd' (UUID generator helper daemon) with UID 971 and GID 971.
+Created symlink '/etc/systemd/system/autovt@.service' → '/usr/lib/systemd/system/getty@.service'.
+Created symlink '/etc/systemd/system/getty.target.wants/getty@tty1.service' → '/usr/lib/systemd/system/getty@.service'.
+Created symlink '/etc/systemd/system/multi-user.target.wants/remote-fs.target' → '/usr/lib/systemd/system/remote-fs.target'.
+Created symlink '/etc/systemd/system/sockets.target.wants/systemd-userdbd.socket' → '/usr/lib/systemd/system/systemd-userdbd.socket'.
+Optional dependencies for systemd
+    apparmor: additional security features
+    curl: systemd-journal-upload, machinectl pull-tar and pull-raw [installed]
+    gnutls: systemd-journal-gatewayd and systemd-journal-remote [installed]
+    iptables: firewall features
+    libarchive: convert DDIs to tarballs
+    libbpf: support BPF programs
+    libfido2: unlocking LUKS2 volumes with FIDO2 token
+    libmicrohttpd: systemd-journal-gatewayd and systemd-journal-remote
+    libp11-kit: support PKCS#11 [installed]
+    libpwquality: check password quality
+    polkit: allow administration as unprivileged user
+    qemu-base: systemd-vmspawn
+    qrencode: show QR codes
+    quota-tools: kernel-level quota management
+    systemd-sysvcompat: symlink package to provide sysvinit binaries
+    systemd-ukify: combine kernel and initrd into a signed Unified Kernel Image
+    tpm2-tss: unlocking LUKS2 volumes with TPM2
+:: Running post-transaction hooks...
+( 1/15) Generating the configured locale...
+Generating locales...
+Generation complete.
+( 2/15) Configuring dynamic linker run-time bindings...
+( 3/15) Creating iconv module configuration cache...
+( 4/15) Creating system user accounts...
+( 5/15) Creating temporary files...
+( 6/15) Updating journal message catalog...
+( 7/15) Updating udev hardware database...
+( 8/15) Applying kernel sysctl settings...
+  Skipped: Running in chroot.
+( 9/15) Reloading system manager configuration...
+  Skipped: Running in chroot.
+(10/15) Reloading user manager configuration...
+  Skipped: Running in chroot.
+(11/15) Reloading device manager configuration...
+  Skipped: Running in chroot.
+(12/15) Arming ConditionNeedsUpdate...
+(13/15) Rebuilding certificate stores...
+(14/15) Reloading system bus configuration...
+  Skipped: Running in chroot.
+(15/15) Checking for old perl modules...
+‣ [main]  Generating hardware database
+‣ [main]  Copying in extra file trees…
+‣ [main]  Running postinstall script /work/image/mkosi.postinst.chroot…
+Created symlink '/etc/systemd/system/systemd-keyring-setup.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/modprobe@.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-modules-load.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/getty@.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-vconsole-setup.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-homed.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-homed-activate.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-userdbd.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-userdbd.socket' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-userdb-load-credentials.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-nsresourced.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-nsresourced.socket' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-timesyncd.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-boot-random-seed.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-hwdb-update.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-journal-catalog-update.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/ldconfig.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-sysusers.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-firstboot.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-update-done.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-boot-update.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-update-utmp.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-coredumpd.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-coredump-register.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-networkd-persistent-storage.service' → '/dev/null'.
+‣ [main]  Generating system users
+‣ [main]  Generating volatile files
+‣ [main]  Applying presets…
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/getty@.service is masked
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/systemd-homed.service is masked
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/systemd-boot-update.service is masked
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/systemd-nsresourced.socket is masked
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/systemd-keyring-setup.service is masked
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/systemd-coredumpd.service is masked
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/systemd-homed-activate.service is masked
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/systemd-timesyncd.service is masked
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/systemd-userdbd.socket is masked
+Unit /buildroot/etc/systemd/system/systemd-journal-catalog-update.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-userdb-load-credentials.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-sysusers.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-boot-random-seed.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-nsresourced.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-coredump-register.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-hwdb-update.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-networkd-persistent-storage.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-update-utmp.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-userdbd.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/modprobe@.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-vconsole-setup.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-modules-load.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-firstboot.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/ldconfig.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-update-done.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/getty@.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-homed.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-boot-update.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-nsresourced.socket is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-keyring-setup.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-coredumpd.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-homed-activate.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-timesyncd.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-userdbd.socket is masked, ignoring.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-report-cgroup.socket' → '/usr/lib/systemd/system/systemd-report-cgroup.socket'.
+Created symlink '/buildroot/etc/systemd/system/multi-user.target.wants/machines.target' → '/usr/lib/systemd/system/machines.target'.
+Created symlink '/buildroot/etc/systemd/system/sysinit.target.wants/systemd-confext.service' → '/usr/lib/systemd/system/systemd-confext.service'.
+Created symlink '/buildroot/etc/systemd/system/multi-user.target.wants/witness.service' → '/usr/lib/systemd/system/witness.service'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-report-files.socket' → '/usr/lib/systemd/system/systemd-report-files.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-ptybrokerd.socket' → '/usr/lib/systemd/system/systemd-ptybrokerd.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-sysupdate-notify-sysext.socket' → '/usr/lib/systemd/system/systemd-sysupdate-notify-sysext.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-report.socket' → '/usr/lib/systemd/system/systemd-report.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-report-netstat.socket' → '/usr/lib/systemd/system/systemd-report-netstat.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-report-basic.socket' → '/usr/lib/systemd/system/systemd-report-basic.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-report-sign-plain.socket' → '/usr/lib/systemd/system/systemd-report-sign-plain.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-journalctl-metrics.socket' → '/usr/lib/systemd/system/systemd-journalctl-metrics.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-report-sign-tsm.socket' → '/usr/lib/systemd/system/systemd-report-sign-tsm.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-report-diskspace.socket' → '/usr/lib/systemd/system/systemd-report-diskspace.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-sysupdate-notify-pcrlock.socket' → '/usr/lib/systemd/system/systemd-sysupdate-notify-pcrlock.socket'.
+Created symlink '/buildroot/etc/systemd/system/boot-complete.target.requires/systemd-boot-check-no-failures.service' → '/usr/lib/systemd/system/systemd-boot-check-no-failures.service'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-mountfsd.socket' → '/usr/lib/systemd/system/systemd-mountfsd.socket'.
+Created symlink '/buildroot/etc/systemd/system/network-online.target.wants/systemd-networkd-wait-online.service' → '/usr/lib/systemd/system/systemd-networkd-wait-online.service'.
+Created symlink '/buildroot/etc/systemd/system/multi-user.target.wants/remote-cryptsetup.target' → '/usr/lib/systemd/system/remote-cryptsetup.target'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-report-hwmon.socket' → '/usr/lib/systemd/system/systemd-report-hwmon.socket'.
+Created symlink '/buildroot/etc/systemd/system/multi-user.target.wants/remote-veritysetup.target' → '/usr/lib/systemd/system/remote-veritysetup.target'.
+Created symlink '/buildroot/etc/systemd/system/sysinit.target.wants/systemd-boot-clear-sysfail.service' → '/usr/lib/systemd/system/systemd-boot-clear-sysfail.service'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-report-diskhealth.socket' → '/usr/lib/systemd/system/systemd-report-diskhealth.socket'.
+Created symlink '/buildroot/etc/systemd/system/multi-user.target.wants/cell.service' → '/usr/lib/systemd/system/cell.service'.
+Created symlink '/buildroot/etc/systemd/system/boot-complete.target.requires/cell.service' → '/usr/lib/systemd/system/cell.service'.
+Created symlink '/buildroot/etc/systemd/system/factory-reset.target.wants/systemd-tpm2-clear.service' → '/usr/lib/systemd/system/systemd-tpm2-clear.service'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-journald-metrics.socket' → '/usr/lib/systemd/system/systemd-journald-metrics.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-report-power-source.socket' → '/usr/lib/systemd/system/systemd-report-power-source.socket'.
+Created symlink '/buildroot/etc/systemd/system/multi-user.target.wants/remote-integritysetup.target' → '/usr/lib/systemd/system/remote-integritysetup.target'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-sysupdate-notify-bootctl.socket' → '/usr/lib/systemd/system/systemd-sysupdate-notify-bootctl.socket'.
+Created symlink '/buildroot/etc/systemd/system/dbus-org.freedesktop.resolve1.service' → '/usr/lib/systemd/system/systemd-resolved.service'.
+Created symlink '/buildroot/etc/systemd/system/sysinit.target.wants/systemd-resolved.service' → '/usr/lib/systemd/system/systemd-resolved.service'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-resolved-varlink.socket' → '/usr/lib/systemd/system/systemd-resolved-varlink.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-resolved-monitor.socket' → '/usr/lib/systemd/system/systemd-resolved-monitor.socket'.
+Created symlink '/buildroot/etc/systemd/system/sysinit.target.wants/systemd-sysext.service' → '/usr/lib/systemd/system/systemd-sysext.service'.
+Created symlink '/buildroot/etc/systemd/system/dbus-org.freedesktop.network1.service' → '/usr/lib/systemd/system/systemd-networkd.service'.
+Created symlink '/buildroot/etc/systemd/system/multi-user.target.wants/systemd-networkd.service' → '/usr/lib/systemd/system/systemd-networkd.service'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-networkd.socket' → '/usr/lib/systemd/system/systemd-networkd.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-networkd-varlink.socket' → '/usr/lib/systemd/system/systemd-networkd-varlink.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-networkd-varlink-metrics.socket' → '/usr/lib/systemd/system/systemd-networkd-varlink-metrics.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-networkd-resolve-hook.socket' → '/usr/lib/systemd/system/systemd-networkd-resolve-hook.socket'.
+Created symlink '/buildroot/etc/systemd/system/sysinit.target.wants/systemd-network-generator.service' → '/usr/lib/systemd/system/systemd-network-generator.service'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-journald-audit.socket' → '/usr/lib/systemd/system/systemd-journald-audit.socket'.
+Created symlink '/buildroot/etc/systemd/system/systemd-journald.service.wants/systemd-journald-audit.socket' → '/usr/lib/systemd/system/systemd-journald-audit.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-report-sign-tpm2.socket' → '/usr/lib/systemd/system/systemd-report-sign-tpm2.socket'.
+Created symlink '/buildroot/etc/systemd/system/factory-reset.target.wants/systemd-efivars-clear.service' → '/usr/lib/systemd/system/systemd-efivars-clear.service'.
+Created symlink '/buildroot/etc/systemd/system/sysinit.target.wants/systemd-pstore.service' → '/usr/lib/systemd/system/systemd-pstore.service'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-logind-metrics.socket' → '/usr/lib/systemd/system/systemd-logind-metrics.socket'.
+Created symlink '/buildroot/etc/systemd/system/sysinit.target.wants/trial.timer' → '/usr/lib/systemd/system/trial.timer'.
+Created symlink '/buildroot/etc/systemd/user/default.target.wants/machines.target' → '/usr/lib/systemd/user/machines.target'.
+Created symlink '/buildroot/etc/systemd/user/default.target.wants/p11-kit-server.service' → '/usr/lib/systemd/user/p11-kit-server.service'.
+Created symlink '/buildroot/etc/systemd/user/timers.target.wants/systemd-tmpfiles-clean.timer' → '/usr/lib/systemd/user/systemd-tmpfiles-clean.timer'.
+Created symlink '/buildroot/etc/systemd/user/basic.target.wants/systemd-tmpfiles-setup.service' → '/usr/lib/systemd/user/systemd-tmpfiles-setup.service'.
+‣ [main]  Recording packages in manifest…
+‣ [main]  Removing files…
+‣ [main]  Normalizing modification times of /.
+‣ [main]  Generating disk image
+MountPoint= is not specified for any eligible partitions, not generating /etc/fstab
+EncryptedVolume= is not specified for any eligible partitions, not generating /etc/crypttab
+Pre-populating erofs filesystem of partition 20-root.conf to calculate minimal partition size
+Preparing to populate erofs filesystem.
+Ready to populate erofs filesystem.
+Formatting /var/tmp/.#repartf69ce2364064f1d2 as erofs
+/var/tmp/.#repartf69ce2364064f1d2 successfully formatted as erofs (uuid d29a495f-8d6e-4664-8395-4d1a1e5ddf96, no label)
+Minimal partition size of erofs filesystem of partition 20-root.conf is 81.9M
+Pre-populating verity hash data of partition 10-root-verity.conf to calculate minimal partition size
+Minimal partition size of verity hash partition 10-root-verity.conf is 672K
+Automatically determined minimal disk image size as 83.5M.
+Sized '/work/var/tmp/mkosi-workspace-tsmgn_ey/staging/system.raw' to 83.5M.
+Applying changes to /work/var/tmp/mkosi-workspace-tsmgn_ey/staging/system.raw.
+Copying in '/var/tmp/.#repart05bc02eaf36c8c39' (672K) on block level into future partition 0.
+Copying in of '/var/tmp/.#repart05bc02eaf36c8c39' on block level completed.
+Syncing future partition 0 contents to disk.
+Block level copying and synchronization of partition 0 complete in 3.263ms.
+Copying in '/var/tmp/.#repartf69ce2364064f1d2' (81.9M) on block level into future partition 1.
+Copying in of '/var/tmp/.#repartf69ce2364064f1d2' on block level completed.
+Syncing future partition 1 contents to disk.
+Block level copying and synchronization of partition 1 complete in 56.286ms.
+Adding new partition 0 to partition table.
+Adding new partition 1 to partition table.
+Writing new partition table.
+Partition table written.
+EncryptedVolume= is not specified for any eligible partitions, not generating /etc/crypttab
+‣ [main]  Normalizing modification times of /boot
+‣ [main]  Normalizing modification times of /efi
+‣ [main]  Formatting ESP/XBOOTLDR partitions
+Automatically determined minimal disk image size as 83.5M, current block device/image size is 83.5M.
+File '/work/var/tmp/mkosi-workspace-tsmgn_ey/staging/system.raw' already is of requested size or larger, not growing. (83.5M >= 83.5M)
+No changes.
+‣ [main]  Extracting partitions
+Automatically determined minimal disk image size as 83.5M, current block device/image size is 83.5M.
+File '/work/var/tmp/mkosi-workspace-tsmgn_ey/staging/system.raw' already is of requested size or larger, not growing. (83.5M >= 83.5M)
+No changes.
+‣ [main]  Saving manifest system.manifest
+‣ [main] Could not rename /var/tmp/mkosi-workspace-tsmgn_ey/staging/system.manifest to /work/image/out/system.manifest as they are located on different devices, falling back to copying
+‣ [main] Could not rename /var/tmp/mkosi-workspace-tsmgn_ey/staging/system.verity.raw to /work/image/out/system.verity.raw as they are located on different devices, falling back to copying
+‣ [main] Could not rename /var/tmp/mkosi-workspace-tsmgn_ey/staging/system.roothash to /work/image/out/system.roothash as they are located on different devices, falling back to copying
+‣ [main] Could not rename /var/tmp/mkosi-workspace-tsmgn_ey/staging/system.root.raw to /work/image/out/system.root.raw as they are located on different devices, falling back to copying
+‣ [main] Could not rename /var/tmp/mkosi-workspace-tsmgn_ey/staging/system.raw to /work/image/out/system.raw as they are located on different devices, falling back to copying
+‣ [main]  /work/image/out/system.raw size is 83.6M, consumes 82.6M.
+Wrote unsigned /tmp/tmp.ozfxWx2q8M/esp/EFI/Linux/baluarte_2026.12.24.efi
+Automatically determined minimal disk image size as 2.2G.
+Sized '/work/image/out/baluarte.raw' to 2.2G.
+Applying changes to /work/image/out/baluarte.raw.
+Copying in '/work/image/out/system.root.raw' (81.9M) on block level into future partition 1.
+Copying in of '/work/image/out/system.root.raw' on block level completed.
+Syncing future partition 1 contents to disk.
+Block level copying and synchronization of partition 1 complete in 401.042ms (204.2M/s).
+Copying in '/work/image/out/system.verity.raw' (672K) on block level into future partition 2.
+Copying in of '/work/image/out/system.verity.raw' on block level completed.
+Syncing future partition 2 contents to disk.
+Block level copying and synchronization of partition 2 complete in 2.637ms.
+Formatting future partition 0.
+Preparing to populate vfat filesystem.
+Ready to populate vfat filesystem.
+Formatting /var/tmp/repart-BOfcag as vfat
+mkfs.fat 4.2 (2021-01-31)
+/var/tmp/repart-BOfcag successfully formatted as vfat (label "ESP", uuid ce13f771)
+Successfully formatted future partition 0.
+Syncing future partition 0 contents to disk.
+Adding new partition 0 to partition table.
+Adding new partition 1 to partition table.
+Adding new partition 2 to partition table.
+Adding new partition 3 to partition table.
+Adding new partition 4 to partition table.
+Writing new partition table.
+Partition table written.
+##[group]Run set -o pipefail
+^[[36;1mset -o pipefail^[[0m
+^[[36;1mpython3 bench/reproducible.py image/out/system.manifest | tee reproducible.txt^[[0m
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+asked https://reproducible.archlinux.org
+The same bytes: 91
+Other bytes: 1 kmod
+Not built again yet: 0
+reproducible 98.9
+##[group]Run # A flaw behind a fix is an answer. Only having no answer fails.
+^[[36;1m# A flaw behind a fix is an answer. Only having no answer fails.^[[0m
+^[[36;1mimage/list.sh > files.txt^[[0m
+^[[36;1mpython3 bench/exposure.py image/out/system.manifest files.txt > exposure.txt || [ $? -eq 1 ]^[[0m
+^[[36;1m# Python also ends with 1 when it breaks.^[[0m
+^[[36;1mgrep -q '^exposure ' exposure.txt^[[0m
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+##[group]Run BASE=debian OUT=debian image/build.sh
+^[[36;1mBASE=debian OUT=debian image/build.sh^[[0m
+^[[36;1mOUT=debian image/list.sh > files-debian.txt^[[0m
+^[[36;1mpython3 bench/exposure.py image/debian/system.manifest files-debian.txt > exposure-debian.txt || [ $? -eq 1 ]^[[0m
+^[[36;1mgrep -q '^exposure ' exposure-debian.txt^[[0m
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+    Finished `release` profile [optimized] target(s) in 0.02s
+‣ Validating certificates and keys
+‣ Syncing package manager metadata: no incremental images, no caches to preserve
+‣ Syncing package manager metadata
+Get:1 https://snapshot.debian.org/archive/debian/20261224T000000Z forky InRelease [151 kB]
+Get:2 https://snapshot.debian.org/archive/debian-debug/20261224T000000Z forky-debug InRelease [48.3 kB]
+Get:3 https://snapshot.debian.org/archive/debian-security/20261224T000000Z forky-security InRelease [48.0 kB]
+Get:4 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main Sources [11.7 MB]
+Get:5 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 Packages [10.3 MB]
+Get:6 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main Translation-en [6797 kB]
+Get:7 https://snapshot.debian.org/archive/debian-debug/20261224T000000Z forky-debug/main Sources [3173 kB]
+Get:8 https://snapshot.debian.org/archive/debian-debug/20261224T000000Z forky-debug/main amd64 Packages [3973 kB]
+Fetched 36.2 MB in 1s (47.0 MB/s)
+Reading package lists...
+‣ Building main image
+‣ [main]  Installing Debian
+Reading package lists...
+Building dependency tree...
+Solving dependencies...
+The following additional packages will be installed:
+  debconf gcc-17-base libacl1 libattr1 libaudit-common libaudit1 libblkid1
+  libbz2-1.0 libc-gconv-modules-extra libc6 libcap-ng0 libcap2 libcrypt1
+  libdb5.3t64 libdebconfclient0 libgcc-s1 libgmp10 liblzma5 libmd0 libmount1
+  libncursesw6 libpam-modules libpam-modules-bin libpam-runtime libpam0g
+  libpcre2-8-0 libproc2-1 libselinux1 libsmartcols1 libssl3t64 libsystemd0
+  libtinfo6 libudev1 libuuid1 libzstd1 mawk openssl-provider-legacy procps
+  zlib1g
+Suggested packages:
+  bash-doc debconf-doc debconf-kde-helper debconf-utils libgtk3-perl
+  libnet-ldap-perl libterm-readline-gnu-perl perl whiptail | dialog
+  diffutils-doc wdiff gnulib-l10n apt debsig-verify less glibc-doc libc-l10n
+  locales libnss-nis cryptsetup-bin libpam-doc liblz4-1 uuid-runtime
+  sensible-utils bzip2 ncompress xz-utils tar-scripts tar-doc dosfstools kbd
+  util-linux-extra util-linux-locales wtmpdb
+Recommended packages:
+  bash-completion apt | apt-utils debconf-i18n manpages libidn2-0 libgpm2
+  selinux-utils psmisc linux-sysctl-defaults sensible-utils
+The following NEW packages will be installed:
+  base-files base-passwd bash coreutils dash debconf debianutils diffutils
+  dpkg findutils gcc-17-base grep gzip hostname init-system-helpers libacl1
+  libattr1 libaudit-common libaudit1 libblkid1 libbz2-1.0 libc-bin
+  libc-gconv-modules-extra libc6 libcap-ng0 libcap2 libcrypt1 libdb5.3t64
+  libdebconfclient0 libgcc-s1 libgmp10 liblzma5 libmd0 libmount1 libncursesw6
+  libpam-modules libpam-modules-bin libpam-runtime libpam0g libpcre2-8-0
+  libproc2-1 libselinux1 libsmartcols1 libssl3t64 libsystemd0 libtinfo6
+  libudev1 libuuid1 libzstd1 mawk ncurses-base ncurses-bin
+  openssl-provider-legacy perl-base procps sed sysvinit-utils tar util-linux
+  zlib1g
+0 upgraded, 60 newly installed, 0 to remove and 0 not upgraded.
+Need to get 26.8 MB of archives.
+After this operation, 104 MB of additional disk space will be used.
+Get:1 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 gcc-17-base amd64 17-20261212-2 [40.3 kB]
+Get:2 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libgcc-s1 amd64 17-20261212-2 [74.5 kB]
+Get:3 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libc-gconv-modules-extra amd64 2.44-6 [1101 kB]
+Get:4 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libc6 amd64 2.44-6 [1903 kB]
+Get:5 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 mawk amd64 1.3.4.20260302-2 [145 kB]
+Get:6 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 base-files amd64 14.2 [88.0 kB]
+Get:7 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libtinfo6 amd64 6.6+20260608-2 [353 kB]
+Get:8 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 debianutils amd64 5.24 [93.3 kB]
+Get:9 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 bash amd64 5.3-4+b1 [1581 kB]
+Get:10 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libacl1 amd64 2.4.0-1 [37.1 kB]
+Get:11 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libattr1 amd64 1:2.6.0-1 [24.7 kB]
+Get:12 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libcap2 amd64 1:2.78-1+b2 [28.9 kB]
+Get:13 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libgmp10 amd64 2:6.3.0+dfsg-6 [566 kB]
+Get:14 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libpcre2-8-0 amd64 10.49-1 [313 kB]
+Get:15 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libselinux1 amd64 3.11-2.1+b1 [92.6 kB]
+Get:16 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libzstd1 amd64 1.6.0+dfsg-0.4 [353 kB]
+Get:17 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 zlib1g amd64 1:1.3.dfsg+really1.3.2-4 [92.4 kB]
+Get:18 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 openssl-provider-legacy amd64 3.6.5-2 [330 kB]
+Get:19 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libssl3t64 amd64 3.6.5-2 [2622 kB]
+Get:20 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libsystemd0 amd64 262.2-1 [513 kB]
+Get:21 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 coreutils amd64 9.12-0.3 [3339 kB]
+Get:22 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 dash amd64 0.5.12-13 [100 kB]
+Get:23 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 diffutils amd64 1:3.12-1 [405 kB]
+Get:24 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libbz2-1.0 amd64 1.0.8-7 [40.1 kB]
+Get:25 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 liblzma5 amd64 5.8.5-1 [372 kB]
+Get:26 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libmd0 amd64 1.3.0-1 [45.4 kB]
+Get:27 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 dpkg amd64 1.23.12 [1306 kB]
+Get:28 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 findutils amd64 4.11.0-3 [788 kB]
+Get:29 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 grep amd64 3.12-1 [443 kB]
+Get:30 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 gzip amd64 1.14-1 [149 kB]
+Get:31 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 hostname amd64 3.25 [11.0 kB]
+Get:32 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 ncurses-bin amd64 6.6+20260608-2 [445 kB]
+Get:33 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libcrypt1 amd64 1:4.5.2+20251210-1 [100 kB]
+Get:34 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 perl-base amd64 5.44.0-3 [1921 kB]
+Get:35 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 sed amd64 4.9-3 [331 kB]
+Get:36 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libncursesw6 amd64 6.6+20260608-2 [137 kB]
+Get:37 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libproc2-1 amd64 2:4.0.8-1.1 [73.9 kB]
+Get:38 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 procps amd64 2:4.0.8-1.1 [1028 kB]
+Get:39 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 sysvinit-utils amd64 3.18-2.1 [27.8 kB]
+Get:40 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 tar amd64 1.35+dfsg-7 [825 kB]
+Get:41 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libaudit-common all 1:4.2.2-1 [13.9 kB]
+Get:42 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libcap-ng0 amd64 0.9.6-1+b1 [19.2 kB]
+Get:43 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libaudit1 amd64 1:4.2.2-1 [61.3 kB]
+Get:44 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libdb5.3t64 amd64 5.3.28+dfsg2-12 [737 kB]
+Get:45 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 debconf all 1.5.92 [123 kB]
+Get:46 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libpam0g amd64 1.7.0-8 [66.9 kB]
+Get:47 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libpam-modules-bin amd64 1.7.0-8 [46.3 kB]
+Get:48 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libpam-modules amd64 1.7.0-8 [168 kB]
+Get:49 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libpam-runtime all 1.7.0-8 [246 kB]
+Get:50 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libblkid1 amd64 2.42.4-1 [185 kB]
+Get:51 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libmount1 amd64 2.42.4-1 [232 kB]
+Get:52 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libsmartcols1 amd64 2.42.4-1 [153 kB]
+Get:53 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libudev1 amd64 262.2-1 [149 kB]
+Get:54 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libuuid1 amd64 2.42.4-1 [34.5 kB]
+Get:55 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 util-linux amd64 2.42.4-1 [1254 kB]
+Get:56 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libdebconfclient0 amd64 0.284 [7692 B]
+Get:57 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 base-passwd amd64 3.6.8 [54.6 kB]
+Get:58 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 init-system-helpers all 1.69+nmu3 [37.3 kB]
+Get:59 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libc-bin amd64 2.44-6 [673 kB]
+Get:60 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 ncurses-base all 6.6+20260608-2 [276 kB]
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --no-triggers --unpack --auto-deconfigure /var/cache/apt/archives/gcc-17-base_17-20261212-2_amd64.deb /var/cache/apt/archives/libgcc-s1_17-20261212-2_amd64.deb /var/cache/apt/archives/libc-gconv-modules-extra_2.44-6_amd64.deb /var/cache/apt/archives/libc6_2.44-6_amd64.deb /var/cache/apt/archives/mawk_1.3.4.20260302-2_amd64.deb 
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --no-triggers --configure gcc-17-base:amd64 libc-gconv-modules-extra:amd64 libgcc-s1:amd64 libc6:amd64 mawk:amd64 
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --no-triggers --unpack --auto-deconfigure /var/cache/apt/archives/base-files_14.2_amd64.deb /var/cache/apt/archives/libtinfo6_6.6+20260608-2_amd64.deb /var/cache/apt/archives/debianutils_5.24_amd64.deb 
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --no-triggers --configure libtinfo6:amd64 
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --no-triggers --unpack --auto-deconfigure /var/cache/apt/archives/bash_5.3-4+b1_amd64.deb /var/cache/apt/archives/libacl1_2.4.0-1_amd64.deb /var/cache/apt/archives/libattr1_1%3a2.6.0-1_amd64.deb /var/cache/apt/archives/libcap2_1%3a2.78-1+b2_amd64.deb /var/cache/apt/archives/libgmp10_2%3a6.3.0+dfsg-6_amd64.deb /var/cache/apt/archives/libpcre2-8-0_10.49-1_amd64.deb /var/cache/apt/archives/libselinux1_3.11-2.1+b1_amd64.deb /var/cache/apt/archives/libzstd1_1.6.0+dfsg-0.4_amd64.deb /var/cache/apt/archives/zlib1g_1%3a1.3.dfsg+really1.3.2-4_amd64.deb /var/cache/apt/archives/openssl-provider-legacy_3.6.5-2_amd64.deb /var/cache/apt/archives/libssl3t64_3.6.5-2_amd64.deb /var/cache/apt/archives/libsystemd0_262.2-1_amd64.deb 
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --no-triggers --configure libacl1:amd64 libattr1:amd64 libcap2:amd64 libgmp10:amd64 libpcre2-8-0:amd64 libselinux1:amd64 libzstd1:amd64 zlib1g:amd64 openssl-provider-legacy:amd64 libssl3t64:amd64 libsystemd0:amd64 
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --no-triggers --unpack --auto-deconfigure /var/cache/apt/archives/coreutils_9.12-0.3_amd64.deb /var/cache/apt/archives/dash_0.5.12-13_amd64.deb /var/cache/apt/archives/diffutils_1%3a3.12-1_amd64.deb /var/cache/apt/archives/libbz2-1.0_1.0.8-7_amd64.deb /var/cache/apt/archives/liblzma5_5.8.5-1_amd64.deb /var/cache/apt/archives/libmd0_1.3.0-1_amd64.deb 
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --no-triggers --configure libbz2-1.0:amd64 liblzma5:amd64 libmd0:amd64 
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --no-triggers --unpack --auto-deconfigure /var/cache/apt/archives/dpkg_1.23.12_amd64.deb /var/cache/apt/archives/findutils_4.11.0-3_amd64.deb /var/cache/apt/archives/grep_3.12-1_amd64.deb /var/cache/apt/archives/gzip_1.14-1_amd64.deb /var/cache/apt/archives/hostname_3.25_amd64.deb /var/cache/apt/archives/ncurses-bin_6.6+20260608-2_amd64.deb /var/cache/apt/archives/libcrypt1_1%3a4.5.2+20251210-1_amd64.deb 
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --no-triggers --configure libcrypt1:amd64 
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --no-triggers --unpack --auto-deconfigure /var/cache/apt/archives/perl-base_5.44.0-3_amd64.deb /var/cache/apt/archives/sed_4.9-3_amd64.deb /var/cache/apt/archives/libncursesw6_6.6+20260608-2_amd64.deb /var/cache/apt/archives/libproc2-1_2%3a4.0.8-1.1_amd64.deb /var/cache/apt/archives/procps_2%3a4.0.8-1.1_amd64.deb /var/cache/apt/archives/sysvinit-utils_3.18-2.1_amd64.deb /var/cache/apt/archives/tar_1.35+dfsg-7_amd64.deb /var/cache/apt/archives/libaudit-common_1%3a4.2.2-1_all.deb /var/cache/apt/archives/libcap-ng0_0.9.6-1+b1_amd64.deb /var/cache/apt/archives/libaudit1_1%3a4.2.2-1_amd64.deb /var/cache/apt/archives/libdb5.3t64_5.3.28+dfsg2-12_amd64.deb /var/cache/apt/archives/debconf_1.5.92_all.deb /var/cache/apt/archives/libpam0g_1.7.0-8_amd64.deb /var/cache/apt/archives/libpam-modules-bin_1.7.0-8_amd64.deb 
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --no-triggers --configure libaudit-common:all libcap-ng0:amd64 libaudit1:amd64 libdb5.3t64:amd64 debconf:all libpam0g:amd64 libpam-modules-bin:amd64 
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --no-triggers --unpack --auto-deconfigure /var/cache/apt/archives/libpam-modules_1.7.0-8_amd64.deb /var/cache/apt/archives/libpam-runtime_1.7.0-8_all.deb /var/cache/apt/archives/libblkid1_2.42.4-1_amd64.deb /var/cache/apt/archives/libmount1_2.42.4-1_amd64.deb /var/cache/apt/archives/libsmartcols1_2.42.4-1_amd64.deb /var/cache/apt/archives/libudev1_262.2-1_amd64.deb /var/cache/apt/archives/libuuid1_2.42.4-1_amd64.deb 
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --no-triggers --configure libpam-modules:amd64 libpam-runtime:all libblkid1:amd64 libmount1:amd64 libsmartcols1:amd64 libudev1:amd64 libuuid1:amd64 
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --no-triggers --unpack --auto-deconfigure /var/cache/apt/archives/util-linux_2.42.4-1_amd64.deb /var/cache/apt/archives/libdebconfclient0_0.284_amd64.deb /var/cache/apt/archives/base-passwd_3.6.8_amd64.deb /var/cache/apt/archives/init-system-helpers_1.69+nmu3_all.deb /var/cache/apt/archives/libc-bin_2.44-6_amd64.deb /var/cache/apt/archives/ncurses-base_6.6+20260608-2_all.deb 
+/usr/sbin/dpkg --root=/buildroot --force-unsafe-io --force-architecture --force-depends --no-debsig --path-exclude=/usr/share/doc/* --path-exclude=/usr/share/man/* --path-exclude=/usr/share/groff/* --path-exclude=/usr/share/gtk-doc/* --path-exclude=/usr/share/info/* --path-include=/usr/share/doc/*/copyright --admindir /buildroot/var/lib/dpkg/ --status-fd 11 --configure --pending 
+Fetched 26.8 MB in 2s (12.3 MB/s)
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+tar: SELinux support is not available
+Reading package lists...
+Building dependency tree...
+Solving dependencies...
+Suggested packages:
+  bash-doc debconf-doc debconf-kde-helper debconf-utils libgtk3-perl
+  libnet-ldap-perl libterm-readline-gnu-perl perl whiptail | dialog
+  diffutils-doc wdiff gnulib-l10n apt debsig-verify less glibc-doc libc-l10n
+  locales libnss-nis cryptsetup-bin libpam-doc liblz4-1 uuid-runtime
+  sensible-utils bzip2 ncompress xz-utils tar-scripts tar-doc dosfstools kbd
+  util-linux-extra util-linux-locales wtmpdb
+Recommended packages:
+  bash-completion apt | apt-utils debconf-i18n manpages libidn2-0 libgpm2
+  selinux-utils psmisc linux-sysctl-defaults sensible-utils
+The following NEW packages will be installed:
+  base-files base-passwd bash coreutils dash debconf debianutils diffutils
+  dpkg findutils gcc-17-base grep gzip hostname init-system-helpers libacl1
+  libattr1 libaudit-common libaudit1 libblkid1 libbz2-1.0 libc-bin
+  libc-gconv-modules-extra libc6 libcap-ng0 libcap2 libcrypt1 libdb5.3t64
+  libdebconfclient0 libgcc-s1 libgmp10 liblzma5 libmd0 libmount1 libncursesw6
+  libpam-modules libpam-modules-bin libpam-runtime libpam0g libpcre2-8-0
+  libproc2-1 libselinux1 libsmartcols1 libssl3t64 libsystemd0 libtinfo6
+  libudev1 libuuid1 libzstd1 mawk ncurses-base ncurses-bin
+  openssl-provider-legacy perl-base procps sed sysvinit-utils tar util-linux
+  zlib1g
+0 upgraded, 60 newly installed, 0 to remove and 0 not upgraded.
+Need to get 0 B/26.8 MB of archives.
+After this operation, 104 MB of additional disk space will be used.
+Selecting previously unselected package gcc-17-base:amd64.
+(Reading database ... 0 files and directories currently installed.)
+Preparing to unpack .../gcc-17-base_17-20261212-2_amd64.deb ...
+Unpacking gcc-17-base:amd64 (17-20261212-2) ...
+Selecting previously unselected package libgcc-s1:amd64.
+Preparing to unpack .../libgcc-s1_17-20261212-2_amd64.deb ...
+Unpacking libgcc-s1:amd64 (17-20261212-2) ...
+Selecting previously unselected package libc-gconv-modules-extra:amd64.
+Preparing to unpack .../libc-gconv-modules-extra_2.44-6_amd64.deb ...
+Unpacking libc-gconv-modules-extra:amd64 (2.44-6) ...
+Selecting previously unselected package libc6:amd64.
+Preparing to unpack .../libc6_2.44-6_amd64.deb ...
+Use of uninitialized value in concatenation (.) or string at /usr/share/perl5/Debconf/Config.pm line 23.
+dpkg-query: no packages found matching base-files
+Unpacking libc6:amd64 (2.44-6) ...
+Selecting previously unselected package mawk.
+Preparing to unpack .../mawk_1.3.4.20260302-2_amd64.deb ...
+Unpacking mawk (1.3.4.20260302-2) ...
+Setting up gcc-17-base:amd64 (17-20261212-2) ...
+Setting up libc-gconv-modules-extra:amd64 (2.44-6) ...
+Setting up libgcc-s1:amd64 (17-20261212-2) ...
+Setting up libc6:amd64 (2.44-6) ...
+Use of uninitialized value in concatenation (.) or string at /usr/share/perl5/Debconf/Config.pm line 23.
+Setting up mawk (1.3.4.20260302-2) ...
+update-alternatives: using /usr/bin/mawk to provide /usr/bin/awk (awk) in auto mode
+update-alternatives: warning: skip creation of /usr/share/man/man1/awk.1.gz because associated file /usr/share/man/man1/mawk.1.gz (of link group awk) does not exist
+update-alternatives: warning: skip creation of /usr/share/man/man1/nawk.1.gz because associated file /usr/share/man/man1/mawk.1.gz (of link group awk) does not exist
+Selecting previously unselected package base-files.
+(Reading database ... 342 files and directories currently installed.)
+Preparing to unpack .../base-files_14.2_amd64.deb ...
+Unpacking base-files (14.2) ...
+Selecting previously unselected package libtinfo6:amd64.
+Preparing to unpack .../libtinfo6_6.6+20260608-2_amd64.deb ...
+Unpacking libtinfo6:amd64 (6.6+20260608-2) ...
+Selecting previously unselected package debianutils.
+Preparing to unpack .../debianutils_5.24_amd64.deb ...
+Unpacking debianutils (5.24) ...
+Setting up libtinfo6:amd64 (6.6+20260608-2) ...
+Selecting previously unselected package bash.
+(Reading database ... 546 files and directories currently installed.)
+Preparing to unpack .../bash_5.3-4+b1_amd64.deb ...
+Unpacking bash (5.3-4+b1) ...
+Selecting previously unselected package libacl1:amd64.
+Preparing to unpack .../libacl1_2.4.0-1_amd64.deb ...
+Unpacking libacl1:amd64 (2.4.0-1) ...
+Selecting previously unselected package libattr1:amd64.
+Preparing to unpack .../libattr1_1%3a2.6.0-1_amd64.deb ...
+Unpacking libattr1:amd64 (1:2.6.0-1) ...
+Selecting previously unselected package libcap2:amd64.
+Preparing to unpack .../libcap2_1%3a2.78-1+b2_amd64.deb ...
+Unpacking libcap2:amd64 (1:2.78-1+b2) ...
+Selecting previously unselected package libgmp10:amd64.
+Preparing to unpack .../libgmp10_2%3a6.3.0+dfsg-6_amd64.deb ...
+Unpacking libgmp10:amd64 (2:6.3.0+dfsg-6) ...
+Selecting previously unselected package libpcre2-8-0:amd64.
+Preparing to unpack .../libpcre2-8-0_10.49-1_amd64.deb ...
+Unpacking libpcre2-8-0:amd64 (10.49-1) ...
+Selecting previously unselected package libselinux1:amd64.
+Preparing to unpack .../libselinux1_3.11-2.1+b1_amd64.deb ...
+Unpacking libselinux1:amd64 (3.11-2.1+b1) ...
+Selecting previously unselected package libzstd1:amd64.
+Preparing to unpack .../libzstd1_1.6.0+dfsg-0.4_amd64.deb ...
+Unpacking libzstd1:amd64 (1.6.0+dfsg-0.4) ...
+Selecting previously unselected package zlib1g:amd64.
+Preparing to unpack .../zlib1g_1%3a1.3.dfsg+really1.3.2-4_amd64.deb ...
+Unpacking zlib1g:amd64 (1:1.3.dfsg+really1.3.2-4) ...
+Selecting previously unselected package openssl-provider-legacy.
+Preparing to unpack .../openssl-provider-legacy_3.6.5-2_amd64.deb ...
+Unpacking openssl-provider-legacy (3.6.5-2) ...
+Selecting previously unselected package libssl3t64:amd64.
+Preparing to unpack .../libssl3t64_3.6.5-2_amd64.deb ...
+Unpacking libssl3t64:amd64 (3.6.5-2) ...
+Selecting previously unselected package libsystemd0:amd64.
+Preparing to unpack .../libsystemd0_262.2-1_amd64.deb ...
+Unpacking libsystemd0:amd64 (262.2-1) ...
+Setting up libacl1:amd64 (2.4.0-1) ...
+Setting up libattr1:amd64 (1:2.6.0-1) ...
+Setting up libcap2:amd64 (1:2.78-1+b2) ...
+Setting up libgmp10:amd64 (2:6.3.0+dfsg-6) ...
+Setting up libpcre2-8-0:amd64 (10.49-1) ...
+Setting up libselinux1:amd64 (3.11-2.1+b1) ...
+Setting up libzstd1:amd64 (1.6.0+dfsg-0.4) ...
+Setting up zlib1g:amd64 (1:1.3.dfsg+really1.3.2-4) ...
+Setting up libsystemd0:amd64 (262.2-1) ...
+Setting up openssl-provider-legacy (3.6.5-2) ...
+Setting up libssl3t64:amd64 (3.6.5-2) ...
+Selecting previously unselected package coreutils.
+(Reading database ... 784 files and directories currently installed.)
+Preparing to unpack .../coreutils_9.12-0.3_amd64.deb ...
+Unpacking coreutils (9.12-0.3) ...
+Selecting previously unselected package dash.
+Preparing to unpack .../dash_0.5.12-13_amd64.deb ...
+Unpacking dash (0.5.12-13) ...
+Selecting previously unselected package diffutils.
+Preparing to unpack .../diffutils_1%3a3.12-1_amd64.deb ...
+Unpacking diffutils (1:3.12-1) ...
+Selecting previously unselected package libbz2-1.0:amd64.
+Preparing to unpack .../libbz2-1.0_1.0.8-7_amd64.deb ...
+Unpacking libbz2-1.0:amd64 (1.0.8-7) ...
+Selecting previously unselected package liblzma5:amd64.
+Preparing to unpack .../liblzma5_5.8.5-1_amd64.deb ...
+Unpacking liblzma5:amd64 (5.8.5-1) ...
+Selecting previously unselected package libmd0:amd64.
+Preparing to unpack .../libmd0_1.3.0-1_amd64.deb ...
+Unpacking libmd0:amd64 (1.3.0-1) ...
+Setting up libbz2-1.0:amd64 (1.0.8-7) ...
+Setting up liblzma5:amd64 (5.8.5-1) ...
+Setting up libmd0:amd64 (1.3.0-1) ...
+Selecting previously unselected package dpkg.
+(Reading database ... 1251 files and directories currently installed.)
+Preparing to unpack .../dpkg_1.23.12_amd64.deb ...
+Unpacking dpkg (1.23.12) ...
+Selecting previously unselected package findutils.
+Preparing to unpack .../findutils_4.11.0-3_amd64.deb ...
+Unpacking findutils (4.11.0-3) ...
+Selecting previously unselected package grep.
+Preparing to unpack .../archives/grep_3.12-1_amd64.deb ...
+Unpacking grep (3.12-1) ...
+Selecting previously unselected package gzip.
+Preparing to unpack .../archives/gzip_1.14-1_amd64.deb ...
+Unpacking gzip (1.14-1) ...
+Selecting previously unselected package hostname.
+Preparing to unpack .../hostname_3.25_amd64.deb ...
+Unpacking hostname (3.25) ...
+Selecting previously unselected package ncurses-bin.
+Preparing to unpack .../ncurses-bin_6.6+20260608-2_amd64.deb ...
+Unpacking ncurses-bin (6.6+20260608-2) ...
+Selecting previously unselected package libcrypt1:amd64.
+Preparing to unpack .../libcrypt1_1%3a4.5.2+20251210-1_amd64.deb ...
+Unpacking libcrypt1:amd64 (1:4.5.2+20251210-1) ...
+Setting up libcrypt1:amd64 (1:4.5.2+20251210-1) ...
+Selecting previously unselected package perl-base.
+(Reading database ... 1662 files and directories currently installed.)
+Preparing to unpack .../perl-base_5.44.0-3_amd64.deb ...
+Unpacking perl-base (5.44.0-3) ...
+Selecting previously unselected package sed.
+Preparing to unpack .../archives/sed_4.9-3_amd64.deb ...
+Unpacking sed (4.9-3) ...
+Selecting previously unselected package libncursesw6:amd64.
+Preparing to unpack .../libncursesw6_6.6+20260608-2_amd64.deb ...
+Unpacking libncursesw6:amd64 (6.6+20260608-2) ...
+Selecting previously unselected package libproc2-1:amd64.
+Preparing to unpack .../libproc2-1_2%3a4.0.8-1.1_amd64.deb ...
+Unpacking libproc2-1:amd64 (2:4.0.8-1.1) ...
+Selecting previously unselected package procps.
+Preparing to unpack .../procps_2%3a4.0.8-1.1_amd64.deb ...
+Unpacking procps (2:4.0.8-1.1) ...
+Selecting previously unselected package sysvinit-utils.
+Preparing to unpack .../sysvinit-utils_3.18-2.1_amd64.deb ...
+Unpacking sysvinit-utils (3.18-2.1) ...
+Selecting previously unselected package tar.
+Preparing to unpack .../tar_1.35+dfsg-7_amd64.deb ...
+Unpacking tar (1.35+dfsg-7) ...
+Selecting previously unselected package libaudit-common.
+Preparing to unpack .../libaudit-common_1%3a4.2.2-1_all.deb ...
+Unpacking libaudit-common (1:4.2.2-1) ...
+Selecting previously unselected package libcap-ng0:amd64.
+Preparing to unpack .../libcap-ng0_0.9.6-1+b1_amd64.deb ...
+Unpacking libcap-ng0:amd64 (0.9.6-1+b1) ...
+Selecting previously unselected package libaudit1:amd64.
+Preparing to unpack .../libaudit1_1%3a4.2.2-1_amd64.deb ...
+Unpacking libaudit1:amd64 (1:4.2.2-1) ...
+Selecting previously unselected package libdb5.3t64:amd64.
+Preparing to unpack .../libdb5.3t64_5.3.28+dfsg2-12_amd64.deb ...
+Unpacking libdb5.3t64:amd64 (5.3.28+dfsg2-12) ...
+Selecting previously unselected package debconf.
+Preparing to unpack .../debconf_1.5.92_all.deb ...
+Unpacking debconf (1.5.92) ...
+Selecting previously unselected package libpam0g:amd64.
+Preparing to unpack .../libpam0g_1.7.0-8_amd64.deb ...
+Unpacking libpam0g:amd64 (1.7.0-8) ...
+Selecting previously unselected package libpam-modules-bin.
+Preparing to unpack .../libpam-modules-bin_1.7.0-8_amd64.deb ...
+Unpacking libpam-modules-bin (1.7.0-8) ...
+Setting up libaudit-common (1:4.2.2-1) ...
+Setting up libcap-ng0:amd64 (0.9.6-1+b1) ...
+Setting up libaudit1:amd64 (1:4.2.2-1) ...
+Setting up libdb5.3t64:amd64 (5.3.28+dfsg2-12) ...
+Setting up debconf (1.5.92) ...
+Use of uninitialized value in concatenation (.) or string at /usr/share/perl5/Debconf/Config.pm line 23.
+Setting up libpam0g:amd64 (1.7.0-8) ...
+Use of uninitialized value in concatenation (.) or string at /usr/share/perl5/Debconf/Config.pm line 23.
+Setting up libpam-modules-bin (1.7.0-8) ...
+Selecting previously unselected package libpam-modules:amd64.
+(Reading database ... 3033 files and directories currently installed.)
+Preparing to unpack .../libpam-modules_1.7.0-8_amd64.deb ...
+Use of uninitialized value in concatenation (.) or string at /usr/share/perl5/Debconf/Config.pm line 23.
+Unpacking libpam-modules:amd64 (1.7.0-8) ...
+Selecting previously unselected package libpam-runtime.
+Preparing to unpack .../libpam-runtime_1.7.0-8_all.deb ...
+Unpacking libpam-runtime (1.7.0-8) ...
+Selecting previously unselected package libblkid1:amd64.
+Preparing to unpack .../libblkid1_2.42.4-1_amd64.deb ...
+Unpacking libblkid1:amd64 (2.42.4-1) ...
+Selecting previously unselected package libmount1:amd64.
+Preparing to unpack .../libmount1_2.42.4-1_amd64.deb ...
+Unpacking libmount1:amd64 (2.42.4-1) ...
+Selecting previously unselected package libsmartcols1:amd64.
+Preparing to unpack .../libsmartcols1_2.42.4-1_amd64.deb ...
+Unpacking libsmartcols1:amd64 (2.42.4-1) ...
+Selecting previously unselected package libudev1:amd64.
+Preparing to unpack .../libudev1_262.2-1_amd64.deb ...
+Unpacking libudev1:amd64 (262.2-1) ...
+Selecting previously unselected package libuuid1:amd64.
+Preparing to unpack .../libuuid1_2.42.4-1_amd64.deb ...
+Unpacking libuuid1:amd64 (2.42.4-1) ...
+Setting up libpam-modules:amd64 (1.7.0-8) ...
+Setting up libpam-runtime (1.7.0-8) ...
+Use of uninitialized value in concatenation (.) or string at /usr/share/perl5/Debconf/Config.pm line 23.
+Setting up libblkid1:amd64 (2.42.4-1) ...
+Setting up libmount1:amd64 (2.42.4-1) ...
+Setting up libsmartcols1:amd64 (2.42.4-1) ...
+Setting up libudev1:amd64 (262.2-1) ...
+Setting up libuuid1:amd64 (2.42.4-1) ...
+Selecting previously unselected package util-linux.
+(Reading database ... 3362 files and directories currently installed.)
+Preparing to unpack .../util-linux_2.42.4-1_amd64.deb ...
+Unpacking util-linux (2.42.4-1) ...
+Selecting previously unselected package libdebconfclient0:amd64.
+Preparing to unpack .../libdebconfclient0_0.284_amd64.deb ...
+Unpacking libdebconfclient0:amd64 (0.284) ...
+Selecting previously unselected package base-passwd.
+Preparing to unpack .../base-passwd_3.6.8_amd64.deb ...
+Unpacking base-passwd (3.6.8) ...
+Selecting previously unselected package init-system-helpers.
+Preparing to unpack .../init-system-helpers_1.69+nmu3_all.deb ...
+Unpacking init-system-helpers (1.69+nmu3) ...
+Selecting previously unselected package libc-bin.
+Preparing to unpack .../libc-bin_2.44-6_amd64.deb ...
+Unpacking libc-bin (2.44-6) ...
+Selecting previously unselected package ncurses-base.
+Preparing to unpack .../ncurses-base_6.6+20260608-2_all.deb ...
+Unpacking ncurses-base (6.6+20260608-2) ...
+Setting up grep (3.12-1) ...
+Setting up tar (1.35+dfsg-7) ...
+update-alternatives: using /usr/sbin/rmt-tar to provide /usr/sbin/rmt (rmt) in auto mode
+update-alternatives: warning: skip creation of /usr/share/man/man8/rmt.8.gz because associated file /usr/share/man/man8/rmt-tar.8.gz (of link group rmt) does not exist
+Setting up libc-bin (2.44-6) ...
+Setting up ncurses-bin (6.6+20260608-2) ...
+Setting up coreutils (9.12-0.3) ...
+Setting up diffutils (1:3.12-1) ...
+Setting up perl-base (5.44.0-3) ...
+Setting up hostname (3.25) ...
+Setting up ncurses-base (6.6+20260608-2) ...
+Setting up libproc2-1:amd64 (2:4.0.8-1.1) ...
+Setting up init-system-helpers (1.69+nmu3) ...
+Setting up sed (4.9-3) ...
+Setting up gzip (1.14-1) ...
+Setting up util-linux (2.42.4-1) ...
+update-alternatives: using /bin/more to provide /usr/bin/pager (pager) in auto mode
+update-alternatives: warning: skip creation of /usr/share/man/man1/pager.1.gz because associated file /usr/share/man/man1/more.1.gz (of link group pager) does not exist
+Setting up libncursesw6:amd64 (6.6+20260608-2) ...
+Setting up dpkg (1.23.12) ...
+Setting up findutils (4.11.0-3) ...
+Setting up procps (2:4.0.8-1.1) ...
+Setting up sysvinit-utils (3.18-2.1) ...
+Setting up debianutils (5.24) ...
+update-alternatives: using /usr/bin/which.debianutils to provide /usr/bin/which (which) in auto mode
+update-alternatives: warning: skip creation of /usr/share/man/man1/which.1.gz because associated file /usr/share/man/man1/which.debianutils.1.gz (of link group which) does not exist
+update-alternatives: warning: skip creation of /usr/share/man/de/man1/which.1.gz because associated file /usr/share/man/de/man1/which.debianutils.1.gz (of link group which) does not exist
+update-alternatives: warning: skip creation of /usr/share/man/es/man1/which.1.gz because associated file /usr/share/man/es/man1/which.debianutils.1.gz (of link group which) does not exist
+update-alternatives: warning: skip creation of /usr/share/man/fr/man1/which.1.gz because associated file /usr/share/man/fr/man1/which.debianutils.1.gz (of link group which) does not exist
+update-alternatives: warning: skip creation of /usr/share/man/it/man1/which.1.gz because associated file /usr/share/man/it/man1/which.debianutils.1.gz (of link group which) does not exist
+update-alternatives: warning: skip creation of /usr/share/man/ja/man1/which.1.gz because associated file /usr/share/man/ja/man1/which.debianutils.1.gz (of link group which) does not exist
+update-alternatives: warning: skip creation of /usr/share/man/pl/man1/which.1.gz because associated file /usr/share/man/pl/man1/which.debianutils.1.gz (of link group which) does not exist
+update-alternatives: warning: skip creation of /usr/share/man/sl/man1/which.1.gz because associated file /usr/share/man/sl/man1/which.debianutils.1.gz (of link group which) does not exist
+Setting up libdebconfclient0:amd64 (0.284) ...
+Setting up base-files (14.2) ...
+Setting up base-passwd (3.6.8) ...
+Setting up dash (0.5.12-13) ...
+Setting up bash (5.3-4+b1) ...
+update-alternatives: error: alternative path /usr/share/man/man7/bash-builtins.7.gz does not exist
+Processing triggers for libc-bin (2.44-6) ...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+coreutils is already the newest version (9.12-0.3).
+util-linux is already the newest version (2.42.4-1).
+Solving dependencies...
+The following additional packages will be installed:
+  dbus-system-bus-common efibootmgr git-man libapparmor1 libarchive13t64
+  libbrotli1 libcom-err2 libcurl3t64-gnutls libcurl4-gnutls libefiboot1t64
+  libefivar1t64 liberror-perl libexpat1 libffi8 libgdbm-compat4t64 libgdbm6t64
+  libgnutls30t64 libgssapi-krb5-2 libhogweed6t64 libidn2-0 libk5crypto3
+  libkeyutils1 libkmod2 libkrb5-3 libkrb5support0 libldap2 liblmdb0 liblz4-1
+  libnettle8t64 libnghttp2-14 libnghttp3-9 libngtcp2-16
+  libngtcp2-crypto-gnutls8 libp11-kit0 libperl5.44 libpopt0 libpsl5t64
+  libsasl2-2 libsasl2-modules-db libssh2-1t64 libsystemd-shared libtasn1-6
+  libunistring5 libxml2-16 libxxhash0 openssl perl perl-modules-5.44
+  systemd-boot-efi-amd64-signed systemd-boot-tools systemd-sysv
+Suggested packages:
+  gettext-base git-doc git-email git-gui gitk gitweb git-cvs git-svn lrzip
+  gdbm-l10n gnutls-bin krb5-doc krb5-user sensible-utils libbpf1
+  libcryptsetup12 libcurl4t64 libdw1t64 libelf1t64 libfdisk1 libfido2-1
+  libmicrohttpd12t64 libpwquality1 libqrencode4 libseccomp2
+  libtss2-esys-3.0.2-0t64 libtss2-mu-4.0.1-0t64 libtss2-rc0t64
+  libtss2-tcti-device0t64 nfs-common perl-doc libterm-readline-gnu-perl
+  | libterm-readline-perl-perl make libtap-harness-archive-perl systemd-homed
+  systemd-imds systemd-userdbd systemd-report systemd-repart polkitd
+  systemd-ukify libnss-myhostname
+Recommended packages:
+  dbus-bin patch less ssh-client krb5-locales libldap-common publicsuffix
+  libsasl2-modules netbase linux-sysctl-defaults login systemd-timesyncd
+  | time-daemon systemd-tpm systemd-cryptsetup libbpf1 libcryptsetup12
+  libseccomp2 shim-signed libnss-mymachines libfdisk1 libpam-systemd
+  libnss-systemd libtss2-esys-3.0.2-0t64 libtss2-mu-4.0.1-0t64 libtss2-rc0t64
+  libtss2-tcti-device0t64
+The following NEW packages will be installed:
+  ca-certificates dbus-broker dbus-system-bus-common dosfstools efibootmgr git
+  git-man libapparmor1 libarchive13t64 libbrotli1 libcom-err2
+  libcurl3t64-gnutls libcurl4-gnutls libefiboot1t64 libefivar1t64
+  liberror-perl libexpat1 libffi8 libgdbm-compat4t64 libgdbm6t64
+  libgnutls30t64 libgssapi-krb5-2 libhogweed6t64 libidn2-0 libk5crypto3
+  libkeyutils1 libkmod2 libkrb5-3 libkrb5support0 libldap2 liblmdb0 liblz4-1
+  libnettle8t64 libnghttp2-14 libnghttp3-9 libngtcp2-16
+  libngtcp2-crypto-gnutls8 libnss-resolve libp11-kit0 libperl5.44 libpopt0
+  libpsl5t64 libsasl2-2 libsasl2-modules-db libssh2-1t64 libsystemd-shared
+  libtasn1-6 libunistring5 libxml2-16 libxxhash0 mount openssl perl
+  perl-modules-5.44 systemd systemd-boot systemd-boot-efi-amd64-signed
+  systemd-boot-tools systemd-container systemd-resolved systemd-sysv udev
+0 upgraded, 62 newly installed, 0 to remove and 0 not upgraded.
+Need to get 39.0 MB of archives.
+After this operation, 168 MB of additional disk space will be used.
+Get:1 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 mount amd64 2.42.4-1 [172 kB]
+Get:2 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libsystemd-shared amd64 262.2-1 [2797 kB]
+Get:3 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 systemd amd64 262.2-1 [3483 kB]
+Get:4 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 systemd-sysv amd64 262.2-1 [42.1 kB]
+Get:5 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libexpat1 amd64 2.11.0-2 [143 kB]
+Get:6 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libkmod2 amd64 34.4-1 [65.3 kB]
+Get:7 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 udev amd64 262.2-1 [1497 kB]
+Get:8 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 openssl amd64 3.6.5-2 [1554 kB]
+Get:9 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 ca-certificates all 20261130 [133 kB]
+Get:10 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 perl-modules-5.44 all 5.44.0-3 [3261 kB]
+Get:11 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libgdbm6t64 amd64 1.26-1+b2 [77.7 kB]
+Get:12 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libgdbm-compat4t64 amd64 1.26-1+b2 [52.0 kB]
+Get:13 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libperl5.44 amd64 5.44.0-3 [4354 kB]
+Get:14 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 perl amd64 5.44.0-3 [266 kB]
+Get:15 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libapparmor1 amd64 5.0.2-8 [40.8 kB]
+Get:16 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 dbus-system-bus-common all 1.16.6-2 [53.2 kB]
+Get:17 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 dbus-broker amd64 37-5 [164 kB]
+Get:18 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 dosfstools amd64 4.2-1.2 [133 kB]
+Get:19 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libefivar1t64 amd64 39-2+b2 [60.5 kB]
+Get:20 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libefiboot1t64 amd64 39-2+b2 [44.1 kB]
+Get:21 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libpopt0 amd64 1.19+dfsg-3 [44.6 kB]
+Get:22 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 efibootmgr amd64 18-4.1 [30.6 kB]
+Get:23 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libnghttp3-9 amd64 1.17.0-1 [68.1 kB]
+Get:24 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libngtcp2-16 amd64 1.24.0-1 [145 kB]
+Get:25 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libbrotli1 amd64 1.2.1-1 [309 kB]
+Get:26 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libnettle8t64 amd64 3.10.2-1+b1 [305 kB]
+Get:27 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libhogweed6t64 amd64 3.10.2-1+b1 [335 kB]
+Get:28 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libunistring5 amd64 1.4.2-1 [480 kB]
+Get:29 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libidn2-0 amd64 2.3.8-5 [109 kB]
+Get:30 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libffi8 amd64 3.8.3-2 [32.8 kB]
+Get:31 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libp11-kit0 amd64 0.26.6-2 [499 kB]
+Get:32 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libtasn1-6 amd64 4.21.0-2+b1 [49.3 kB]
+Get:33 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libgnutls30t64 amd64 3.8.14-2 [1623 kB]
+Get:34 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libkrb5support0 amd64 1.22.3-1 [33.0 kB]
+Get:35 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libcom-err2 amd64 1.47.4-1+b3 [19.6 kB]
+Get:36 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libk5crypto3 amd64 1.22.3-1 [82.3 kB]
+Get:37 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libkeyutils1 amd64 1.6.3-6+b2 [9348 B]
+Get:38 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libkrb5-3 amd64 1.22.3-1 [357 kB]
+Get:39 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libgssapi-krb5-2 amd64 1.22.3-1 [147 kB]
+Get:40 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 liblmdb0 amd64 0.9.35-1 [45.8 kB]
+Get:41 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libsasl2-modules-db amd64 2.1.28+dfsg1-13 [19.0 kB]
+Get:42 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libsasl2-2 amd64 2.1.28+dfsg1-13 [59.6 kB]
+Get:43 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libldap2 amd64 2.6.14+dfsg-2+b1 [201 kB]
+Get:44 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libnghttp2-14 amd64 1.71.0-1 [83.7 kB]
+Get:45 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libngtcp2-crypto-gnutls8 amd64 1.24.0-1 [23.9 kB]
+Get:46 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libpsl5t64 amd64 0.23.3-1 [61.7 kB]
+Get:47 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libssh2-1t64 amd64 1.11.1-6 [253 kB]
+Get:48 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libcurl4-gnutls amd64 8.24.0-1 [478 kB]
+Get:49 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libcurl3t64-gnutls amd64 8.24.0-1 [18.1 kB]
+Get:50 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 liberror-perl all 0.17032-1 [24.4 kB]
+Get:51 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 git-man all 1:2.53.0-1 [2326 kB]
+Get:52 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 git amd64 1:2.53.0-1 [9410 kB]
+Get:53 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libxxhash0 amd64 0.8.3-2+b2 [27.1 kB]
+Get:54 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 liblz4-1 amd64 1.10.0-10 [70.3 kB]
+Get:55 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libxml2-16 amd64 2.15.4+dfsg-1+b1 [684 kB]
+Get:56 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libarchive13t64 amd64 3.8.11-1 [387 kB]
+Get:57 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 libnss-resolve amd64 262.2-1 [172 kB]
+Get:58 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 systemd-boot-tools amd64 262.2-1 [125 kB]
+Get:59 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 systemd-boot-efi-amd64-signed amd64 262.2-1 [72.2 kB]
+Get:60 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 systemd-boot amd64 262.2-1 [84.4 kB]
+Get:61 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 systemd-container amd64 262.2-1 [924 kB]
+Get:62 https://snapshot.debian.org/archive/debian/20261224T000000Z forky/main amd64 systemd-resolved amd64 262.2-1 [341 kB]
+Fetched 39.0 MB in 3s (14.7 MB/s)
+Selecting previously unselected package mount.
+(Reading database ... 3777 files and directories currently installed.)
+Preparing to unpack .../mount_2.42.4-1_amd64.deb ...
+Unpacking mount (2.42.4-1) ...
+Selecting previously unselected package libsystemd-shared:amd64.
+Preparing to unpack .../libsystemd-shared_262.2-1_amd64.deb ...
+Unpacking libsystemd-shared:amd64 (262.2-1) ...
+Setting up libsystemd-shared:amd64 (262.2-1) ...
+Selecting previously unselected package systemd.
+(Reading database ... 3812 files and directories currently installed.)
+Preparing to unpack .../systemd_262.2-1_amd64.deb ...
+Unpacking systemd (262.2-1) ...
+Setting up systemd (262.2-1) ...
+Created symlink '/etc/systemd/system/multi-user.target.wants/remote-fs.target' → '/usr/lib/systemd/system/remote-fs.target'.
+Created symlink '/etc/systemd/system/sysinit.target.wants/systemd-pstore.service' → '/usr/lib/systemd/system/systemd-pstore.service'.
+Created symlink '/etc/systemd/system/autovt@.service' → '/usr/lib/systemd/system/getty@.service'.
+Created symlink '/etc/systemd/system/getty.target.wants/getty@tty1.service' → '/usr/lib/systemd/system/getty@.service'.
+Creating group 'lpadmin' with GID 999.
+Creating group 'systemd-journal' with GID 998.
+Creating group 'systemd-network' with GID 997.
+Creating user 'systemd-network' (systemd Network Management) with UID 997 and GID 997.
+Selecting previously unselected package systemd-sysv.
+(Reading database ... 4778 files and directories currently installed.)
+Preparing to unpack .../systemd-sysv_262.2-1_amd64.deb ...
+Unpacking systemd-sysv (262.2-1) ...
+Selecting previously unselected package libexpat1:amd64.
+Preparing to unpack .../libexpat1_2.11.0-2_amd64.deb ...
+Unpacking libexpat1:amd64 (2.11.0-2) ...
+Selecting previously unselected package libkmod2:amd64.
+Preparing to unpack .../libkmod2_34.4-1_amd64.deb ...
+Unpacking libkmod2:amd64 (34.4-1) ...
+Selecting previously unselected package udev.
+Preparing to unpack .../udev_262.2-1_amd64.deb ...
+Unpacking udev (262.2-1) ...
+Selecting previously unselected package openssl.
+Preparing to unpack .../openssl_3.6.5-2_amd64.deb ...
+Unpacking openssl (3.6.5-2) ...
+Selecting previously unselected package ca-certificates.
+Preparing to unpack .../ca-certificates_20261130_all.deb ...
+Unpacking ca-certificates (20261130) ...
+Selecting previously unselected package perl-modules-5.44.
+Preparing to unpack .../perl-modules-5.44_5.44.0-3_all.deb ...
+Unpacking perl-modules-5.44 (5.44.0-3) ...
+Selecting previously unselected package libgdbm6t64:amd64.
+Preparing to unpack .../libgdbm6t64_1.26-1+b2_amd64.deb ...
+Unpacking libgdbm6t64:amd64 (1.26-1+b2) ...
+Selecting previously unselected package libgdbm-compat4t64:amd64.
+Preparing to unpack .../libgdbm-compat4t64_1.26-1+b2_amd64.deb ...
+Unpacking libgdbm-compat4t64:amd64 (1.26-1+b2) ...
+Selecting previously unselected package libperl5.44:amd64.
+Preparing to unpack .../libperl5.44_5.44.0-3_amd64.deb ...
+Unpacking libperl5.44:amd64 (5.44.0-3) ...
+Selecting previously unselected package perl.
+Preparing to unpack .../perl_5.44.0-3_amd64.deb ...
+Unpacking perl (5.44.0-3) ...
+Selecting previously unselected package libapparmor1:amd64.
+Preparing to unpack .../libapparmor1_5.0.2-8_amd64.deb ...
+Unpacking libapparmor1:amd64 (5.0.2-8) ...
+Selecting previously unselected package dbus-system-bus-common.
+Preparing to unpack .../dbus-system-bus-common_1.16.6-2_all.deb ...
+Unpacking dbus-system-bus-common (1.16.6-2) ...
+Selecting previously unselected package dbus-broker.
+Preparing to unpack .../dbus-broker_37-5_amd64.deb ...
+Unpacking dbus-broker (37-5) ...
+Selecting previously unselected package dosfstools.
+Preparing to unpack .../dosfstools_4.2-1.2_amd64.deb ...
+Unpacking dosfstools (4.2-1.2) ...
+Selecting previously unselected package libefivar1t64:amd64.
+Preparing to unpack .../libefivar1t64_39-2+b2_amd64.deb ...
+Unpacking libefivar1t64:amd64 (39-2+b2) ...
+Selecting previously unselected package libefiboot1t64:amd64.
+Preparing to unpack .../libefiboot1t64_39-2+b2_amd64.deb ...
+Unpacking libefiboot1t64:amd64 (39-2+b2) ...
+Selecting previously unselected package libpopt0:amd64.
+Preparing to unpack .../libpopt0_1.19+dfsg-3_amd64.deb ...
+Unpacking libpopt0:amd64 (1.19+dfsg-3) ...
+Selecting previously unselected package efibootmgr.
+Preparing to unpack .../efibootmgr_18-4.1_amd64.deb ...
+Unpacking efibootmgr (18-4.1) ...
+Selecting previously unselected package libnghttp3-9:amd64.
+Preparing to unpack .../libnghttp3-9_1.17.0-1_amd64.deb ...
+Unpacking libnghttp3-9:amd64 (1.17.0-1) ...
+Selecting previously unselected package libngtcp2-16:amd64.
+Preparing to unpack .../libngtcp2-16_1.24.0-1_amd64.deb ...
+Unpacking libngtcp2-16:amd64 (1.24.0-1) ...
+Selecting previously unselected package libbrotli1:amd64.
+Preparing to unpack .../libbrotli1_1.2.1-1_amd64.deb ...
+Unpacking libbrotli1:amd64 (1.2.1-1) ...
+Selecting previously unselected package libnettle8t64:amd64.
+Preparing to unpack .../libnettle8t64_3.10.2-1+b1_amd64.deb ...
+Unpacking libnettle8t64:amd64 (3.10.2-1+b1) ...
+Selecting previously unselected package libhogweed6t64:amd64.
+Preparing to unpack .../libhogweed6t64_3.10.2-1+b1_amd64.deb ...
+Unpacking libhogweed6t64:amd64 (3.10.2-1+b1) ...
+Selecting previously unselected package libunistring5:amd64.
+Preparing to unpack .../libunistring5_1.4.2-1_amd64.deb ...
+Unpacking libunistring5:amd64 (1.4.2-1) ...
+Selecting previously unselected package libidn2-0:amd64.
+Preparing to unpack .../libidn2-0_2.3.8-5_amd64.deb ...
+Unpacking libidn2-0:amd64 (2.3.8-5) ...
+Selecting previously unselected package libffi8:amd64.
+Preparing to unpack .../libffi8_3.8.3-2_amd64.deb ...
+Unpacking libffi8:amd64 (3.8.3-2) ...
+Selecting previously unselected package libp11-kit0:amd64.
+Preparing to unpack .../libp11-kit0_0.26.6-2_amd64.deb ...
+Unpacking libp11-kit0:amd64 (0.26.6-2) ...
+Selecting previously unselected package libtasn1-6:amd64.
+Preparing to unpack .../libtasn1-6_4.21.0-2+b1_amd64.deb ...
+Unpacking libtasn1-6:amd64 (4.21.0-2+b1) ...
+Selecting previously unselected package libgnutls30t64:amd64.
+Preparing to unpack .../libgnutls30t64_3.8.14-2_amd64.deb ...
+Unpacking libgnutls30t64:amd64 (3.8.14-2) ...
+Selecting previously unselected package libkrb5support0:amd64.
+Preparing to unpack .../libkrb5support0_1.22.3-1_amd64.deb ...
+Unpacking libkrb5support0:amd64 (1.22.3-1) ...
+Selecting previously unselected package libcom-err2:amd64.
+Preparing to unpack .../libcom-err2_1.47.4-1+b3_amd64.deb ...
+Unpacking libcom-err2:amd64 (1.47.4-1+b3) ...
+Selecting previously unselected package libk5crypto3:amd64.
+Preparing to unpack .../libk5crypto3_1.22.3-1_amd64.deb ...
+Unpacking libk5crypto3:amd64 (1.22.3-1) ...
+Selecting previously unselected package libkeyutils1:amd64.
+Preparing to unpack .../libkeyutils1_1.6.3-6+b2_amd64.deb ...
+Unpacking libkeyutils1:amd64 (1.6.3-6+b2) ...
+Selecting previously unselected package libkrb5-3:amd64.
+Preparing to unpack .../libkrb5-3_1.22.3-1_amd64.deb ...
+Unpacking libkrb5-3:amd64 (1.22.3-1) ...
+Selecting previously unselected package libgssapi-krb5-2:amd64.
+Preparing to unpack .../libgssapi-krb5-2_1.22.3-1_amd64.deb ...
+Unpacking libgssapi-krb5-2:amd64 (1.22.3-1) ...
+Selecting previously unselected package liblmdb0:amd64.
+Preparing to unpack .../liblmdb0_0.9.35-1_amd64.deb ...
+Unpacking liblmdb0:amd64 (0.9.35-1) ...
+Selecting previously unselected package libsasl2-modules-db:amd64.
+Preparing to unpack .../libsasl2-modules-db_2.1.28+dfsg1-13_amd64.deb ...
+Unpacking libsasl2-modules-db:amd64 (2.1.28+dfsg1-13) ...
+Selecting previously unselected package libsasl2-2:amd64.
+Preparing to unpack .../libsasl2-2_2.1.28+dfsg1-13_amd64.deb ...
+Unpacking libsasl2-2:amd64 (2.1.28+dfsg1-13) ...
+Selecting previously unselected package libldap2:amd64.
+Preparing to unpack .../libldap2_2.6.14+dfsg-2+b1_amd64.deb ...
+Unpacking libldap2:amd64 (2.6.14+dfsg-2+b1) ...
+Selecting previously unselected package libnghttp2-14:amd64.
+Preparing to unpack .../libnghttp2-14_1.71.0-1_amd64.deb ...
+Unpacking libnghttp2-14:amd64 (1.71.0-1) ...
+Selecting previously unselected package libngtcp2-crypto-gnutls8:amd64.
+Preparing to unpack .../libngtcp2-crypto-gnutls8_1.24.0-1_amd64.deb ...
+Unpacking libngtcp2-crypto-gnutls8:amd64 (1.24.0-1) ...
+Selecting previously unselected package libpsl5t64:amd64.
+Preparing to unpack .../libpsl5t64_0.23.3-1_amd64.deb ...
+Unpacking libpsl5t64:amd64 (0.23.3-1) ...
+Selecting previously unselected package libssh2-1t64:amd64.
+Preparing to unpack .../libssh2-1t64_1.11.1-6_amd64.deb ...
+Unpacking libssh2-1t64:amd64 (1.11.1-6) ...
+Selecting previously unselected package libcurl4-gnutls:amd64.
+Preparing to unpack .../libcurl4-gnutls_8.24.0-1_amd64.deb ...
+Unpacking libcurl4-gnutls:amd64 (8.24.0-1) ...
+Selecting previously unselected package libcurl3t64-gnutls:amd64.
+Preparing to unpack .../libcurl3t64-gnutls_8.24.0-1_amd64.deb ...
+Unpacking libcurl3t64-gnutls:amd64 (8.24.0-1) ...
+Selecting previously unselected package liberror-perl.
+Preparing to unpack .../liberror-perl_0.17032-1_all.deb ...
+Unpacking liberror-perl (0.17032-1) ...
+Selecting previously unselected package git-man.
+Preparing to unpack .../git-man_1%3a2.53.0-1_all.deb ...
+Unpacking git-man (1:2.53.0-1) ...
+Selecting previously unselected package git.
+Preparing to unpack .../git_1%3a2.53.0-1_amd64.deb ...
+Unpacking git (1:2.53.0-1) ...
+Selecting previously unselected package libxxhash0:amd64.
+Preparing to unpack .../libxxhash0_0.8.3-2+b2_amd64.deb ...
+Unpacking libxxhash0:amd64 (0.8.3-2+b2) ...
+Selecting previously unselected package liblz4-1:amd64.
+Preparing to unpack .../liblz4-1_1.10.0-10_amd64.deb ...
+Unpacking liblz4-1:amd64 (1.10.0-10) ...
+Selecting previously unselected package libxml2-16:amd64.
+Preparing to unpack .../libxml2-16_2.15.4+dfsg-1+b1_amd64.deb ...
+Unpacking libxml2-16:amd64 (2.15.4+dfsg-1+b1) ...
+Selecting previously unselected package libarchive13t64:amd64.
+Preparing to unpack .../libarchive13t64_3.8.11-1_amd64.deb ...
+Unpacking libarchive13t64:amd64 (3.8.11-1) ...
+Selecting previously unselected package libnss-resolve:amd64.
+Preparing to unpack .../libnss-resolve_262.2-1_amd64.deb ...
+Unpacking libnss-resolve:amd64 (262.2-1) ...
+Selecting previously unselected package systemd-boot-tools.
+Preparing to unpack .../systemd-boot-tools_262.2-1_amd64.deb ...
+Unpacking systemd-boot-tools (262.2-1) ...
+Selecting previously unselected package systemd-boot-efi-amd64-signed.
+Preparing to unpack .../systemd-boot-efi-amd64-signed_262.2-1_amd64.deb ...
+Unpacking systemd-boot-efi-amd64-signed (262.2-1) ...
+Selecting previously unselected package systemd-boot.
+Preparing to unpack .../systemd-boot_262.2-1_amd64.deb ...
+Unpacking systemd-boot (262.2-1) ...
+Selecting previously unselected package systemd-container.
+Preparing to unpack .../systemd-container_262.2-1_amd64.deb ...
+Unpacking systemd-container (262.2-1) ...
+Selecting previously unselected package systemd-resolved.
+Preparing to unpack .../systemd-resolved_262.2-1_amd64.deb ...
+Unpacking systemd-resolved (262.2-1) ...
+Setting up libexpat1:amd64 (2.11.0-2) ...
+Setting up liblmdb0:amd64 (0.9.35-1) ...
+Setting up systemd-sysv (262.2-1) ...
+Setting up libkeyutils1:amd64 (1.6.3-6+b2) ...
+Setting up libapparmor1:amd64 (5.0.2-8) ...
+Setting up libgdbm6t64:amd64 (1.26-1+b2) ...
+Setting up libgdbm-compat4t64:amd64 (1.26-1+b2) ...
+Setting up libxml2-16:amd64 (2.15.4+dfsg-1+b1) ...
+Setting up libefivar1t64:amd64 (39-2+b2) ...
+Setting up libbrotli1:amd64 (1.2.1-1) ...
+Setting up dosfstools (4.2-1.2) ...
+Setting up libnghttp2-14:amd64 (1.71.0-1) ...
+Setting up libcom-err2:amd64 (1.47.4-1+b3) ...
+Setting up libkrb5support0:amd64 (1.22.3-1) ...
+Setting up libsasl2-modules-db:amd64 (2.1.28+dfsg1-13) ...
+Setting up perl-modules-5.44 (5.44.0-3) ...
+Setting up libnettle8t64:amd64 (3.10.2-1+b1) ...
+Setting up systemd-boot-tools (262.2-1) ...
+Setting up libunistring5:amd64 (1.4.2-1) ...
+Setting up libk5crypto3:amd64 (1.22.3-1) ...
+Setting up libsasl2-2:amd64 (2.1.28+dfsg1-13) ...
+Setting up libnghttp3-9:amd64 (1.17.0-1) ...
+Setting up libffi8:amd64 (3.8.3-2) ...
+Setting up libperl5.44:amd64 (5.44.0-3) ...
+Setting up libhogweed6t64:amd64 (3.10.2-1+b1) ...
+Setting up mount (2.42.4-1) ...
+Setting up libxxhash0:amd64 (0.8.3-2+b2) ...
+Setting up libefiboot1t64:amd64 (39-2+b2) ...
+Setting up libtasn1-6:amd64 (4.21.0-2+b1) ...
+Setting up git-man (1:2.53.0-1) ...
+Setting up libngtcp2-16:amd64 (1.24.0-1) ...
+Setting up libkrb5-3:amd64 (1.22.3-1) ...
+Setting up libssh2-1t64:amd64 (1.11.1-6) ...
+Setting up dbus-system-bus-common (1.16.6-2) ...
+Creating group 'messagebus' with GID 996.
+Creating user 'messagebus' (System Message Bus) with UID 996 and GID 996.
+Setting up openssl (3.6.5-2) ...
+Setting up systemd-boot-efi-amd64-signed (262.2-1) ...
+Setting up libnss-resolve:amd64 (262.2-1) ...
+Setting up libldap2:amd64 (2.6.14+dfsg-2+b1) ...
+Setting up libkmod2:amd64 (34.4-1) ...
+Setting up libpopt0:amd64 (1.19+dfsg-3) ...
+Setting up efibootmgr (18-4.1) ...
+Setting up liblz4-1:amd64 (1.10.0-10) ...
+Setting up libidn2-0:amd64 (2.3.8-5) ...
+Setting up systemd-boot (262.2-1) ...
+Created symlink '/etc/systemd/system/sysinit.target.wants/systemd-boot-clear-sysfail.service' → '/usr/lib/systemd/system/systemd-boot-clear-sysfail.service'.
+Created symlink '/etc/systemd/system/sysinit.target.wants/systemd-boot-update.service' → '/usr/lib/systemd/system/systemd-boot-update.service'.
+Created symlink '/etc/systemd/system/sockets.target.wants/systemd-sysupdate-notify-bootctl.socket' → '/usr/lib/systemd/system/systemd-sysupdate-notify-bootctl.socket'.
+Setting up ca-certificates (20261130) ...
+Clearing symlinks in /etc/ssl/certs...
+done.
+Updating certificates in /etc/ssl/certs...
+118 added, 0 removed; done.
+Running hooks in /etc/ca-certificates/update.d...
+done.
+Setting up perl (5.44.0-3) ...
+Setting up libp11-kit0:amd64 (0.26.6-2) ...
+Setting up libgssapi-krb5-2:amd64 (1.22.3-1) ...
+Setting up udev (262.2-1) ...
+Creating group 'input' with GID 995.
+Creating group 'sgx' with GID 994.
+Creating group 'clock' with GID 993.
+Creating group 'kvm' with GID 992.
+Creating group 'render' with GID 991.
+Setting up dbus-broker (37-5) ...
+Created symlink '/etc/systemd/user/dbus.service' → '/usr/lib/systemd/user/dbus-broker.service'.
+Created symlink '/etc/systemd/system/dbus.service' → '/usr/lib/systemd/system/dbus-broker.service'.
+Setting up libarchive13t64:amd64 (3.8.11-1) ...
+Setting up systemd-resolved (262.2-1) ...
+Converting /etc/resolv.conf to a symlink to /run/systemd/resolve/stub-resolv.conf...
+Creating group 'systemd-resolve' with GID 990.
+Creating user 'systemd-resolve' (systemd Resolver) with UID 990 and GID 990.
+Created symlink '/etc/systemd/system/dbus-org.freedesktop.resolve1.service' → '/usr/lib/systemd/system/systemd-resolved.service'.
+Created symlink '/etc/systemd/system/sysinit.target.wants/systemd-resolved.service' → '/usr/lib/systemd/system/systemd-resolved.service'.
+Created symlink '/etc/systemd/system/sockets.target.wants/systemd-resolved-varlink.socket' → '/usr/lib/systemd/system/systemd-resolved-varlink.socket'.
+Created symlink '/etc/systemd/system/sockets.target.wants/systemd-resolved-monitor.socket' → '/usr/lib/systemd/system/systemd-resolved-monitor.socket'.
+Setting up libgnutls30t64:amd64 (3.8.14-2) ...
+Setting up libpsl5t64:amd64 (0.23.3-1) ...
+Setting up liberror-perl (0.17032-1) ...
+Setting up systemd-container (262.2-1) ...
+Created symlink '/etc/systemd/system/multi-user.target.wants/machines.target' → '/usr/lib/systemd/system/machines.target'.
+Setting up libngtcp2-crypto-gnutls8:amd64 (1.24.0-1) ...
+Setting up libcurl4-gnutls:amd64 (8.24.0-1) ...
+Setting up libcurl3t64-gnutls:amd64 (8.24.0-1) ...
+Setting up git (1:2.53.0-1) ...
+Processing triggers for libc-bin (2.44-6) ...
+Processing triggers for systemd (262.2-1) ...
+Processing triggers for procps (2:4.0.8-1.1) ...
+‣ [main]  Generating hardware database
+‣ [main]  Copying in extra file trees…
+‣ [main]  Running postinstall script /work/image/mkosi.postinst.chroot…
+Created symlink '/etc/systemd/system/systemd-keyring-setup.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/modprobe@.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-modules-load.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/getty@.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-vconsole-setup.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-homed.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-homed-activate.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-userdbd.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-userdbd.socket' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-userdb-load-credentials.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-nsresourced.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-nsresourced.socket' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-timesyncd.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-boot-random-seed.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-hwdb-update.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-journal-catalog-update.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/ldconfig.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-sysusers.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-firstboot.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-update-done.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-boot-update.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-update-utmp.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-coredumpd.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-coredump-register.service' → '/dev/null'.
+Created symlink '/etc/systemd/system/systemd-networkd-persistent-storage.service' → '/dev/null'.
+‣ [main]  Running postinstall script /work/image/mkosi.conf.d/debian/mkosi.postinst.chroot…
+‣ [main]  Generating system users
+‣ [main]  Generating volatile files
+‣ [main]  Applying presets…
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/getty@.service is masked
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/systemd-homed.service is masked
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/systemd-boot-update.service is masked
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/systemd-nsresourced.socket is masked
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/systemd-coredumpd.service is masked
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/systemd-homed-activate.service is masked
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/systemd-timesyncd.service is masked
+Failed to preset all unit: Unit /buildroot/etc/systemd/system/systemd-userdbd.socket is masked
+Unit /buildroot/etc/systemd/system/systemd-journal-catalog-update.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-userdb-load-credentials.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-sysusers.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-boot-random-seed.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-nsresourced.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-coredump-register.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-keyring-setup.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-hwdb-update.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-networkd-persistent-storage.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-update-utmp.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-userdbd.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/modprobe@.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-vconsole-setup.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-modules-load.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-firstboot.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/ldconfig.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-update-done.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/getty@.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-homed.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-boot-update.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-nsresourced.socket is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-coredumpd.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-homed-activate.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-timesyncd.service is masked, ignoring.
+Unit /buildroot/etc/systemd/system/systemd-userdbd.socket is masked, ignoring.
+Created symlink '/buildroot/etc/systemd/system/multi-user.target.wants/machines.target' → '/usr/lib/systemd/system/machines.target'.
+Created symlink '/buildroot/etc/systemd/system/sysinit.target.wants/systemd-confext.service' → '/usr/lib/systemd/system/systemd-confext.service'.
+Created symlink '/buildroot/etc/systemd/system/multi-user.target.wants/witness.service' → '/usr/lib/systemd/system/witness.service'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-sysupdate-notify-sysext.socket' → '/usr/lib/systemd/system/systemd-sysupdate-notify-sysext.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-journalctl-metrics.socket' → '/usr/lib/systemd/system/systemd-journalctl-metrics.socket'.
+Created symlink '/buildroot/etc/systemd/system/boot-complete.target.requires/systemd-boot-check-no-failures.service' → '/usr/lib/systemd/system/systemd-boot-check-no-failures.service'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-mountfsd.socket' → '/usr/lib/systemd/system/systemd-mountfsd.socket'.
+Created symlink '/buildroot/etc/systemd/system/network-online.target.wants/systemd-networkd-wait-online.service' → '/usr/lib/systemd/system/systemd-networkd-wait-online.service'.
+Created symlink '/buildroot/etc/systemd/system/sysinit.target.wants/systemd-boot-clear-sysfail.service' → '/usr/lib/systemd/system/systemd-boot-clear-sysfail.service'.
+Created symlink '/buildroot/etc/systemd/system/multi-user.target.wants/cell.service' → '/usr/lib/systemd/system/cell.service'.
+Created symlink '/buildroot/etc/systemd/system/boot-complete.target.requires/cell.service' → '/usr/lib/systemd/system/cell.service'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-sysupdate-notify-bootctl.socket' → '/usr/lib/systemd/system/systemd-sysupdate-notify-bootctl.socket'.
+Created symlink '/buildroot/etc/systemd/system/multi-user.target.wants/remote-fs.target' → '/usr/lib/systemd/system/remote-fs.target'.
+Created symlink '/buildroot/etc/systemd/system/sysinit.target.wants/systemd-resolved.service' → '/usr/lib/systemd/system/systemd-resolved.service'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-resolved-varlink.socket' → '/usr/lib/systemd/system/systemd-resolved-varlink.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-resolved-monitor.socket' → '/usr/lib/systemd/system/systemd-resolved-monitor.socket'.
+Created symlink '/buildroot/etc/systemd/system/sysinit.target.wants/systemd-sysext.service' → '/usr/lib/systemd/system/systemd-sysext.service'.
+Created symlink '/buildroot/etc/systemd/system/dbus-org.freedesktop.network1.service' → '/usr/lib/systemd/system/systemd-networkd.service'.
+Created symlink '/buildroot/etc/systemd/system/multi-user.target.wants/systemd-networkd.service' → '/usr/lib/systemd/system/systemd-networkd.service'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-networkd.socket' → '/usr/lib/systemd/system/systemd-networkd.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-networkd-varlink.socket' → '/usr/lib/systemd/system/systemd-networkd-varlink.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-networkd-varlink-metrics.socket' → '/usr/lib/systemd/system/systemd-networkd-varlink-metrics.socket'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-networkd-resolve-hook.socket' → '/usr/lib/systemd/system/systemd-networkd-resolve-hook.socket'.
+Created symlink '/buildroot/etc/systemd/system/sysinit.target.wants/systemd-network-generator.service' → '/usr/lib/systemd/system/systemd-network-generator.service'.
+Created symlink '/buildroot/etc/systemd/system/sockets.target.wants/systemd-journald-audit.socket' → '/usr/lib/systemd/system/systemd-journald-audit.socket'.
+Created symlink '/buildroot/etc/systemd/system/systemd-journald.service.wants/systemd-journald-audit.socket' → '/usr/lib/systemd/system/systemd-journald-audit.socket'.
+Created symlink '/buildroot/etc/systemd/system/sysinit.target.wants/systemd-pstore.service' → '/usr/lib/systemd/system/systemd-pstore.service'.
+Created symlink '/buildroot/etc/systemd/system/sysinit.target.wants/trial.timer' → '/usr/lib/systemd/system/trial.timer'.
+Created symlink '/buildroot/etc/systemd/user/default.target.wants/machines.target' → '/usr/lib/systemd/user/machines.target'.
+Created symlink '/buildroot/etc/systemd/user/timers.target.wants/systemd-tmpfiles-clean.timer' → '/usr/lib/systemd/user/systemd-tmpfiles-clean.timer'.
+Created symlink '/buildroot/etc/systemd/user/basic.target.wants/systemd-tmpfiles-setup.service' → '/usr/lib/systemd/user/systemd-tmpfiles-setup.service'.
+‣ [main]  Recording packages in manifest…
+‣ [main]  Removing files…
+‣ [main]  Normalizing modification times of /.
+‣ [main]  Generating disk image
+MountPoint= is not specified for any eligible partitions, not generating /etc/fstab
+EncryptedVolume= is not specified for any eligible partitions, not generating /etc/crypttab
+Pre-populating erofs filesystem of partition 20-root.conf to calculate minimal partition size
+Preparing to populate erofs filesystem.
+Ready to populate erofs filesystem.
+Formatting /var/tmp/.#repart6b811f3ec498572b as erofs
+/var/tmp/.#repart6b811f3ec498572b successfully formatted as erofs (uuid d29a495f-8d6e-4664-8395-4d1a1e5ddf96, no label)
+Minimal partition size of erofs filesystem of partition 20-root.conf is 78.6M
+Pre-populating verity hash data of partition 10-root-verity.conf to calculate minimal partition size
+Minimal partition size of verity hash partition 10-root-verity.conf is 648K
+Automatically determined minimal disk image size as 80.3M.
+Sized '/work/var/tmp/mkosi-workspace-bjg1iqa4/staging/system.raw' to 80.3M.
+Applying changes to /work/var/tmp/mkosi-workspace-bjg1iqa4/staging/system.raw.
+Copying in '/var/tmp/.#repartb7434c936bde6393' (648K) on block level into future partition 0.
+Copying in of '/var/tmp/.#repartb7434c936bde6393' on block level completed.
+Syncing future partition 0 contents to disk.
+Block level copying and synchronization of partition 0 complete in 4.783ms.
+Copying in '/var/tmp/.#repart6b811f3ec498572b' (78.6M) on block level into future partition 1.
+Copying in of '/var/tmp/.#repart6b811f3ec498572b' on block level completed.
+Syncing future partition 1 contents to disk.
+Block level copying and synchronization of partition 1 complete in 60.612ms.
+Adding new partition 0 to partition table.
+Adding new partition 1 to partition table.
+Writing new partition table.
+Partition table written.
+EncryptedVolume= is not specified for any eligible partitions, not generating /etc/crypttab
+‣ [main]  Normalizing modification times of /boot
+‣ [main]  Normalizing modification times of /efi
+‣ [main]  Formatting ESP/XBOOTLDR partitions
+Automatically determined minimal disk image size as 80.3M, current block device/image size is 80.3M.
+File '/work/var/tmp/mkosi-workspace-bjg1iqa4/staging/system.raw' already is of requested size or larger, not growing. (80.3M >= 80.3M)
+No changes.
+‣ [main]  Extracting partitions
+Automatically determined minimal disk image size as 80.3M, current block device/image size is 80.3M.
+File '/work/var/tmp/mkosi-workspace-bjg1iqa4/staging/system.raw' already is of requested size or larger, not growing. (80.3M >= 80.3M)
+No changes.
+‣ [main]  Saving manifest system.manifest
+‣ [main] Could not rename /var/tmp/mkosi-workspace-bjg1iqa4/staging/system.manifest to /work/image/debian/system.manifest as they are located on different devices, falling back to copying
+‣ [main] Could not rename /var/tmp/mkosi-workspace-bjg1iqa4/staging/system.verity.raw to /work/image/debian/system.verity.raw as they are located on different devices, falling back to copying
+‣ [main] Could not rename /var/tmp/mkosi-workspace-bjg1iqa4/staging/system.roothash to /work/image/debian/system.roothash as they are located on different devices, falling back to copying
+‣ [main] Could not rename /var/tmp/mkosi-workspace-bjg1iqa4/staging/system.root.raw to /work/image/debian/system.root.raw as they are located on different devices, falling back to copying
+‣ [main] Could not rename /var/tmp/mkosi-workspace-bjg1iqa4/staging/system.raw to /work/image/debian/system.raw as they are located on different devices, falling back to copying
+‣ [main]  /work/image/debian/system.raw size is 80.3M, consumes 79.4M.
+Wrote unsigned /tmp/tmp.qm2iXlKH5q/esp/EFI/Linux/baluarte_2026.12.24.efi
+Automatically determined minimal disk image size as 2.2G.
+Sized '/work/image/debian/baluarte.raw' to 2.2G.
+Applying changes to /work/image/debian/baluarte.raw.
+Copying in '/work/image/debian/system.root.raw' (78.6M) on block level into future partition 1.
+Copying in of '/work/image/debian/system.root.raw' on block level completed.
+Syncing future partition 1 contents to disk.
+Block level copying and synchronization of partition 1 complete in 368.334ms (213.6M/s).
+Copying in '/work/image/debian/system.verity.raw' (648K) on block level into future partition 2.
+Copying in of '/work/image/debian/system.verity.raw' on block level completed.
+Syncing future partition 2 contents to disk.
+Block level copying and synchronization of partition 2 complete in 4.058ms.
+Formatting future partition 0.
+Preparing to populate vfat filesystem.
+Ready to populate vfat filesystem.
+Formatting /var/tmp/repart-c9v76F as vfat
+mkfs.fat 4.2 (2021-01-31)
+/var/tmp/repart-c9v76F successfully formatted as vfat (label "ESP", uuid f3acbe4a)
+Successfully formatted future partition 0.
+Syncing future partition 0 contents to disk.
+Adding new partition 0 to partition table.
+Adding new partition 1 to partition table.
+Adding new partition 2 to partition table.
+Adding new partition 3 to partition table.
+Adding new partition 4 to partition table.
+Writing new partition table.
+Partition table written.
+##[group]Run git clone --quiet --depth 1 https://git.kernel.org/pub/scm/linux/security/vulns.git vulns
+^[[36;1mgit clone --quiet --depth 1 https://git.kernel.org/pub/scm/linux/security/vulns.git vulns^[[0m
+^[[36;1mread -r version _ < kernel/version^[[0m
+^[[36;1mpython3 kernel/flaws.py "$version" kernel/out/sources vulns > kernel.txt^[[0m
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+##[group]Run for file in reproducible exposure exposure-debian kernel; do
+^[[36;1mfor file in reproducible exposure exposure-debian kernel; do^[[0m
+^[[36;1m  [ ! -f "$file.txt" ] || { echo '```'; cat "$file.txt"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"^[[0m
+^[[36;1mdone^[[0m
+shell: /usr/bin/bash -e {0}
+##[endgroup]
+```
+asked https://reproducible.archlinux.org
+The same bytes: 91
+Other bytes: 1 kmod
+Not built again yet: 0
+reproducible 98.9
+```
+```
+linux 7.3.11: the newest of its series
+
+A fixed version exists:
+  glibc 2.44+r95+ga19add984c22-1: CVE-2026-146837, 2.44-7, 3 days ago
+
+Debian patched this very version, so look whether Arch did:
+
+Debian has no fix, or has not decided:
+  dbus 1.16.6-1: TEMP-1153844-83400A
+  dbus-broker 37-3: CVE-2026-16730
+  dbus-broker-units 37-3: CVE-2026-16730
+  dbus-units 37-3: CVE-2026-16730
+  expat 2.11.0-1: CVE-2025-66382
+  expat 2.11.0-1: CVE-2026-137992
+  expat 2.11.0-1: CVE-2026-139881
+  expat 2.11.0-1: CVE-2026-141595
+  expat 2.11.0-1: CVE-2026-141596
+  git 2.98.0-1: CVE-2026-105437
+  git 2.98.0-1: CVE-2026-111760
+  git 2.98.0-1: CVE-2026-113408
+  git 2.98.0-1: CVE-2026-114466
+  git 2.98.0-1: CVE-2026-114467
+  git 2.98.0-1: CVE-2026-114469
+  krb5 1.22.5-1: CVE-2026-131917
+  krb5 1.22.5-1: CVE-2026-131918
+  krb5 1.22.5-1: CVE-2026-137717
+  krb5 1.22.5-1: CVE-2026-138338
+  krb5 1.22.5-1: CVE-2026-144713
+  krb5 1.22.5-1: CVE-2026-144714
+  krb5 1.22.5-1: CVE-2026-144715
+  krb5 1.22.5-1: CVE-2026-144716
+  libtirpc 1.3.8-1: CVE-2026-104357
+  libtirpc 1.3.8-1: CVE-2026-141999
+  libtirpc 1.3.8-1: CVE-2026-85231
+  libtirpc 1.3.8-1: CVE-2026-85977
+  lmdb 0.9.35-1: CVE-2019-16224
+  lmdb 0.9.35-1: CVE-2019-16225
+  lmdb 0.9.35-1: CVE-2019-16226
+  lmdb 0.9.35-1: CVE-2019-16227
+  lmdb 0.9.35-1: CVE-2019-16228
+  openssl 4.1.1-1: CVE-2026-120664
+  openssl 4.1.1-1: CVE-2026-121481
+  openssl 4.1.1-1: CVE-2026-95690
+  pam 1.7.4-1: CVE-2025-8941
+  pam 1.7.4-1: CVE-2026-54411
+  shadow 4.20.5.arch1-1: CVE-2024-56433
+  sqlite 3.55.0-1: CVE-2026-152923
+  sqlite 3.55.0-1: CVE-2026-154739
+  sqlite 3.55.0-1: CVE-2026-154740
+  sqlite 3.55.0-1: CVE-2026-154741
+  sqlite 3.55.0-1: CVE-2026-154742
+
+Left out with the file that has them:
+  CVE-2026-42250, 1.0.8-7: /usr/bin/bzip2recover is not in the image
+  CVE-2017-10140, 5.3.28-13.1: /usr/lib/libdb-5.3.so is not in the image
+  CVE-2026-107161, 2.1.28+dfsg1-12: /usr/lib/sasl2/libdigestmd5.so.3.0.0 is not in the image
+  CVE-2025-69720, fixed in 6.6+20251231: /usr/bin/infocmp is not in the image
+  CVE-2026-18739, 1.19+dfsg-3: /usr/lib/libpopt.so.0.0.2 is not in the image
+  CVE-2026-18839, 1.19+dfsg-3: /usr/lib/libpopt.so.0.0.2 is not in the image
+
+Checked by hand in this version:
+  libssh2 1.11.1-8: CVE-2025-15661, Arch patched it: the PKGBUILD applies the authors' fix. https://gitlab.archlinux.org/archlinux/packaging/packages/libssh2/-/blob/1.11.1-8/PKGBUILD
+  libssh2 1.11.1-8: CVE-2026-55199, Arch patched it: the PKGBUILD applies the authors' fix. https://gitlab.archlinux.org/archlinux/packaging/packages/libssh2/-/blob/1.11.1-8/PKGBUILD
+  libssh2 1.11.1-8: CVE-2026-55200, Arch patched it: the PKGBUILD applies the authors' fix. https://gitlab.archlinux.org/archlinux/packaging/packages/libssh2/-/blob/1.11.1-8/PKGBUILD
+  libssh2 1.11.1-8: CVE-2026-58050, Arch patched it: the PKGBUILD applies the authors' fix. https://gitlab.archlinux.org/archlinux/packaging/packages/libssh2/-/blob/1.11.1-8/PKGBUILD
+  libssh2 1.11.1-8: CVE-2026-58051, Arch patched it: the PKGBUILD applies the authors' fix. https://gitlab.archlinux.org/archlinux/packaging/packages/libssh2/-/blob/1.11.1-8/PKGBUILD
+  libssh2 1.11.1-8: CVE-2026-66032, Arch patched it: the PKGBUILD applies the authors' fix. https://gitlab.archlinux.org/archlinux/packaging/packages/libssh2/-/blob/1.11.1-8/PKGBUILD
+  libssh2 1.11.1-8: CVE-2026-66033, Arch patched it: the PKGBUILD applies the authors' fix. https://gitlab.archlinux.org/archlinux/packaging/packages/libssh2/-/blob/1.11.1-8/PKGBUILD
+  libssh2 1.11.1-8: CVE-2026-66034, Arch patched it: the PKGBUILD applies the authors' fix. https://gitlab.archlinux.org/archlinux/packaging/packages/libssh2/-/blob/1.11.1-8/PKGBUILD
+  libssh2 1.11.1-8: CVE-2026-66035, Arch patched it: the PKGBUILD applies the authors' fix. https://gitlab.archlinux.org/archlinux/packaging/packages/libssh2/-/blob/1.11.1-8/PKGBUILD
+  libssh2 1.11.1-8: CVE-2026-7598, Arch patched it: the PKGBUILD applies the authors' fix. https://gitlab.archlinux.org/archlinux/packaging/packages/libssh2/-/blob/1.11.1-8/PKGBUILD
+  libsasl 2.1.28-6: CVE-2022-24407, Arch patched it: the PKGBUILD cherry-picks the authors' fix. https://gitlab.archlinux.org/archlinux/packaging/packages/libsasl/-/blob/2.1.28-6/PKGBUILD
+  libsasl 2.1.28-6: CVE-2026-132138, the authors' version has the fix: the commit is in the tag cyrus-sasl-2.1.28. https://github.com/cyrusimap/cyrus-sasl/compare/d0f9021eccb9dc2f49006d3d3dffe9aaab44dd05...cyrus-sasl-2.1.28
+  gnutls 3.8.14-1: CVE-2026-127039, the authors' version has the fix: the commit is in the tag 3.8.14. https://gitlab.com/gnutls/gnutls/-/commit/0cf60141ca2c1289e96847261ff355010cb6f3a8
+  gnutls 3.8.14-1: CVE-2026-127040, the authors' version has the fix: the commit is in the tag 3.8.14. https://gitlab.com/gnutls/gnutls/-/commit/8767518753a633e5ef59f112310db8dc9ff6771a
+  gnutls 3.8.14-1: CVE-2026-127231, the authors' version has the fix: the commit is in the tag 3.8.14. https://gitlab.com/gnutls/gnutls/-/commit/95256a91bbf1e5f15f75bbd0454c7b05f7b4858a
+  libtasn1 4.21.0-1: CVE-2025-13151, the authors' version has the fix: the commit is in the tag v4.21.0. https://gitlab.com/gnutls/libtasn1/-/commit/d276cc495a2a32b182c3c39851f1ba58f2d9f9b8
+  zstd 1.6.0-1: CVE-2026-124851, the authors' version has the fix: the commit is in the tag v1.6.0. https://github.com/facebook/zstd/compare/0c9d297531a9f15a717ff24604afc0843b3b1427...v1.6.0
+  db5.3 5.3.28-7: CVE-2019-8457, the code with the flaw is not in the image: the flaw is in the SQLite of the SQL interface, which the PKGBUILD does not build (no --enable-sql). https://gitlab.archlinux.org/archlinux/packaging/packages/db5.3/-/blob/5.3.28-7/PKGBUILD
+  expat 2.11.0-1: CVE-2026-137951, the code with the flaw is not in the image: it needs XML_GE=0 and XML_UNICODE, and the PKGBUILD keeps the defaults, which are neither. https://github.com/libexpat/libexpat/blob/R_2_11_0/expat/CMakeLists.txt#L158-L181
+  glibc 2.44+r95+ga19add984c22-1: CVE-2026-146837, the image has it: catopen takes a path from LANG. The package is of the day the flaw became public. https://security-tracker.debian.org/tracker/CVE-2026-146837
+  libsasl 2.1.28-6: CVE-2026-107161, the image has it: the PKGBUILD does not have the fix of the DIGEST-MD5 plugin. https://security-tracker.debian.org/tracker/CVE-2026-107161
+  bzip2 1.0.8-6: CVE-2026-42250, the image has it: the PKGBUILD does not have the fix of bzip2recover. https://security-tracker.debian.org/tracker/CVE-2026-42250
+  db5.3 5.3.28-7: CVE-2017-10140, the image has it: the PKGBUILD does not have the fix: the library reads DB_CONFIG in the current folder. https://security-tracker.debian.org/tracker/CVE-2017-10140
+  popt 1.19-2: CVE-2026-18739, the image has it: the PKGBUILD does not have the fix of poptStuffArgs. https://security-tracker.debian.org/tracker/CVE-2026-18739
+  popt 1.19-2: CVE-2026-18839, the image has it: the PKGBUILD does not have the fix of the text for --help. https://security-tracker.debian.org/tracker/CVE-2026-18839
+
+66 of 92 packages have a history in the tracker; 1 flaws behind a fix
+exposure 3
+```
+```
+linux 7.3.11: the newest of its series
+
+A fixed version exists:
+  glibc 2.44-6: CVE-2026-146837, fixed in 2.44-7, 3 days ago
+
+Debian patched this very version, so look whether Arch did:
+
+Debian has no fix, or has not decided:
+  dbus-broker 37-5: CVE-2026-16730
+  dbus 1.16.6-2: TEMP-1153844-83400A
+  git 1:2.53.0-1: CVE-2026-105437
+  git 1:2.53.0-1: CVE-2026-111760
+  git 1:2.53.0-1: CVE-2026-113408
+  git 1:2.53.0-1: CVE-2026-114466
+  git 1:2.53.0-1: CVE-2026-114467
+  git 1:2.53.0-1: CVE-2026-114469
+  libarchive 3.8.11-1: CVE-2026-45110
+  efivar 39-2: CVE-2026-6862
+  expat 2.11.0-2: CVE-2025-66382
+  expat 2.11.0-2: CVE-2026-137992
+  expat 2.11.0-2: CVE-2026-139881
+  expat 2.11.0-2: CVE-2026-141595
+  expat 2.11.0-2: CVE-2026-141596
+  krb5 1.22.3-1: CVE-2026-131917
+  krb5 1.22.3-1: CVE-2026-131918
+  krb5 1.22.3-1: CVE-2026-137717
+  krb5 1.22.3-1: CVE-2026-138338
+  krb5 1.22.3-1: CVE-2026-144713
+  krb5 1.22.3-1: CVE-2026-144714
+  krb5 1.22.3-1: CVE-2026-144715
+  krb5 1.22.3-1: CVE-2026-144716
+  lmdb 0.9.35-1: CVE-2019-16224
+  lmdb 0.9.35-1: CVE-2019-16225
+  lmdb 0.9.35-1: CVE-2019-16226
+  lmdb 0.9.35-1: CVE-2019-16227
+  lmdb 0.9.35-1: CVE-2019-16228
+  pam 1.7.0-8: CVE-2025-8941
+  pam 1.7.0-8: CVE-2026-54411
+  openssl 3.6.5-2: CVE-2026-120664
+  openssl 3.6.5-2: CVE-2026-121481
+  openssl 3.6.5-2: CVE-2026-95690
+  libxml2 2.15.4+dfsg-1: CVE-2026-137067
+  libxml2 2.15.4+dfsg-1: CVE-2026-137068
+  libxml2 2.15.4+dfsg-1: CVE-2026-137069
+  libxml2 2.15.4+dfsg-1: CVE-2026-137072
+  libxml2 2.15.4+dfsg-1: CVE-2026-137075
+  libxml2 2.15.4+dfsg-1: CVE-2026-137082
+  libxml2 2.15.4+dfsg-1: CVE-2026-156182
+  tar 1.35+dfsg-7: CVE-2026-18477
+  tar 1.35+dfsg-7: CVE-2026-18508
+  tar 1.35+dfsg-7: CVE-2026-5704
+
+Left out with the file that has them:
+
+Checked by hand in this version:
+
+61 of 81 packages have a history in the tracker; 1 flaws behind a fix
+exposure 3
+```
+```
+
+Linux 7.3.11: 0 known flaws in the 5182 files it is made of (none)
+0 of them are gone in the next releases of this branch
+1 more in Linux 7.3.11, all in files that this kernel leaves out
+not here: CVE-2026-98941, the record says that 7.3 does not need the fix, because the code was rewritten
+not here: CVE-2026-68086, the record says that upstream removed the code, and mm/khugepaged.c of 7.3.11 has no nr_thps
+```
+Post job cleanup.
+[command]/usr/bin/git version
+git version 2.56.1
+Temporarily overriding HOME='/home/runner/work/_temp/e96f1621-aa05-46c5-ac9a-933c7acc7118' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/baluarte-os/baluarte-os
+Removing SSH command configuration
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Removing HTTP extra header
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Removing includeIf entries pointing to credentials config files
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes

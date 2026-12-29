@@ -1,0 +1,7 @@
+{
+ "url": "https://stable.release.flatcar-linux.net/amd64-usr/current/flatcar_production_qemu_uefi_image.img",
+ "bytes": 588447744,
+ "sum": "6c5b90e19f3afffa9f55b469e9ed9afc2f4fe8d70e243e8eb3ec0a5825da9e4087eb234f1ad118765868ccda153e710fbe09b6f2383b8c64a60598666de3469f",
+ "published": "Fri, 18 Dec 2026 16:05:33 GMT",
+ "fetched": "2026-12-27T20:08:07.217613+00:00"
+}

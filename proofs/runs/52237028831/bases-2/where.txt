@@ -1,0 +1,903 @@
+== arch 0
+Startup finished in 218ms (kernel) + 705ms (userspace) = 923ms 
+graphical.target reached after 704ms in userspace.
+107ms dbus-broker.service
+ 99ms systemd-udev-trigger.service
+ 96ms systemd-tmpfiles-setup-dev-early.service
+ 84ms systemd-tmpfiles-setup.service
+ 82ms systemd-journald.service
+ 78ms systemd-networkd.service
+ 65ms systemd-resolved.service
+ 64ms cell.service
+ 57ms systemd-logind.service
+ 57ms systemd-sysctl.service
+ 55ms systemd-udevd.service
+ 54ms systemd-journalctl-metrics.socket
+ 54ms systemd-journalctl.socket
+ 53ms systemd-remount-fs.service
+ 43ms tmp.mount
+ 37ms systemd-tmpfiles-setup-dev.service
+ 31ms systemd-fsck@dev-disk-by\x2ddiskseq-9\x2dpart1.service
+ 31ms systemd-udev-load-credentials.service
+ 30ms dev-mqueue.mount
+ 29ms sys-kernel-tracing.mount
+ 26ms baluarte-probe.service
+ 25ms systemd-user-sessions.service
+ 19ms systemd-random-seed.service
+ 18ms systemd-network-generator.service
+ 16ms var.mount
+ 14ms systemd-journal-flush.service
+ 13ms efi.mount
+  1ms systemd-varlink-monitord.socket
+  1ms systemd-report-sign-plain.socket
+727us systemd-logind-varlink.socket
+The time when unit became active or started is printed after the "@" character.
+The time the unit took to start is printed after the "+" character.
+
+graphical.target @704ms
+└─multi-user.target @703ms
+  └─cell.service @638ms +64ms
+    └─basic.target @636ms
+      └─dbus-broker.service @528ms +107ms
+        └─dbus.socket @521ms +114us
+          └─sysinit.target @520ms
+            └─systemd-tmpfiles-setup.service @430ms +84ms
+              └─systemd-journal-flush.service @414ms +14ms
+                └─var.mount @390ms +16ms
+                  └─local-fs-pre.target @388ms
+                    └─systemd-tmpfiles-setup-dev.service @350ms +37ms
+                      └─systemd-tmpfiles-setup-dev-early.service @251ms +96ms
+                        └─systemd-journald.socket @216ms +44us
+                          └─-.mount @185ms
+                            └─-.slice @185ms
+74
+/usr/lib/udev/rules.d/10-dm.rules:155
+/usr/lib/udev/rules.d/13-dm-disk.rules:49
+/usr/lib/udev/rules.d/50-udev-default.rules:96
+/usr/lib/udev/rules.d/60-autosuspend.rules:16
+/usr/lib/udev/rules.d/60-block.rules:19
+/usr/lib/udev/rules.d/60-cdrom_id.rules:21
+/usr/lib/udev/rules.d/60-dmi-id.rules:29
+/usr/lib/udev/rules.d/60-drm.rules:9
+/usr/lib/udev/rules.d/60-evdev.rules:22
+/usr/lib/udev/rules.d/60-fido-id.rules:8
+/usr/lib/udev/rules.d/60-gpiochip.rules:12
+/usr/lib/udev/rules.d/60-infiniband.rules:8
+/usr/lib/udev/rules.d/60-input-id.rules:15
+/usr/lib/udev/rules.d/60-persistent-alsa.rules:11
+/usr/lib/udev/rules.d/60-persistent-hidraw.rules:18
+/usr/lib/udev/rules.d/60-persistent-input.rules:49
+/usr/lib/udev/rules.d/60-persistent-media-controller.rules:9
+/usr/lib/udev/rules.d/60-persistent-storage-mtd.rules:8
+/usr/lib/udev/rules.d/60-persistent-storage-tape.rules:33
+/usr/lib/udev/rules.d/60-persistent-storage.rules:141
+/usr/lib/udev/rules.d/60-persistent-usb.rules:10
+/usr/lib/udev/rules.d/60-persistent-v4l.rules:16
+/usr/lib/udev/rules.d/60-rfkill.rules:1
+/usr/lib/udev/rules.d/60-sensor.rules:26
+/usr/lib/udev/rules.d/60-serial.rules:21
+/usr/lib/udev/rules.d/60-tpm2-id.rules:7
+/usr/lib/udev/rules.d/61-block-hwdb.rules:22
+/usr/lib/udev/rules.d/64-btrfs.rules:12
+/usr/lib/udev/rules.d/64-ext4.rules:13
+/usr/lib/udev/rules.d/65-integration.rules:23
+/usr/lib/udev/rules.d/70-camera.rules:6
+/usr/lib/udev/rules.d/70-joystick.rules:8
+/usr/lib/udev/rules.d/70-memory.rules:5
+/usr/lib/udev/rules.d/70-mouse.rules:15
+/usr/lib/udev/rules.d/70-power-switch.rules:12
+/usr/lib/udev/rules.d/70-touchpad.rules:12
+/usr/lib/udev/rules.d/70-uaccess.rules:83
+/usr/lib/udev/rules.d/71-seat.rules:62
+/usr/lib/udev/rules.d/73-seat-late.rules:14
+/usr/lib/udev/rules.d/75-net-description.rules:11
+/usr/lib/udev/rules.d/75-probe_mtd.rules:4
+/usr/lib/udev/rules.d/78-sound-card.rules:76
+/usr/lib/udev/rules.d/80-drivers.rules:10
+/usr/lib/udev/rules.d/80-net-setup-link.rules:7
+/usr/lib/udev/rules.d/80-thunderbolt.rules:9
+/usr/lib/udev/rules.d/81-net-bridge.rules:12
+/usr/lib/udev/rules.d/81-net-dhcp.rules:10
+/usr/lib/udev/rules.d/82-net-auto-link-local.rules:10
+/usr/lib/udev/rules.d/90-image-dissect.rules:48
+/usr/lib/udev/rules.d/90-iocost.rules:14
+/usr/lib/udev/rules.d/90-vconsole.rules:11
+/usr/lib/udev/rules.d/95-dm-notify.rules:10
+/usr/lib/udev/rules.d/96-e2scrub.rules:2
+/usr/lib/udev/rules.d/99-systemd.rules:85
+62788	/usr/lib
+37036	/usr/bin
+14736	/usr/share
+44	/usr/local
+4	/usr/src
+4	/usr/sbin
+4	/usr/lib64
+12072	/usr/lib/systemd
+6356	/usr/lib/git-core
+4620	/usr/lib/gconv
+2960	/usr/lib/libcrypto.so.4
+2156	/usr/lib/systemd/system
+1936	/usr/lib/libleancrypto-fips.so.1.9.1
+1920	/usr/lib/libleancrypto.so.1.9.1
+1412	/usr/lib/libstdc++.so.6.0.36
+1332	/usr/lib/libc.so.6
+1316	/usr/lib/libgnutls.so.30.43.0
+1280	/usr/lib/security
+1244	/usr/lib/libsqlite3.so.3.55.0
+1232	/usr/lib/libdb_stl-5.3.so
+1196	/usr/lib/libdb_cxx-5.3.so
+1144	/usr/lib/libdb-5.3.so
+976	/usr/lib/libunistring.so.5.2.2
+940	/usr/lib/libgcrypt.so.20.9.0
+860	/usr/lib/libm.so.6
+840	/usr/lib/libsystemd.so.0.46.0
+740	/usr/lib/libcurl.so.4.8.0
+704	/usr/lib/libssl.so.4
+652	/usr/lib/libmvec.so.1
+520	/usr/lib/libbrotlienc.so.1.2.1
+472	/usr/lib/libkrb5.so.3.3
+460	/usr/lib/libzstd.so.1.6.0
+452	/usr/lib/pkgconfig
+448	/usr/lib/libp11-kit.so.0.4.12
+432	/usr/lib/pkcs11
+420	/usr/lib/libgmp.so.10.5.0
+404	/usr/lib/libcryptsetup.so.12.12.0
+388	/usr/lib/libpcre2-8.so.0.17.0
+372	/usr/lib/libpcre2-16.so.0.17.0
+364	/usr/lib/libdw-0.197.so
+352	/usr/lib/libnss_systemd.so.2
+348	/usr/lib/libpcre2-32.so.0.17.0
+328	/usr/lib/libnss_mymachines.so.2
+316	/usr/lib/udev
+280	/usr/lib/systemd/user
+276	/usr/lib/libncursesw.so.6.6
+272	/usr/lib/krb5
+sort: write failed: 'standard output': Broken pipe
+sort: write error
+
+== arch 1
+Startup finished in 241ms (kernel) + 691ms (userspace) = 932ms 
+graphical.target reached after 690ms in userspace.
+131ms dbus-broker.service
+121ms systemd-udev-trigger.service
+ 81ms systemd-tmpfiles-setup-dev-early.service
+ 80ms systemd-tmpfiles-setup.service
+ 75ms systemd-networkd.service
+ 66ms systemd-journald.service
+ 65ms systemd-resolved.service
+ 56ms systemd-journalctl-metrics.socket
+ 56ms systemd-udevd.service
+ 53ms cell.service
+ 52ms systemd-logind.service
+ 52ms systemd-journalctl.socket
+ 50ms systemd-tmpfiles-setup-dev.service
+ 50ms systemd-sysctl.service
+ 42ms systemd-remount-fs.service
+ 41ms tmp.mount
+ 32ms dev-mqueue.mount
+ 31ms sys-kernel-tracing.mount
+ 31ms systemd-fsck@dev-disk-by\x2ddiskseq-9\x2dpart1.service
+ 26ms baluarte-probe.service
+ 25ms systemd-udev-load-credentials.service
+ 23ms systemd-user-sessions.service
+ 21ms systemd-random-seed.service
+ 21ms systemd-network-generator.service
+ 19ms systemd-journal-flush.service
+ 19ms efi.mount
+ 18ms var.mount
+  1ms systemd-varlink-monitord.socket
+941us systemd-report-sign-plain.socket
+868us systemd-mute-console.socket
+The time when unit became active or started is printed after the "@" character.
+The time the unit took to start is printed after the "+" character.
+
+graphical.target @690ms
+└─multi-user.target @690ms
+  └─systemd-logind.service @636ms +52ms
+    └─basic.target @629ms
+      └─dbus-broker.service @498ms +131ms
+        └─dbus.socket @492ms +46us
+          └─sysinit.target @490ms
+            └─systemd-tmpfiles-setup.service @408ms +80ms
+              └─systemd-journal-flush.service @386ms +19ms
+                └─var.mount @361ms +18ms
+                  └─local-fs-pre.target @360ms
+                    └─systemd-tmpfiles-setup-dev.service @309ms +50ms
+                      └─systemd-tmpfiles-setup-dev-early.service @225ms +81ms
+                        └─systemd-journald.socket @189ms +45us
+                          └─system.slice @162ms
+                            └─-.slice @162ms
+74
+/usr/lib/udev/rules.d/10-dm.rules:155
+/usr/lib/udev/rules.d/13-dm-disk.rules:49
+/usr/lib/udev/rules.d/50-udev-default.rules:96
+/usr/lib/udev/rules.d/60-autosuspend.rules:16
+/usr/lib/udev/rules.d/60-block.rules:19
+/usr/lib/udev/rules.d/60-cdrom_id.rules:21
+/usr/lib/udev/rules.d/60-dmi-id.rules:29
+/usr/lib/udev/rules.d/60-drm.rules:9
+/usr/lib/udev/rules.d/60-evdev.rules:22
+/usr/lib/udev/rules.d/60-fido-id.rules:8
+/usr/lib/udev/rules.d/60-gpiochip.rules:12
+/usr/lib/udev/rules.d/60-infiniband.rules:8
+/usr/lib/udev/rules.d/60-input-id.rules:15
+/usr/lib/udev/rules.d/60-persistent-alsa.rules:11
+/usr/lib/udev/rules.d/60-persistent-hidraw.rules:18
+/usr/lib/udev/rules.d/60-persistent-input.rules:49
+/usr/lib/udev/rules.d/60-persistent-media-controller.rules:9
+/usr/lib/udev/rules.d/60-persistent-storage-mtd.rules:8
+/usr/lib/udev/rules.d/60-persistent-storage-tape.rules:33
+/usr/lib/udev/rules.d/60-persistent-storage.rules:141
+/usr/lib/udev/rules.d/60-persistent-usb.rules:10
+/usr/lib/udev/rules.d/60-persistent-v4l.rules:16
+/usr/lib/udev/rules.d/60-rfkill.rules:1
+/usr/lib/udev/rules.d/60-sensor.rules:26
+/usr/lib/udev/rules.d/60-serial.rules:21
+/usr/lib/udev/rules.d/60-tpm2-id.rules:7
+/usr/lib/udev/rules.d/61-block-hwdb.rules:22
+/usr/lib/udev/rules.d/64-btrfs.rules:12
+/usr/lib/udev/rules.d/64-ext4.rules:13
+/usr/lib/udev/rules.d/65-integration.rules:23
+/usr/lib/udev/rules.d/70-camera.rules:6
+/usr/lib/udev/rules.d/70-joystick.rules:8
+/usr/lib/udev/rules.d/70-memory.rules:5
+/usr/lib/udev/rules.d/70-mouse.rules:15
+/usr/lib/udev/rules.d/70-power-switch.rules:12
+/usr/lib/udev/rules.d/70-touchpad.rules:12
+/usr/lib/udev/rules.d/70-uaccess.rules:83
+/usr/lib/udev/rules.d/71-seat.rules:62
+/usr/lib/udev/rules.d/73-seat-late.rules:14
+/usr/lib/udev/rules.d/75-net-description.rules:11
+/usr/lib/udev/rules.d/75-probe_mtd.rules:4
+/usr/lib/udev/rules.d/78-sound-card.rules:76
+/usr/lib/udev/rules.d/80-drivers.rules:10
+/usr/lib/udev/rules.d/80-net-setup-link.rules:7
+/usr/lib/udev/rules.d/80-thunderbolt.rules:9
+/usr/lib/udev/rules.d/81-net-bridge.rules:12
+/usr/lib/udev/rules.d/81-net-dhcp.rules:10
+/usr/lib/udev/rules.d/82-net-auto-link-local.rules:10
+/usr/lib/udev/rules.d/90-image-dissect.rules:48
+/usr/lib/udev/rules.d/90-iocost.rules:14
+/usr/lib/udev/rules.d/90-vconsole.rules:11
+/usr/lib/udev/rules.d/95-dm-notify.rules:10
+/usr/lib/udev/rules.d/96-e2scrub.rules:2
+/usr/lib/udev/rules.d/99-systemd.rules:85
+62788	/usr/lib
+37036	/usr/bin
+14736	/usr/share
+44	/usr/local
+4	/usr/src
+4	/usr/sbin
+4	/usr/lib64
+12072	/usr/lib/systemd
+6356	/usr/lib/git-core
+4620	/usr/lib/gconv
+2960	/usr/lib/libcrypto.so.4
+2156	/usr/lib/systemd/system
+1936	/usr/lib/libleancrypto-fips.so.1.9.1
+1920	/usr/lib/libleancrypto.so.1.9.1
+1412	/usr/lib/libstdc++.so.6.0.36
+1332	/usr/lib/libc.so.6
+1316	/usr/lib/libgnutls.so.30.43.0
+1280	/usr/lib/security
+1244	/usr/lib/libsqlite3.so.3.55.0
+1232	/usr/lib/libdb_stl-5.3.so
+1196	/usr/lib/libdb_cxx-5.3.so
+1144	/usr/lib/libdb-5.3.so
+976	/usr/lib/libunistring.so.5.2.2
+940	/usr/lib/libgcrypt.so.20.9.0
+860	/usr/lib/libm.so.6
+840	/usr/lib/libsystemd.so.0.46.0
+740	/usr/lib/libcurl.so.4.8.0
+704	/usr/lib/libssl.so.4
+652	/usr/lib/libmvec.so.1
+520	/usr/lib/libbrotlienc.so.1.2.1
+472	/usr/lib/libkrb5.so.3.3
+460	/usr/lib/libzstd.so.1.6.0
+452	/usr/lib/pkgconfig
+448	/usr/lib/libp11-kit.so.0.4.12
+432	/usr/lib/pkcs11
+420	/usr/lib/libgmp.so.10.5.0
+404	/usr/lib/libcryptsetup.so.12.12.0
+388	/usr/lib/libpcre2-8.so.0.17.0
+372	/usr/lib/libpcre2-16.so.0.17.0
+364	/usr/lib/libdw-0.197.so
+352	/usr/lib/libnss_systemd.so.2
+348	/usr/lib/libpcre2-32.so.0.17.0
+328	/usr/lib/libnss_mymachines.so.2
+316	/usr/lib/udev
+280	/usr/lib/systemd/user
+276	/usr/lib/libncursesw.so.6.6
+272	/usr/lib/krb5
+
+== debian 0
+Startup finished in 223ms (kernel) + 576ms (userspace) = 799ms 
+graphical.target reached after 460ms in userspace.
+167ms dbus-broker.service
+106ms systemd-udev-trigger.service
+ 79ms systemd-journald.service
+ 79ms cell.service
+ 78ms systemd-logind.service
+ 70ms systemd-networkd.service
+ 55ms systemd-udevd.service
+ 49ms systemd-resolved.service
+ 45ms systemd-udev-load-credentials.service
+ 41ms systemd-journalctl-metrics.socket
+ 40ms systemd-tmpfiles-setup-dev-early.service
+ 36ms baluarte-probe.service
+ 36ms systemd-tmpfiles-setup-dev.service
+ 36ms systemd-journalctl.socket
+ 29ms systemd-fsck@dev-disk-by\x2ddiskseq-9\x2dpart1.service
+ 27ms systemd-sysctl.service
+ 26ms var.mount
+ 25ms dev-mqueue.mount
+ 24ms sys-kernel-tracing.mount
+ 22ms tmp.mount
+ 21ms systemd-remount-fs.service
+ 20ms systemd-tmpfiles-setup.service
+ 20ms efi.mount
+ 20ms systemd-network-generator.service
+ 17ms systemd-journal-flush.service
+ 13ms systemd-random-seed.service
+  8ms systemd-user-sessions.service
+  3ms systemd-sysupdate.socket
+985us systemd-storage-fs.socket
+804us systemd-sysupdate-notify-bootctl.socket
+The time when unit became active or started is printed after the "@" character.
+The time the unit took to start is printed after the "+" character.
+
+graphical.target @460ms
+└─multi-user.target @460ms
+  └─systemd-logind.service @381ms +78ms
+    └─basic.target @373ms
+      └─dbus-broker.service @406ms +167ms
+        └─dbus.socket @372ms +47us
+          └─sysinit.target @370ms
+            └─systemd-tmpfiles-setup.service @348ms +20ms
+              └─systemd-journal-flush.service @329ms +17ms
+                └─var.mount @295ms +26ms
+                  └─local-fs-pre.target @292ms
+                    └─systemd-tmpfiles-setup-dev.service @254ms +36ms
+                      └─systemd-tmpfiles-setup-dev-early.service @212ms +40ms
+                        └─systemd-journald.socket @185ms +41us
+                          └─-.mount @156ms
+                            └─-.slice @156ms
+61
+/usr/lib/udev/rules.d/50-firmware.rules:3
+/usr/lib/udev/rules.d/50-udev-default.rules:94
+/usr/lib/udev/rules.d/60-autosuspend.rules:16
+/usr/lib/udev/rules.d/60-block.rules:19
+/usr/lib/udev/rules.d/60-cdrom_id.rules:21
+/usr/lib/udev/rules.d/60-dmi-id.rules:22
+/usr/lib/udev/rules.d/60-drm.rules:9
+/usr/lib/udev/rules.d/60-evdev.rules:22
+/usr/lib/udev/rules.d/60-fido-id.rules:9
+/usr/lib/udev/rules.d/60-gpiochip.rules:12
+/usr/lib/udev/rules.d/60-infiniband.rules:8
+/usr/lib/udev/rules.d/60-input-id.rules:15
+/usr/lib/udev/rules.d/60-persistent-alsa.rules:11
+/usr/lib/udev/rules.d/60-persistent-hidraw.rules:18
+/usr/lib/udev/rules.d/60-persistent-input.rules:49
+/usr/lib/udev/rules.d/60-persistent-media-controller.rules:9
+/usr/lib/udev/rules.d/60-persistent-storage-mtd.rules:8
+/usr/lib/udev/rules.d/60-persistent-storage-tape.rules:33
+/usr/lib/udev/rules.d/60-persistent-storage.rules:136
+/usr/lib/udev/rules.d/60-persistent-v4l.rules:16
+/usr/lib/udev/rules.d/60-sensor.rules:26
+/usr/lib/udev/rules.d/60-serial.rules:21
+/usr/lib/udev/rules.d/60-tpm2-id.rules:7
+/usr/lib/udev/rules.d/64-btrfs.rules:12
+/usr/lib/udev/rules.d/65-integration.rules:23
+/usr/lib/udev/rules.d/70-camera.rules:6
+/usr/lib/udev/rules.d/70-joystick.rules:8
+/usr/lib/udev/rules.d/70-memory.rules:5
+/usr/lib/udev/rules.d/70-mouse.rules:15
+/usr/lib/udev/rules.d/70-power-switch.rules:12
+/usr/lib/udev/rules.d/70-touchpad.rules:12
+/usr/lib/udev/rules.d/70-uaccess.rules:102
+/usr/lib/udev/rules.d/71-seat.rules:62
+/usr/lib/udev/rules.d/73-seat-late.rules:14
+/usr/lib/udev/rules.d/73-special-net-names.rules:12
+/usr/lib/udev/rules.d/75-net-description.rules:11
+/usr/lib/udev/rules.d/75-probe_mtd.rules:4
+/usr/lib/udev/rules.d/78-sound-card.rules:74
+/usr/lib/udev/rules.d/80-debian-compat.rules:14
+/usr/lib/udev/rules.d/80-drivers.rules:10
+/usr/lib/udev/rules.d/80-net-setup-link.rules:7
+/usr/lib/udev/rules.d/81-net-bridge.rules:12
+/usr/lib/udev/rules.d/81-net-dhcp.rules:10
+/usr/lib/udev/rules.d/82-net-auto-link-local.rules:10
+/usr/lib/udev/rules.d/90-image-dissect.rules:48
+/usr/lib/udev/rules.d/90-iocost.rules:17
+/usr/lib/udev/rules.d/99-systemd.rules:77
+58588	/usr/lib
+20608	/usr/bin
+4128	/usr/share
+2112	/usr/sbin
+52	/usr/local
+32	/usr/libexec
+8	/usr/lib64
+4	/usr/src
+4	/usr/libx32
+4	/usr/lib32
+34308	/usr/lib/x86_64-linux-gnu
+18116	/usr/lib/git-core
+5412	/usr/lib/systemd
+4708	/usr/lib/x86_64-linux-gnu/systemd
+4620	/usr/lib/x86_64-linux-gnu/gconv
+1496	/usr/lib/systemd/system
+364	/usr/lib/x86_64-linux-gnu/security
+288	/usr/lib/udev
+232	/usr/lib/systemd/user
+192	/usr/lib/udev/rules.d
+160	/usr/lib/systemd/catalog
+148	/usr/lib/locale
+144	/usr/lib/locale/C.utf8
+136	/usr/lib/systemd/system-generators
+124	/usr/lib/systemd/system/sysinit.target.wants
+104	/usr/lib/git-core/mergetools
+96	/usr/lib/systemd/network
+92	/usr/lib/x86_64-linux-gnu/krb5
+92	/usr/lib/tmpfiles.d
+88	/usr/lib/x86_64-linux-gnu/krb5/plugins
+84	/usr/lib/systemd/system/sockets.target.wants
+80	/usr/lib/x86_64-linux-gnu/krb5/plugins/preauth
+68	/usr/lib/x86_64-linux-gnu/ossl-modules
+56	/usr/lib/x86_64-linux-gnu/engines-3
+40	/usr/lib/systemd/user/portable
+40	/usr/lib/systemd/portable
+40	/usr/lib/systemd/oci-registry
+40	/usr/lib/ssl
+36	/usr/lib/systemd/user/portable/profile
+36	/usr/lib/systemd/portable/profile
+28	/usr/lib/x86_64-linux-gnu/sasl2
+28	/usr/lib/sysusers.d
+28	/usr/lib/kernel
+24	/usr/lib/systemd/user/sockets.target.wants
+24	/usr/lib/lsb
+20	/usr/lib/systemd/user-generators
+20	/usr/lib/systemd/system/multi-user.target.wants
+20	/usr/lib/systemd/system/initrd.target.wants
+20	/usr/lib/systemd/system-preset
+20	/usr/lib/ssl/misc
+
+== debian 1
+Startup finished in 212ms (kernel) + 550ms (userspace) = 763ms 
+graphical.target reached after 495ms in userspace.
+162ms systemd-udev-trigger.service
+150ms dbus-broker.service
+102ms systemd-logind.service
+ 95ms systemd-journald.service
+ 93ms cell.service
+ 86ms systemd-resolved.service
+ 61ms systemd-networkd.service
+ 61ms systemd-udevd.service
+ 53ms systemd-network-generator.service
+ 49ms systemd-udev-load-credentials.service
+ 43ms systemd-user-sessions.service
+ 42ms baluarte-probe.service
+ 41ms systemd-random-seed.service
+ 40ms systemd-journalctl-metrics.socket
+ 39ms systemd-fsck@dev-disk-by\x2ddiskseq-9\x2dpart1.service
+ 36ms systemd-journalctl.socket
+ 36ms systemd-journal-flush.service
+ 31ms systemd-remount-fs.service
+ 30ms var.mount
+ 25ms dev-mqueue.mount
+ 24ms sys-kernel-tracing.mount
+ 23ms systemd-sysctl.service
+ 22ms tmp.mount
+ 20ms systemd-tmpfiles-setup-dev-early.service
+ 18ms efi.mount
+ 17ms systemd-tmpfiles-setup.service
+ 13ms systemd-tmpfiles-setup-dev.service
+  3ms systemd-sysupdate.socket
+  1ms systemd-sysupdate-notify-bootctl.socket
+  1ms systemd-sysupdate-notify-sysext.socket
+The time when unit became active or started is printed after the "@" character.
+The time the unit took to start is printed after the "+" character.
+
+graphical.target @495ms
+└─multi-user.target @495ms
+  └─systemd-logind.service @388ms +102ms
+    └─basic.target @378ms
+      └─dbus-broker.service @399ms +150ms
+        └─dbus.socket @377ms +94us
+          └─sysinit.target @375ms
+            └─systemd-udev-trigger.service @212ms +162ms
+              └─systemd-udevd-varlink.socket @190ms +55us
+                └─-.mount @155ms
+                  └─-.slice @155ms
+61
+/usr/lib/udev/rules.d/50-firmware.rules:3
+/usr/lib/udev/rules.d/50-udev-default.rules:94
+/usr/lib/udev/rules.d/60-autosuspend.rules:16
+/usr/lib/udev/rules.d/60-block.rules:19
+/usr/lib/udev/rules.d/60-cdrom_id.rules:21
+/usr/lib/udev/rules.d/60-dmi-id.rules:22
+/usr/lib/udev/rules.d/60-drm.rules:9
+/usr/lib/udev/rules.d/60-evdev.rules:22
+/usr/lib/udev/rules.d/60-fido-id.rules:9
+/usr/lib/udev/rules.d/60-gpiochip.rules:12
+/usr/lib/udev/rules.d/60-infiniband.rules:8
+/usr/lib/udev/rules.d/60-input-id.rules:15
+/usr/lib/udev/rules.d/60-persistent-alsa.rules:11
+/usr/lib/udev/rules.d/60-persistent-hidraw.rules:18
+/usr/lib/udev/rules.d/60-persistent-input.rules:49
+/usr/lib/udev/rules.d/60-persistent-media-controller.rules:9
+/usr/lib/udev/rules.d/60-persistent-storage-mtd.rules:8
+/usr/lib/udev/rules.d/60-persistent-storage-tape.rules:33
+/usr/lib/udev/rules.d/60-persistent-storage.rules:136
+/usr/lib/udev/rules.d/60-persistent-v4l.rules:16
+/usr/lib/udev/rules.d/60-sensor.rules:26
+/usr/lib/udev/rules.d/60-serial.rules:21
+/usr/lib/udev/rules.d/60-tpm2-id.rules:7
+/usr/lib/udev/rules.d/64-btrfs.rules:12
+/usr/lib/udev/rules.d/65-integration.rules:23
+/usr/lib/udev/rules.d/70-camera.rules:6
+/usr/lib/udev/rules.d/70-joystick.rules:8
+/usr/lib/udev/rules.d/70-memory.rules:5
+/usr/lib/udev/rules.d/70-mouse.rules:15
+/usr/lib/udev/rules.d/70-power-switch.rules:12
+/usr/lib/udev/rules.d/70-touchpad.rules:12
+/usr/lib/udev/rules.d/70-uaccess.rules:102
+/usr/lib/udev/rules.d/71-seat.rules:62
+/usr/lib/udev/rules.d/73-seat-late.rules:14
+/usr/lib/udev/rules.d/73-special-net-names.rules:12
+/usr/lib/udev/rules.d/75-net-description.rules:11
+/usr/lib/udev/rules.d/75-probe_mtd.rules:4
+/usr/lib/udev/rules.d/78-sound-card.rules:74
+/usr/lib/udev/rules.d/80-debian-compat.rules:14
+/usr/lib/udev/rules.d/80-drivers.rules:10
+/usr/lib/udev/rules.d/80-net-setup-link.rules:7
+/usr/lib/udev/rules.d/81-net-bridge.rules:12
+/usr/lib/udev/rules.d/81-net-dhcp.rules:10
+/usr/lib/udev/rules.d/82-net-auto-link-local.rules:10
+/usr/lib/udev/rules.d/90-image-dissect.rules:48
+/usr/lib/udev/rules.d/90-iocost.rules:17
+/usr/lib/udev/rules.d/99-systemd.rules:77
+58588	/usr/lib
+20608	/usr/bin
+4128	/usr/share
+2112	/usr/sbin
+52	/usr/local
+32	/usr/libexec
+8	/usr/lib64
+4	/usr/src
+4	/usr/libx32
+4	/usr/lib32
+34308	/usr/lib/x86_64-linux-gnu
+18116	/usr/lib/git-core
+5412	/usr/lib/systemd
+4708	/usr/lib/x86_64-linux-gnu/systemd
+4620	/usr/lib/x86_64-linux-gnu/gconv
+1496	/usr/lib/systemd/system
+364	/usr/lib/x86_64-linux-gnu/security
+288	/usr/lib/udev
+232	/usr/lib/systemd/user
+192	/usr/lib/udev/rules.d
+160	/usr/lib/systemd/catalog
+148	/usr/lib/locale
+144	/usr/lib/locale/C.utf8
+136	/usr/lib/systemd/system-generators
+124	/usr/lib/systemd/system/sysinit.target.wants
+104	/usr/lib/git-core/mergetools
+96	/usr/lib/systemd/network
+92	/usr/lib/x86_64-linux-gnu/krb5
+92	/usr/lib/tmpfiles.d
+88	/usr/lib/x86_64-linux-gnu/krb5/plugins
+84	/usr/lib/systemd/system/sockets.target.wants
+80	/usr/lib/x86_64-linux-gnu/krb5/plugins/preauth
+68	/usr/lib/x86_64-linux-gnu/ossl-modules
+56	/usr/lib/x86_64-linux-gnu/engines-3
+40	/usr/lib/systemd/user/portable
+40	/usr/lib/systemd/portable
+40	/usr/lib/systemd/oci-registry
+40	/usr/lib/ssl
+36	/usr/lib/systemd/user/portable/profile
+36	/usr/lib/systemd/portable/profile
+28	/usr/lib/x86_64-linux-gnu/sasl2
+28	/usr/lib/sysusers.d
+28	/usr/lib/kernel
+24	/usr/lib/systemd/user/sockets.target.wants
+24	/usr/lib/lsb
+20	/usr/lib/systemd/user-generators
+20	/usr/lib/systemd/system/multi-user.target.wants
+20	/usr/lib/systemd/system/initrd.target.wants
+20	/usr/lib/systemd/system-preset
+20	/usr/lib/ssl/misc
+
+== gentoo 0
+Startup finished in 209ms (kernel) + 552ms (userspace) = 761ms 
+graphical.target reached after 552ms in userspace.
+119ms systemd-udev-trigger.service
+108ms systemd-logind.service
+ 76ms systemd-resolved.service
+ 74ms systemd-journald.service
+ 71ms systemd-tmpfiles-setup-dev-early.service
+ 67ms systemd-tmpfiles-setup.service
+ 67ms systemd-networkd.service
+ 64ms cell.service
+ 56ms systemd-udevd.service
+ 52ms dbus.service
+ 52ms systemd-tmpfiles-setup-dev.service
+ 49ms systemd-network-generator.service
+ 49ms systemd-remount-fs.service
+ 40ms baluarte-probe.service
+ 39ms systemd-sysctl.service
+ 37ms systemd-udev-load-credentials.service
+ 36ms systemd-journalctl.socket
+ 36ms systemd-user-sessions.service
+ 35ms tmp.mount
+ 23ms dev-mqueue.mount
+ 22ms sys-kernel-tracing.mount
+ 20ms var.mount
+ 14ms systemd-journal-flush.service
+ 13ms systemd-random-seed.service
+  1ms systemd-storage-fs.socket
+  1ms systemd-report-cgroup.socket
+  1ms systemd-report-basic.socket
+953us systemd-coredump.socket
+931us systemd-ask-password.socket
+927us systemd-mute-console.socket
+The time when unit became active or started is printed after the "@" character.
+The time the unit took to start is printed after the "+" character.
+
+graphical.target @552ms
+└─multi-user.target @551ms
+  └─systemd-logind.service @423ms +108ms
+    └─basic.target @413ms
+      └─sockets.target @412ms
+        └─systemd-machined.socket @412ms +48us
+          └─sysinit.target @410ms
+            └─systemd-tmpfiles-setup.service @342ms +67ms
+              └─systemd-journal-flush.service @324ms +14ms
+                └─var.mount @297ms +20ms
+                  └─local-fs-pre.target @296ms
+                    └─systemd-tmpfiles-setup-dev.service @242ms +52ms
+                      └─systemd-tmpfiles-setup-dev-early.service @165ms +71ms
+                        └─systemd-journald.socket @143ms +42us
+                          └─system.slice @122ms
+                            └─-.slice @122ms
+59
+/usr/lib/udev/rules.d/40-gentoo.rules:3
+/usr/lib/udev/rules.d/50-udev-default.rules:94
+/usr/lib/udev/rules.d/60-autosuspend.rules:16
+/usr/lib/udev/rules.d/60-block.rules:19
+/usr/lib/udev/rules.d/60-cdrom_id.rules:21
+/usr/lib/udev/rules.d/60-dmi-id.rules:22
+/usr/lib/udev/rules.d/60-drm.rules:9
+/usr/lib/udev/rules.d/60-evdev.rules:22
+/usr/lib/udev/rules.d/60-fido-id.rules:9
+/usr/lib/udev/rules.d/60-gpiochip.rules:12
+/usr/lib/udev/rules.d/60-infiniband.rules:8
+/usr/lib/udev/rules.d/60-input-id.rules:15
+/usr/lib/udev/rules.d/60-persistent-alsa.rules:11
+/usr/lib/udev/rules.d/60-persistent-hidraw.rules:18
+/usr/lib/udev/rules.d/60-persistent-input.rules:47
+/usr/lib/udev/rules.d/60-persistent-storage-mtd.rules:8
+/usr/lib/udev/rules.d/60-persistent-storage-tape.rules:33
+/usr/lib/udev/rules.d/60-persistent-storage.rules:136
+/usr/lib/udev/rules.d/60-persistent-v4l.rules:16
+/usr/lib/udev/rules.d/60-sensor.rules:26
+/usr/lib/udev/rules.d/60-serial.rules:21
+/usr/lib/udev/rules.d/60-tpm2-id.rules:7
+/usr/lib/udev/rules.d/64-btrfs.rules:12
+/usr/lib/udev/rules.d/65-integration.rules:20
+/usr/lib/udev/rules.d/70-camera.rules:6
+/usr/lib/udev/rules.d/70-joystick.rules:8
+/usr/lib/udev/rules.d/70-memory.rules:5
+/usr/lib/udev/rules.d/70-mouse.rules:15
+/usr/lib/udev/rules.d/70-power-switch.rules:12
+/usr/lib/udev/rules.d/70-touchpad.rules:12
+/usr/lib/udev/rules.d/70-uaccess.rules:93
+/usr/lib/udev/rules.d/71-seat.rules:62
+/usr/lib/udev/rules.d/73-seat-late.rules:14
+/usr/lib/udev/rules.d/75-net-description.rules:11
+/usr/lib/udev/rules.d/75-probe_mtd.rules:4
+/usr/lib/udev/rules.d/78-sound-card.rules:74
+/usr/lib/udev/rules.d/80-drivers.rules:10
+/usr/lib/udev/rules.d/80-net-setup-link.rules:7
+/usr/lib/udev/rules.d/81-net-bridge.rules:12
+/usr/lib/udev/rules.d/81-net-dhcp.rules:10
+/usr/lib/udev/rules.d/82-net-auto-link-local.rules:10
+/usr/lib/udev/rules.d/90-image-dissect.rules:48
+/usr/lib/udev/rules.d/90-iocost.rules:17
+/usr/lib/udev/rules.d/90-vconsole.rules:11
+/usr/lib/udev/rules.d/99-systemd.rules:75
+38332	/usr/lib64
+24888	/usr/libexec
+15536	/usr/share
+15468	/usr/lib
+14548	/usr/bin
+2928	/usr/sbin
+12	/usr/local
+4	/usr/src
+5060	/usr/lib/systemd
+4616	/usr/lib64/gconv
+4592	/usr/lib/gconv
+3908	/usr/lib64/systemd
+2724	/usr/lib64/libcrypto.so.3
+2652	/usr/lib64/glibc-2.43
+2424	/usr/lib64/security
+1440	/usr/lib/systemd/system
+1380	/usr/lib/libc.so.6
+1272	/usr/lib64/libnss_systemd.so.2
+1204	/usr/lib64/libsystemd.so.0.44.0
+1188	/usr/lib64/libc.so.6
+1180	/usr/lib64/libnss_myhostname.so.2
+948	/usr/lib64/libunistring.so.5.2.1
+948	/usr/lib64/libnss_resolve.so.2
+932	/usr/lib64/ld-linux-x86-64.so.2
+884	/usr/lib64/libudev.so.1.7.14
+884	/usr/lib/ld-linux.so.2
+796	/usr/lib64/libgcrypt.so.20.8.9
+784	/usr/lib64/libxml2.so.16.1.4
+760	/usr/lib64/libnss_mymachines.so.2
+652	/usr/lib64/libmvec.so.1
+636	/usr/lib/libm.so.6
+612	/usr/lib64/libcurl.so.4.8.0
+600	/usr/lib64/libssl.so.3
+584	/usr/lib64/libm.so.6
+544	/usr/lib64/libarchive.so.13.8.11
+408	/usr/lib64/libzstd.so.1.6.0
+384	/usr/lib64/libpcre2-8.so.0.16.1
+356	/usr/lib64/libpcre2-16.so.0.16.1
+336	/usr/lib64/libpcre2-32.so.0.16.1
+308	/usr/lib64/libfdisk.so.1.1.0
+304	/usr/lib64/libmount.so.1.1.0
+284	/usr/lib/udev
+280	/usr/lib64/pkgconfig
+236	/usr/lib64/libblkid.so.1.1.0
+224	/usr/lib/systemd/user
+216	/usr/lib64/libngtcp2.so.16.12.0
+208	/usr/lib64/libpasswdqc.so.1
+200	/usr/lib64/libreadline.so.8.3
+
+== gentoo 1
+Startup finished in 205ms (kernel) + 543ms (userspace) = 749ms 
+graphical.target reached after 543ms in userspace.
+110ms systemd-logind.service
+107ms systemd-networkd.service
+ 95ms systemd-udev-trigger.service
+ 94ms cell.service
+ 83ms systemd-journald.service
+ 79ms systemd-resolved.service
+ 74ms systemd-tmpfiles-setup-dev-early.service
+ 71ms systemd-tmpfiles-setup.service
+ 54ms systemd-udevd.service
+ 54ms systemd-network-generator.service
+ 53ms systemd-journalctl.socket
+ 52ms systemd-sysctl.service
+ 48ms dbus.service
+ 45ms systemd-tmpfiles-setup-dev.service
+ 45ms tmp.mount
+ 44ms baluarte-probe.service
+ 37ms dev-mqueue.mount
+ 36ms sys-kernel-tracing.mount
+ 29ms systemd-user-sessions.service
+ 28ms systemd-udev-load-credentials.service
+ 28ms systemd-remount-fs.service
+ 22ms var.mount
+ 16ms systemd-random-seed.service
+ 15ms systemd-journal-flush.service
+  1ms systemd-storage-fs.socket
+  1ms systemd-report-basic.socket
+  1ms systemd-report-cgroup.socket
+  1ms systemd-coredump.socket
+972us systemd-mute-console.socket
+884us systemd-ask-password.socket
+The time when unit became active or started is printed after the "@" character.
+The time the unit took to start is printed after the "+" character.
+
+graphical.target @543ms
+└─multi-user.target @542ms
+  └─systemd-logind.service @430ms +110ms
+    └─basic.target @420ms
+      └─sockets.target @419ms
+        └─systemd-machined.socket @419ms +298us
+          └─sysinit.target @417ms
+            └─systemd-tmpfiles-setup.service @344ms +71ms
+              └─systemd-journal-flush.service @327ms +15ms
+                └─var.mount @299ms +22ms
+                  └─local-fs-pre.target @297ms
+                    └─systemd-tmpfiles-setup-dev.service @251ms +45ms
+                      └─systemd-tmpfiles-setup-dev-early.service @168ms +74ms
+                        └─systemd-journald.socket @142ms +43us
+                          └─-.mount @121ms
+                            └─-.slice @121ms
+59
+/usr/lib/udev/rules.d/40-gentoo.rules:3
+/usr/lib/udev/rules.d/50-udev-default.rules:94
+/usr/lib/udev/rules.d/60-autosuspend.rules:16
+/usr/lib/udev/rules.d/60-block.rules:19
+/usr/lib/udev/rules.d/60-cdrom_id.rules:21
+/usr/lib/udev/rules.d/60-dmi-id.rules:22
+/usr/lib/udev/rules.d/60-drm.rules:9
+/usr/lib/udev/rules.d/60-evdev.rules:22
+/usr/lib/udev/rules.d/60-fido-id.rules:9
+/usr/lib/udev/rules.d/60-gpiochip.rules:12
+/usr/lib/udev/rules.d/60-infiniband.rules:8
+/usr/lib/udev/rules.d/60-input-id.rules:15
+/usr/lib/udev/rules.d/60-persistent-alsa.rules:11
+/usr/lib/udev/rules.d/60-persistent-hidraw.rules:18
+/usr/lib/udev/rules.d/60-persistent-input.rules:47
+/usr/lib/udev/rules.d/60-persistent-storage-mtd.rules:8
+/usr/lib/udev/rules.d/60-persistent-storage-tape.rules:33
+/usr/lib/udev/rules.d/60-persistent-storage.rules:136
+/usr/lib/udev/rules.d/60-persistent-v4l.rules:16
+/usr/lib/udev/rules.d/60-sensor.rules:26
+/usr/lib/udev/rules.d/60-serial.rules:21
+/usr/lib/udev/rules.d/60-tpm2-id.rules:7
+/usr/lib/udev/rules.d/64-btrfs.rules:12
+/usr/lib/udev/rules.d/65-integration.rules:20
+/usr/lib/udev/rules.d/70-camera.rules:6
+/usr/lib/udev/rules.d/70-joystick.rules:8
+/usr/lib/udev/rules.d/70-memory.rules:5
+/usr/lib/udev/rules.d/70-mouse.rules:15
+/usr/lib/udev/rules.d/70-power-switch.rules:12
+/usr/lib/udev/rules.d/70-touchpad.rules:12
+/usr/lib/udev/rules.d/70-uaccess.rules:93
+/usr/lib/udev/rules.d/71-seat.rules:62
+/usr/lib/udev/rules.d/73-seat-late.rules:14
+/usr/lib/udev/rules.d/75-net-description.rules:11
+/usr/lib/udev/rules.d/75-probe_mtd.rules:4
+/usr/lib/udev/rules.d/78-sound-card.rules:74
+/usr/lib/udev/rules.d/80-drivers.rules:10
+/usr/lib/udev/rules.d/80-net-setup-link.rules:7
+/usr/lib/udev/rules.d/81-net-bridge.rules:12
+/usr/lib/udev/rules.d/81-net-dhcp.rules:10
+/usr/lib/udev/rules.d/82-net-auto-link-local.rules:10
+/usr/lib/udev/rules.d/90-image-dissect.rules:48
+/usr/lib/udev/rules.d/90-iocost.rules:17
+/usr/lib/udev/rules.d/90-vconsole.rules:11
+/usr/lib/udev/rules.d/99-systemd.rules:75
+38332	/usr/lib64
+24888	/usr/libexec
+15536	/usr/share
+15468	/usr/lib
+14548	/usr/bin
+2928	/usr/sbin
+12	/usr/local
+4	/usr/src
+5060	/usr/lib/systemd
+4616	/usr/lib64/gconv
+4592	/usr/lib/gconv
+3908	/usr/lib64/systemd
+2724	/usr/lib64/libcrypto.so.3
+2652	/usr/lib64/glibc-2.43
+2424	/usr/lib64/security
+1440	/usr/lib/systemd/system
+1380	/usr/lib/libc.so.6
+1272	/usr/lib64/libnss_systemd.so.2
+1204	/usr/lib64/libsystemd.so.0.44.0
+1188	/usr/lib64/libc.so.6
+1180	/usr/lib64/libnss_myhostname.so.2
+948	/usr/lib64/libunistring.so.5.2.1
+948	/usr/lib64/libnss_resolve.so.2
+932	/usr/lib64/ld-linux-x86-64.so.2
+884	/usr/lib64/libudev.so.1.7.14
+884	/usr/lib/ld-linux.so.2
+796	/usr/lib64/libgcrypt.so.20.8.9
+784	/usr/lib64/libxml2.so.16.1.4
+760	/usr/lib64/libnss_mymachines.so.2
+652	/usr/lib64/libmvec.so.1
+636	/usr/lib/libm.so.6
+612	/usr/lib64/libcurl.so.4.8.0
+600	/usr/lib64/libssl.so.3
+584	/usr/lib64/libm.so.6
+544	/usr/lib64/libarchive.so.13.8.11
+408	/usr/lib64/libzstd.so.1.6.0
+384	/usr/lib64/libpcre2-8.so.0.16.1
+356	/usr/lib64/libpcre2-16.so.0.16.1
+336	/usr/lib64/libpcre2-32.so.0.16.1
+308	/usr/lib64/libfdisk.so.1.1.0
+304	/usr/lib64/libmount.so.1.1.0
+284	/usr/lib/udev
+280	/usr/lib64/pkgconfig
+236	/usr/lib64/libblkid.so.1.1.0
+224	/usr/lib/systemd/user
+216	/usr/lib64/libngtcp2.so.16.12.0
+208	/usr/lib64/libpasswdqc.so.1
+200	/usr/lib64/libreadline.so.8.3
+

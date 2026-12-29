@@ -1,0 +1,22 @@
+rustc 1.100.1 (20ddd0171 2026-11-25)
+bubblewrap 0.9.0
+build_ms      ours                12941
+build_ms      ubuntu              13371       +321 ..      +572  worse
+build_ms      debian              12820       -247 ..       +87  tie
+build_ms      flatcar             12987       -189 ..      +149  tie
+build_ms      coreos              13460       +275 ..      +852  worse
+build_cpu_ms  ours                23269
+build_cpu_ms  ubuntu              24642      +1170 ..     +1567  worse
+build_cpu_ms  debian              23488        -37 ..      +364  tie
+build_cpu_ms  flatcar             23622        +15 ..      +452  worse
+build_cpu_ms  coreos              24444       +976 ..     +1380  worse
+toolcall_half_usours                 5246
+toolcall_half_usubuntu               9117      +3728 ..     +4042  worse
+toolcall_half_usdebian               5140       -216 ..      +219  tie
+toolcall_half_usflatcar              5218       -276 ..       +84  tie
+toolcall_half_uscoreos               9040      +3472 ..     +4759  worse
+toolcall_slow_usours                 7984
+toolcall_slow_usubuntu              17129      +8949 ..    +10085  worse
+toolcall_slow_usdebian              11917      +3545 ..     +4183  worse
+toolcall_slow_usflatcar              8906       +495 ..     +1207  worse
+toolcall_slow_uscoreos              17988      +9368 ..    +10472  worse

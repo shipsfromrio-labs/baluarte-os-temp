@@ -1,0 +1,27 @@
+ready_ms      arch                 2450
+ready_ms      debian               2348       -130 ..       -60  better
+ready_ms      gentoo               2333       -200 ..       -78  better
+ready_cpu_ms  arch                 2780
+ready_cpu_ms  debian               2670       -165 ..       -85  better
+ready_cpu_ms  gentoo               2705       -155 ..       -45  better
+system_ms     arch                  632
+system_ms     debian                546       -102 ..       -70  better
+system_ms     gentoo                531       -136 ..       -82  better
+memory_mib    arch                  208
+memory_mib    debian                204         -8 ..        -0  better
+memory_mib    gentoo                198        -14 ..        -7  better
+processes     arch                   79
+processes     debian                 78         -1 ..        +0  tie
+processes     gentoo                 78         -2 ..        +0  tie
+ports         arch                    0
+ports         debian                  0         +0 ..        +0  tie
+ports         gentoo                  0         +0 ..        +0  tie
+setuid        arch                    0
+setuid        debian                  0         +0 ..        +0  tie
+setuid        gentoo                  0         +0 ..        +0  tie
+modules       arch                    0
+modules       debian                  0         +0 ..        +0  tie
+modules       gentoo                  0         +0 ..        +0  tie
+spawn_cpu_us  arch                  542
+spawn_cpu_us  debian                534        -17 ..        +7  tie
+spawn_cpu_us  gentoo                534        -20 ..        +4  tie

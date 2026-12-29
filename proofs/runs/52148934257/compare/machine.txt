@@ -1,0 +1,12 @@
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V45 96-Core Processor
+Hypervisor vendor:                       Microsoft
+7.0.0-1020-azure
+QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)
+18bad27ea40108ae23564805961b02eee4db78f849bd7206780ea7fae5169765  image/out/baluarte.raw
+   8352256 image/out/update/baluarte_2026.12.24.efi
+    835584 image/out/update/baluarte_2026.12.24_b83e1be8-221d-7518-c5ee-3e88d8717448.verity.raw
+ 104640512 image/out/update/baluarte_2026.12.24_e4e864d8-09d3-e2c9-622a-527466c05417.root.raw
+ 341835776 rivals/debian.qcow2
+ 588447744 rivals/flatcar.qcow2
+1044111872 total

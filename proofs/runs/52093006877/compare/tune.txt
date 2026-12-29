@@ -1,0 +1,238 @@
+base state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+first base {'half_us': 7719.0, 'slow_us': 13780.0, 'idle_us': 3364.0, 'idleslow_us': 4584.0, 'cell_us': 5549.0, 'cellslow_us': 10370.0, 'share_pc': 66.828725}
+again state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+first again {'half_us': 9154.0, 'slow_us': 14192.0, 'idle_us': 3408.0, 'idleslow_us': 7221.0, 'cell_us': 5279.0, 'cellslow_us': 9141.0, 'share_pc': 66.188325}
+up state 7.3.11 (up) smp concur max tasks full (lazy) cpu:1
+first up {'half_us': 8542.0, 'slow_us': 11648.0, 'idle_us': 3262.0, 'idleslow_us': 4493.0, 'cell_us': 4620.0, 'cellslow_us': 7368.0, 'share_pc': 50.15665}
+smp state 7.3.11 up (smp) concur max tasks full (lazy) cpu:1
+first smp {'half_us': 6374.0, 'slow_us': 9567.0, 'idle_us': 3363.0, 'idleslow_us': 5476.0, 'cell_us': 4395.0, 'cellslow_us': 7648.0, 'share_pc': 97.931675}
+full state 7.3.11 up smp (concur) max tasks (full) lazy cpu:1
+first full {'half_us': 7005.0, 'slow_us': 13544.0, 'idle_us': 3227.0, 'idleslow_us': 4372.0, 'cell_us': 6050.0, 'cellslow_us': 10016.0, 'share_pc': 65.83555}
+upfull state 7.3.11 (up) smp concur max tasks (full) lazy cpu:1
+first upfull {'half_us': 7517.0, 'slow_us': 9591.0, 'idle_us': 3367.0, 'idleslow_us': 4510.0, 'cell_us': 4893.0, 'cellslow_us': 9396.0, 'share_pc': 50.213275}
+flat
+DROPPED flat flat did not finish
+idle half 3.324 slow 4.444
+bash: line 10: echo: write error: Device or resource busy
+
+systemd-imds-generator[66]: Failed to open hwdb: No such file or directory
+(generato[56]: '/usr/lib/systemd/system-generators/systemd-imds-generator' failed with exit status 1.
+
+nolag state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+first nolag {'half_us': 8452.0, 'slow_us': 16282.0, 'idle_us': 3357.0, 'idleslow_us': 5271.0, 'cell_us': 8164.0, 'cellslow_us': 13163.0, 'share_pc': 66.495225}
+noni state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+first noni {'half_us': 8620.0, 'slow_us': 13410.0, 'idle_us': 3225.0, 'idleslow_us': 4268.0, 'cell_us': 5080.0, 'cellslow_us': 9110.0, 'share_pc': 66.4334}
+heavy state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+first heavy {'half_us': 5719.0, 'slow_us': 7900.0, 'idle_us': 3338.0, 'idleslow_us': 4560.0, 'cell_us': 4137.0, 'cellslow_us': 7551.0, 'share_pc': 65.554725}
+k612 state 6.12.123 cpu:1
+first k612 {'half_us': 5200.0, 'slow_us': 11913.0, 'idle_us': 3168.0, 'idleslow_us': 4569.0, 'cell_us': 0.0, 'cellslow_us': 0.0, 'share_pc': 96.60805}
+k612flat
+DROPPED k612flat k612flat did not finish
+idle half 3.101 slow 4.503
+bash: line 10: echo: write error: Device or resource busy
+
+systemd-imds-generator[64]: Failed to open hwdb: No such file or directory
+(generato[54]: '/usr/lib/systemd/system-generators/systemd-imds-generator' failed with exit status 1.
+[FAILED] Failed to start Room for cells: a control group, and a record of what they refuse.
+
+ubuntu
+first ubuntu {'half_us': 10086.0, 'slow_us': 19229.0, 'idle_us': 4128.0, 'idleslow_us': 7329.0, 'cell_us': 0.0, 'cellslow_us': 0.0, 'share_pc': 0}
+debian
+first debian {'half_us': 7029.0, 'slow_us': 13107.0, 'idle_us': 3907.0, 'idleslow_us': 7208.0, 'cell_us': 0.0, 'cellslow_us': 0.0, 'share_pc': 0}
+flatcar
+first flatcar {'half_us': 6668.0, 'slow_us': 10583.0, 'idle_us': 4498.0, 'idleslow_us': 11156.0, 'cell_us': 0.0, 'cellslow_us': 0.0, 'share_pc': 0}
+upfull state 7.3.11 (up) smp concur max tasks (full) lazy cpu:1
+again state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+base state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+k612 state 6.12.123 cpu:1
+ubuntu
+debian
+up state 7.3.11 (up) smp concur max tasks full (lazy) cpu:1
+noni state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+flatcar
+full state 7.3.11 up smp (concur) max tasks (full) lazy cpu:1
+heavy state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+nolag state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+smp state 7.3.11 up (smp) concur max tasks full (lazy) cpu:1
+flatcar
+full state 7.3.11 up smp (concur) max tasks (full) lazy cpu:1
+debian
+upfull state 7.3.11 (up) smp concur max tasks (full) lazy cpu:1
+nolag state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+base state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+up state 7.3.11 (up) smp concur max tasks full (lazy) cpu:1
+k612 state 6.12.123 cpu:1
+heavy state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+again state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+smp state 7.3.11 up (smp) concur max tasks full (lazy) cpu:1
+ubuntu
+noni state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+flatcar
+smp state 7.3.11 up (smp) concur max tasks full (lazy) cpu:1
+debian
+nolag state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+full state 7.3.11 up smp (concur) max tasks (full) lazy cpu:1
+k612 state 6.12.123 cpu:1
+heavy state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+up state 7.3.11 (up) smp concur max tasks full (lazy) cpu:1
+noni state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+again state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+base state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+ubuntu
+upfull state 7.3.11 (up) smp concur max tasks (full) lazy cpu:1
+ubuntu
+noni state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+nolag state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+again state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+smp state 7.3.11 up (smp) concur max tasks full (lazy) cpu:1
+flatcar
+up state 7.3.11 (up) smp concur max tasks full (lazy) cpu:1
+heavy state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+base state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+k612 state 6.12.123 cpu:1
+full state 7.3.11 up smp (concur) max tasks (full) lazy cpu:1
+debian
+upfull state 7.3.11 (up) smp concur max tasks (full) lazy cpu:1
+heavy state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+nolag state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+k612 state 6.12.123 cpu:1
+noni state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+full state 7.3.11 up smp (concur) max tasks (full) lazy cpu:1
+debian
+ubuntu
+again state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+flatcar
+base state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+upfull state 7.3.11 (up) smp concur max tasks (full) lazy cpu:1
+smp state 7.3.11 up (smp) concur max tasks full (lazy) cpu:1
+up state 7.3.11 (up) smp concur max tasks full (lazy) cpu:1
+up state 7.3.11 (up) smp concur max tasks full (lazy) cpu:1
+heavy state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+smp state 7.3.11 up (smp) concur max tasks full (lazy) cpu:1
+debian
+nolag state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+noni state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+again state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+full state 7.3.11 up smp (concur) max tasks (full) lazy cpu:1
+flatcar
+k612 state 6.12.123 cpu:1
+upfull state 7.3.11 (up) smp concur max tasks (full) lazy cpu:1
+base state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+ubuntu
+noni state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+nolag state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+base state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+heavy state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+k612 state 6.12.123 cpu:1
+full state 7.3.11 up smp (concur) max tasks (full) lazy cpu:1
+flatcar
+smp state 7.3.11 up (smp) concur max tasks full (lazy) cpu:1
+ubuntu
+up state 7.3.11 (up) smp concur max tasks full (lazy) cpu:1
+again state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+debian
+upfull state 7.3.11 (up) smp concur max tasks (full) lazy cpu:1
+nolag state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+ubuntu
+again state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+debian
+k612 state 6.12.123 cpu:1
+heavy state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+noni state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+base state 7.3.11 up smp (concur) max tasks full (lazy) cpu:1
+full state 7.3.11 up smp (concur) max tasks (full) lazy cpu:1
+up state 7.3.11 (up) smp concur max tasks full (lazy) cpu:1
+flatcar
+smp state 7.3.11 up (smp) concur max tasks full (lazy) cpu:1
+upfull state 7.3.11 (up) smp concur max tasks (full) lazy cpu:1
+half_us       base                 7744
+half_us       again                7738      -1048 ..     +1590  tie
+half_us       up                   8611        -93 ..     +1870  tie
+half_us       smp                  6616      -2776 ..      -496  better
+half_us       full                 7461      -2184 ..     +1179  tie
+half_us       upfull               7710       -911 ..      +908  tie
+half_us       nolag                8980       +523 ..     +2424  worse
+half_us       noni                 8030      -1494 ..     +1544  tie
+half_us       heavy                5734      -2946 ..     -1234  better
+half_us       k612                 5327      -3557 ..     -1480  better
+half_us       ubuntu              10286      +1698 ..     +3522  worse
+half_us       debian               6716      -2391 ..      -683  better
+half_us       flatcar              6552      -2396 ..       -97  better
+slow_us       base                13965
+slow_us       again               14301       -543 ..     +1486  tie
+slow_us       up                  12202      -3552 ..     -1435  better
+slow_us       smp                 10055      -5798 ..     -3747  better
+slow_us       full                14760        -53 ..     +1696  tie
+slow_us       upfull               9828      -5086 ..     -3237  better
+slow_us       nolag               16496      +1894 ..     +3048  worse
+slow_us       noni                14281       -747 ..     +1079  tie
+slow_us       heavy                8725      -6620 ..     -4472  better
+slow_us       k612                11828      -3222 ..     -1735  better
+slow_us       ubuntu              18999      +3914 ..     +5796  worse
+slow_us       debian              12870      -2251 ..      -302  better
+slow_us       flatcar             10943      -4362 ..     -2440  better
+idle_us       base                 3392
+idle_us       again                3408        -52 ..       +51  tie
+idle_us       up                   3375       -157 ..      +113  tie
+idle_us       smp                  3308       -258 ..       +45  tie
+idle_us       full                 3393        -38 ..       +41  tie
+idle_us       upfull               3373        -89 ..       +15  tie
+idle_us       nolag                3342       -152 ..      +186  tie
+idle_us       noni                 3408        -18 ..      +229  tie
+idle_us       heavy                3414        -99 ..      +123  tie
+idle_us       k612                 3273       -194 ..       -15  better
+idle_us       ubuntu               4188       +676 ..     +1160  worse
+idle_us       debian               3922       +392 ..      +582  worse
+idle_us       flatcar              4329       +756 ..     +1086  worse
+idleslow_us   base                 4715
+idleslow_us   again                4687       -498 ..      +743  tie
+idleslow_us   up                   4652       -402 ..      +456  tie
+idleslow_us   smp                  4715       -849 ..     +3625  tie
+idleslow_us   full                 4628       -380 ..      +356  tie
+idleslow_us   upfull               5055       -508 ..      +816  tie
+idleslow_us   nolag                4677       -338 ..      +885  tie
+idleslow_us   noni                 5020       -248 ..     +2595  tie
+idleslow_us   heavy                4438       -630 ..       -54  better
+idleslow_us   k612                 5334       -129 ..     +4444  tie
+idleslow_us   ubuntu               6317       +393 ..     +2574  worse
+idleslow_us   debian               7730      +2241 ..     +4333  worse
+idleslow_us   flatcar             11018      +1908 ..     +6846  worse
+cell_us       base                 5361
+cell_us       again                5483        -29 ..      +425  tie
+cell_us       up                   4812       -760 ..      -305  better
+cell_us       smp                  4681       -860 ..      -582  better
+cell_us       full                 5756       +201 ..      +725  worse
+cell_us       upfull               5111       -478 ..      -285  better
+cell_us       nolag                7774      +2137 ..     +3366  worse
+cell_us       noni                 5486       -127 ..      +477  tie
+cell_us       heavy                4332      -1253 ..      -972  better
+cell_us       k612                    0      -5536 ..     -5228  better
+cell_us       ubuntu                  0      -5536 ..     -5228  better
+cell_us       debian                  0      -5536 ..     -5228  better
+cell_us       flatcar                 0      -5536 ..     -5228  better
+cellslow_us   base                 9949
+cellslow_us   again               10168       -588 ..      +897  tie
+cellslow_us   up                   7878      -2559 ..     -1170  better
+cellslow_us   smp                  8454      -1759 ..      +420  tie
+cellslow_us   full                11066       +761 ..     +3282  worse
+cellslow_us   upfull               7087      -3100 ..     -1913  better
+cellslow_us   nolag               14295      +3168 ..     +5320  worse
+cellslow_us   noni                10378       -225 ..     +3531  tie
+cellslow_us   heavy                8004      -2141 ..     -1734  better
+cellslow_us   k612                    0     -10113 ..     -9178  better
+cellslow_us   ubuntu                  0     -10113 ..     -9178  better
+cellslow_us   debian                  0     -10113 ..     -9178  better
+cellslow_us   flatcar                 0     -10113 ..     -9178  better
+share_pc      base                   66
+share_pc      again                  66         -1 ..        +1  tie
+share_pc      up                     50        -17 ..       -16  better
+share_pc      smp                    96        +29 ..       +30  worse
+share_pc      full                   66         -1 ..        +0  tie
+share_pc      upfull                 50        -17 ..       -16  better
+share_pc      nolag                  66         -1 ..        +1  tie
+share_pc      noni                   67         -1 ..        +1  tie
+share_pc      heavy                  65         -1 ..        +0  tie
+share_pc      k612                   98        +31 ..       +32  worse
+share_pc      ubuntu                  0        -67 ..       -66  better
+share_pc      debian                  0        -67 ..       -66  better
+share_pc      flatcar                 0        -67 ..       -66  better

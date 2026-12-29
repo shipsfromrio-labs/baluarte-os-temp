@@ -1,0 +1,1 @@
+BOOT_IMAGE=(hd0,gpt3)/boot/ostree/fedora-coreos-f7ce7253ad96af186a5c2776995345dad5295862cabc5f26e56725393b88bbf9/vmlinuz-7.3.6-300.fc45.x86_64 rw ignition.firstboot mitigations=auto,nosmt ostree=/ostree/boot.1/fedora-coreos/f7ce7253ad96af186a5c2776995345dad5295862cabc5f26e56725393b88bbf9/0 ignition.platform.id=qemu console=tty0 console=ttyS0,115200n8

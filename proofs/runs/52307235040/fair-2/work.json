@@ -1,0 +1,271 @@
+{
+ "rounds": [
+  {
+   "ours": {
+    "build_ms": 13176.221,
+    "build_cpu_ms": 23807.0,
+    "toolcall_half_us": 7938.0,
+    "toolcall_slow_us": 12014.0
+   },
+   "debian": {
+    "build_ms": 13432.985,
+    "build_cpu_ms": 24050.0,
+    "toolcall_half_us": 8164.0,
+    "toolcall_slow_us": 12778.0
+   }
+  },
+  {
+   "debian": {
+    "build_ms": 13398.176,
+    "build_cpu_ms": 24208.0,
+    "toolcall_half_us": 9131.0,
+    "toolcall_slow_us": 12399.0
+   },
+   "ours": {
+    "build_ms": 13235.089,
+    "build_cpu_ms": 23904.999999999996,
+    "toolcall_half_us": 8273.0,
+    "toolcall_slow_us": 12365.0
+   }
+  },
+  {
+   "debian": {
+    "build_ms": 13443.014,
+    "build_cpu_ms": 23980.999999999996,
+    "toolcall_half_us": 7880.0,
+    "toolcall_slow_us": 13079.0
+   },
+   "ours": {
+    "build_ms": 13920.734,
+    "build_cpu_ms": 24916.0,
+    "toolcall_half_us": 8342.0,
+    "toolcall_slow_us": 16187.999999999998
+   }
+  },
+  {
+   "ours": {
+    "build_ms": 16267.662,
+    "build_cpu_ms": 23772.000000000004,
+    "toolcall_half_us": 8406.0,
+    "toolcall_slow_us": 12381.0
+   },
+   "debian": {
+    "build_ms": 13369.443,
+    "build_cpu_ms": 23884.0,
+    "toolcall_half_us": 7622.0,
+    "toolcall_slow_us": 12534.0
+   }
+  },
+  {
+   "debian": {
+    "build_ms": 13142.929,
+    "build_cpu_ms": 23668.0,
+    "toolcall_half_us": 7982.0,
+    "toolcall_slow_us": 12034.0
+   },
+   "ours": {
+    "build_ms": 13253.375,
+    "build_cpu_ms": 23749.0,
+    "toolcall_half_us": 8073.0,
+    "toolcall_slow_us": 12490.0
+   }
+  },
+  {
+   "ours": {
+    "build_ms": 13504.179,
+    "build_cpu_ms": 24189.999999999996,
+    "toolcall_half_us": 7835.0,
+    "toolcall_slow_us": 12380.0
+   },
+   "debian": {
+    "build_ms": 13353.14,
+    "build_cpu_ms": 23848.0,
+    "toolcall_half_us": 7955.0,
+    "toolcall_slow_us": 12445.0
+   }
+  },
+  {
+   "ours": {
+    "build_ms": 13400.506,
+    "build_cpu_ms": 24003.0,
+    "toolcall_half_us": 7886.0,
+    "toolcall_slow_us": 11963.0
+   },
+   "debian": {
+    "build_ms": 13319.474,
+    "build_cpu_ms": 23906.000000000004,
+    "toolcall_half_us": 8045.999999999999,
+    "toolcall_slow_us": 12286.0
+   }
+  },
+  {
+   "ours": {
+    "build_ms": 13062.78,
+    "build_cpu_ms": 23651.0,
+    "toolcall_half_us": 7690.0,
+    "toolcall_slow_us": 11499.0
+   },
+   "debian": {
+    "build_ms": 13276.934,
+    "build_cpu_ms": 23739.0,
+    "toolcall_half_us": 7866.0,
+    "toolcall_slow_us": 12275.0
+   }
+  },
+  {
+   "debian": {
+    "build_ms": 13257.697,
+    "build_cpu_ms": 23805.0,
+    "toolcall_half_us": 7782.0,
+    "toolcall_slow_us": 12236.0
+   },
+   "ours": {
+    "build_ms": 13247.643,
+    "build_cpu_ms": 23928.0,
+    "toolcall_half_us": 8116.0,
+    "toolcall_slow_us": 12761.0
+   }
+  },
+  {
+   "ours": {
+    "build_ms": 13370.073,
+    "build_cpu_ms": 24064.999999999996,
+    "toolcall_half_us": 8109.0,
+    "toolcall_slow_us": 12356.0
+   },
+   "debian": {
+    "build_ms": 13225.479,
+    "build_cpu_ms": 23741.0,
+    "toolcall_half_us": 8157.999999999999,
+    "toolcall_slow_us": 13043.0
+   }
+  },
+  {
+   "ours": {
+    "build_ms": 13364.65,
+    "build_cpu_ms": 23991.0,
+    "toolcall_half_us": 9035.0,
+    "toolcall_slow_us": 12984.0
+   },
+   "debian": {
+    "build_ms": 16334.07,
+    "build_cpu_ms": 23811.0,
+    "toolcall_half_us": 8542.0,
+    "toolcall_slow_us": 12040.0
+   }
+  },
+  {
+   "debian": {
+    "build_ms": 13345.471,
+    "build_cpu_ms": 23894.000000000004,
+    "toolcall_half_us": 8757.0,
+    "toolcall_slow_us": 12671.0
+   },
+   "ours": {
+    "build_ms": 13739.865,
+    "build_cpu_ms": 24622.999999999996,
+    "toolcall_half_us": 8333.0,
+    "toolcall_slow_us": 12963.0
+   }
+  },
+  {
+   "debian": {
+    "build_ms": 13907.053,
+    "build_cpu_ms": 24790.0,
+    "toolcall_half_us": 8988.0,
+    "toolcall_slow_us": 12591.0
+   },
+   "ours": {
+    "build_ms": 13466.041,
+    "build_cpu_ms": 24069.0,
+    "toolcall_half_us": 9185.0,
+    "toolcall_slow_us": 12936.0
+   }
+  },
+  {
+   "debian": {
+    "build_ms": 13461.696,
+    "build_cpu_ms": 24215.0,
+    "toolcall_half_us": 9460.0,
+    "toolcall_slow_us": 13826.0
+   },
+   "ours": {
+    "build_ms": 13456.081,
+    "build_cpu_ms": 24174.999999999996,
+    "toolcall_half_us": 8077.0,
+    "toolcall_slow_us": 12184.0
+   }
+  },
+  {
+   "ours": {
+    "build_ms": 13596.51,
+    "build_cpu_ms": 24506.0,
+    "toolcall_half_us": 8297.0,
+    "toolcall_slow_us": 13163.0
+   },
+   "debian": {
+    "build_ms": 13137.194,
+    "build_cpu_ms": 23691.0,
+    "toolcall_half_us": 8490.0,
+    "toolcall_slow_us": 12391.0
+   }
+  }
+ ],
+ "summary": [
+  {
+   "metric": "build_ms",
+   "name": "ours",
+   "median": 13400.506
+  },
+  {
+   "metric": "build_ms",
+   "name": "debian",
+   "median": 13353.14,
+   "low": -394.39400000000023,
+   "high": 214.15399999999863,
+   "verdict": "tie"
+  },
+  {
+   "metric": "build_cpu_ms",
+   "name": "ours",
+   "median": 24003.0
+  },
+  {
+   "metric": "build_cpu_ms",
+   "name": "debian",
+   "median": 23884.0,
+   "low": -341.99999999999636,
+   "high": 111.99999999999636,
+   "verdict": "tie"
+  },
+  {
+   "metric": "toolcall_half_us",
+   "name": "ours",
+   "median": 8116.0
+  },
+  {
+   "metric": "toolcall_half_us",
+   "name": "debian",
+   "median": 8157.999999999999,
+   "low": -197.0,
+   "high": 226.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "toolcall_slow_us",
+   "name": "ours",
+   "median": 12381.0
+  },
+  {
+   "metric": "toolcall_slow_us",
+   "name": "debian",
+   "median": 12445.0,
+   "low": -525.0,
+   "high": 687.0,
+   "verdict": "tie"
+  }
+ ],
+ "failures": {
+  "debian": []
+ }
+}

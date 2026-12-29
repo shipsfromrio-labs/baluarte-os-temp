@@ -1,0 +1,15 @@
+CPU(s):                                  4
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+CPU(s) scaling MHz:                      152%
+Hypervisor vendor:                       Microsoft
+7.0.0-1020-azure
+QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)
+ee6995d7f30e12a02fed7cc6f741c1ba1775ee8cb6a646d4d58e73b5aea07b39  image/out/baluarte.raw
+   8352256 image/out/update/baluarte_2026.12.24.efi
+    688128 image/out/update/baluarte_2026.12.24_1a407e73-4ff7-8258-af50-88fc9a38f1ba.verity.raw
+  85880832 image/out/update/baluarte_2026.12.24_20fce211-d9ca-2f78-fb62-06580bf47a41.root.raw
+2038890496 rivals/coreos.qcow2
+ 341835776 rivals/debian.qcow2
+ 588447744 rivals/flatcar.qcow2
+ 403728896 rivals/ubuntu.qcow2
+3467824128 total

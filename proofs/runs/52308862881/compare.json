@@ -1,0 +1,915 @@
+{
+ "rounds": [
+  {
+   "gentoo": {
+    "ready_ms": 16545.95534100008,
+    "ready_cpu_ms": 16630.0,
+    "system_ms": 8411.505,
+    "memory_mib": 310.828125,
+    "processes": 146,
+    "ports": 10,
+    "setuid": 20,
+    "modules": 4809,
+    "spawn_cpu_us": 628.5
+   },
+   "alma": {
+    "ready_ms": 9968.895909999901,
+    "ready_cpu_ms": 12060.0,
+    "system_ms": 6361.69,
+    "memory_mib": 406.8046875,
+    "processes": 149,
+    "ports": 4,
+    "setuid": 19,
+    "modules": 2270,
+    "spawn_cpu_us": 707.5
+   },
+   "microos": {
+    "ready_ms": 20927.507154000068,
+    "ready_cpu_ms": 23850.0,
+    "system_ms": 7709.834,
+    "memory_mib": 414.65625,
+    "processes": 142,
+    "ports": 4,
+    "setuid": 13,
+    "modules": 5450,
+    "spawn_cpu_us": 627.5
+   },
+   "fedora": {
+    "ready_ms": 11296.507548000136,
+    "ready_cpu_ms": 10690.0,
+    "system_ms": 8201.839,
+    "memory_mib": 464.05859375,
+    "processes": 143,
+    "ports": 12,
+    "setuid": 14,
+    "modules": 2260,
+    "spawn_cpu_us": 640.0
+   },
+   "ours": {
+    "ready_ms": 2669.4153779999397,
+    "ready_cpu_ms": 2930.0,
+    "system_ms": 682.537,
+    "memory_mib": 206.6953125,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 603.4999999999999
+   }
+  },
+  {
+   "alma": {
+    "ready_ms": 9583.371596000234,
+    "ready_cpu_ms": 11700.0,
+    "system_ms": 6149.15,
+    "memory_mib": 391.140625,
+    "processes": 150,
+    "ports": 4,
+    "setuid": 19,
+    "modules": 2270,
+    "spawn_cpu_us": 693.5
+   },
+   "ours": {
+    "ready_ms": 2750.4214549999233,
+    "ready_cpu_ms": 3010.0,
+    "system_ms": 670.317,
+    "memory_mib": 206.4375,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 594.5
+   },
+   "fedora": {
+    "ready_ms": 10967.533758000172,
+    "ready_cpu_ms": 10300.0,
+    "system_ms": 7990.169,
+    "memory_mib": 468.25,
+    "processes": 142,
+    "ports": 12,
+    "setuid": 14,
+    "modules": 2260,
+    "spawn_cpu_us": 623.0
+   },
+   "microos": {
+    "ready_ms": 20857.36132000011,
+    "ready_cpu_ms": 23740.0,
+    "system_ms": 7696.444,
+    "memory_mib": 415.63671875,
+    "processes": 141,
+    "ports": 4,
+    "setuid": 13,
+    "modules": 5450,
+    "spawn_cpu_us": 629.5000000000001
+   },
+   "gentoo": {
+    "ready_ms": 16603.34433900016,
+    "ready_cpu_ms": 16470.0,
+    "system_ms": 8349.629,
+    "memory_mib": 318.5859375,
+    "processes": 141,
+    "ports": 10,
+    "setuid": 20,
+    "modules": 4809,
+    "spawn_cpu_us": 605.0
+   }
+  },
+  {
+   "ours": {
+    "ready_ms": 2653.5330259998773,
+    "ready_cpu_ms": 2920.0,
+    "system_ms": 686.336,
+    "memory_mib": 205.27734375,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 589.5
+   },
+   "microos": {
+    "ready_ms": 20801.913659999627,
+    "ready_cpu_ms": 23680.0,
+    "system_ms": 7720.42,
+    "memory_mib": 419.65625,
+    "processes": 137,
+    "ports": 4,
+    "setuid": 13,
+    "modules": 5450,
+    "spawn_cpu_us": 617.5
+   },
+   "fedora": {
+    "ready_ms": 10760.686084000099,
+    "ready_cpu_ms": 10000.0,
+    "system_ms": 7850.237,
+    "memory_mib": 466.76953125,
+    "processes": 144,
+    "ports": 12,
+    "setuid": 14,
+    "modules": 2260,
+    "spawn_cpu_us": 639.0
+   },
+   "gentoo": {
+    "ready_ms": 16428.424349000124,
+    "ready_cpu_ms": 16620.0,
+    "system_ms": 8368.678,
+    "memory_mib": 314.609375,
+    "processes": 145,
+    "ports": 10,
+    "setuid": 20,
+    "modules": 4809,
+    "spawn_cpu_us": 639.5
+   },
+   "alma": {
+    "ready_ms": 10046.16566300001,
+    "ready_cpu_ms": 12120.0,
+    "system_ms": 6495.762,
+    "memory_mib": 400.7890625,
+    "processes": 149,
+    "ports": 4,
+    "setuid": 19,
+    "modules": 2270,
+    "spawn_cpu_us": 707.0
+   }
+  },
+  {
+   "gentoo": {
+    "ready_ms": 16536.697052999898,
+    "ready_cpu_ms": 16680.0,
+    "system_ms": 8373.912,
+    "memory_mib": 314.49609375,
+    "processes": 143,
+    "ports": 10,
+    "setuid": 20,
+    "modules": 4809,
+    "spawn_cpu_us": 633.5
+   },
+   "fedora": {
+    "ready_ms": 11044.021796999914,
+    "ready_cpu_ms": 10750.0,
+    "system_ms": 8056.697,
+    "memory_mib": 469.640625,
+    "processes": 143,
+    "ports": 12,
+    "setuid": 14,
+    "modules": 2260,
+    "spawn_cpu_us": 648.0
+   },
+   "microos": {
+    "ready_ms": 20946.556858999884,
+    "ready_cpu_ms": 24110.0,
+    "system_ms": 7835.079,
+    "memory_mib": 414.078125,
+    "processes": 141,
+    "ports": 4,
+    "setuid": 13,
+    "modules": 5450,
+    "spawn_cpu_us": 633.5
+   },
+   "ours": {
+    "ready_ms": 2800.9759980000126,
+    "ready_cpu_ms": 3030.0,
+    "system_ms": 702.944,
+    "memory_mib": 205.85546875,
+    "processes": 77,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 610.4999999999999
+   },
+   "alma": {
+    "ready_ms": 9874.844434000352,
+    "ready_cpu_ms": 12190.0,
+    "system_ms": 6421.979,
+    "memory_mib": 395.93359375,
+    "processes": 150,
+    "ports": 4,
+    "setuid": 19,
+    "modules": 2270,
+    "spawn_cpu_us": 726.5
+   }
+  },
+  {
+   "ours": {
+    "ready_ms": 2710.247435999918,
+    "ready_cpu_ms": 3010.0,
+    "system_ms": 690.866,
+    "memory_mib": 207.1640625,
+    "processes": 81,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 621.4999999999999
+   },
+   "gentoo": {
+    "ready_ms": 16554.097415999877,
+    "ready_cpu_ms": 16610.0,
+    "system_ms": 8438.079,
+    "memory_mib": 322.09375,
+    "processes": 144,
+    "ports": 10,
+    "setuid": 20,
+    "modules": 4809,
+    "spawn_cpu_us": 651.0
+   },
+   "alma": {
+    "ready_ms": 9865.498856999693,
+    "ready_cpu_ms": 11950.0,
+    "system_ms": 6319.829,
+    "memory_mib": 392.0703125,
+    "processes": 148,
+    "ports": 4,
+    "setuid": 19,
+    "modules": 2270,
+    "spawn_cpu_us": 713.0
+   },
+   "fedora": {
+    "ready_ms": 10974.431591999746,
+    "ready_cpu_ms": 10420.0,
+    "system_ms": 7944.353,
+    "memory_mib": 470.57421875,
+    "processes": 144,
+    "ports": 12,
+    "setuid": 14,
+    "modules": 2260,
+    "spawn_cpu_us": 642.5
+   },
+   "microos": {
+    "ready_ms": 21260.579647999748,
+    "ready_cpu_ms": 24240.0,
+    "system_ms": 7812.223,
+    "memory_mib": 416.7578125,
+    "processes": 142,
+    "ports": 4,
+    "setuid": 13,
+    "modules": 5450,
+    "spawn_cpu_us": 643.0
+   }
+  },
+  {
+   "microos": {
+    "ready_ms": 21320.663412000158,
+    "ready_cpu_ms": 24490.0,
+    "system_ms": 8079.523,
+    "memory_mib": 423.42578125,
+    "processes": 140,
+    "ports": 4,
+    "setuid": 13,
+    "modules": 5450,
+    "spawn_cpu_us": 641.5
+   },
+   "gentoo": {
+    "ready_ms": 16648.388764000174,
+    "ready_cpu_ms": 16850.0,
+    "system_ms": 8382.527,
+    "memory_mib": 307.4921875,
+    "processes": 145,
+    "ports": 10,
+    "setuid": 20,
+    "modules": 4809,
+    "spawn_cpu_us": 648.5
+   },
+   "alma": {
+    "ready_ms": 9703.840022999884,
+    "ready_cpu_ms": 12030.0,
+    "system_ms": 6207.197,
+    "memory_mib": 405.65625,
+    "processes": 149,
+    "ports": 4,
+    "setuid": 19,
+    "modules": 2270,
+    "spawn_cpu_us": 693.0000000000001
+   },
+   "ours": {
+    "ready_ms": 2748.776270000235,
+    "ready_cpu_ms": 3010.0,
+    "system_ms": 674.805,
+    "memory_mib": 208.0625,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 587.0000000000001
+   },
+   "fedora": {
+    "ready_ms": 10965.23553499992,
+    "ready_cpu_ms": 10360.0,
+    "system_ms": 7991.664,
+    "memory_mib": 470.60546875,
+    "processes": 141,
+    "ports": 12,
+    "setuid": 14,
+    "modules": 2260,
+    "spawn_cpu_us": 626.5
+   }
+  },
+  {
+   "microos": {
+    "ready_ms": 20903.10928300005,
+    "ready_cpu_ms": 23760.0,
+    "system_ms": 7698.185,
+    "memory_mib": 425.12109375,
+    "processes": 140,
+    "ports": 4,
+    "setuid": 13,
+    "modules": 5450,
+    "spawn_cpu_us": 611.0
+   },
+   "ours": {
+    "ready_ms": 2723.51363100006,
+    "ready_cpu_ms": 2960.0,
+    "system_ms": 702.86,
+    "memory_mib": 207.14453125,
+    "processes": 79,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 577.0000000000001
+   },
+   "alma": {
+    "ready_ms": 9434.238285999982,
+    "ready_cpu_ms": 11470.0,
+    "system_ms": 6012.307,
+    "memory_mib": 405.3671875,
+    "processes": 141,
+    "ports": 4,
+    "setuid": 19,
+    "modules": 2270,
+    "spawn_cpu_us": 689.5
+   },
+   "fedora": {
+    "ready_ms": 10741.050763999738,
+    "ready_cpu_ms": 9910.0,
+    "system_ms": 7874.663,
+    "memory_mib": 462.42578125,
+    "processes": 141,
+    "ports": 12,
+    "setuid": 14,
+    "modules": 2260,
+    "spawn_cpu_us": 632.5000000000001
+   },
+   "gentoo": {
+    "ready_ms": 16394.12730899994,
+    "ready_cpu_ms": 16360.0,
+    "system_ms": 8276.929,
+    "memory_mib": 307.17578125,
+    "processes": 144,
+    "ports": 10,
+    "setuid": 20,
+    "modules": 4809,
+    "spawn_cpu_us": 611.0
+   }
+  },
+  {
+   "microos": {
+    "ready_ms": 20814.92501499997,
+    "ready_cpu_ms": 23900.0,
+    "system_ms": 7824.691,
+    "memory_mib": 422.97265625,
+    "processes": 141,
+    "ports": 4,
+    "setuid": 13,
+    "modules": 5450,
+    "spawn_cpu_us": 640.0
+   },
+   "gentoo": {
+    "ready_ms": 16559.005083000102,
+    "ready_cpu_ms": 16690.0,
+    "system_ms": 8397.651,
+    "memory_mib": 313.34765625,
+    "processes": 145,
+    "ports": 10,
+    "setuid": 20,
+    "modules": 4809,
+    "spawn_cpu_us": 636.0
+   },
+   "fedora": {
+    "ready_ms": 10939.350130000093,
+    "ready_cpu_ms": 10440.0,
+    "system_ms": 7938.465,
+    "memory_mib": 471.27734375,
+    "processes": 143,
+    "ports": 12,
+    "setuid": 14,
+    "modules": 2260,
+    "spawn_cpu_us": 655.0
+   },
+   "ours": {
+    "ready_ms": 2674.2038010002034,
+    "ready_cpu_ms": 2960.0,
+    "system_ms": 674.575,
+    "memory_mib": 205.5234375,
+    "processes": 77,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 604.4999999999999
+   },
+   "alma": {
+    "ready_ms": 10025.323974999992,
+    "ready_cpu_ms": 12130.0,
+    "system_ms": 6453.483,
+    "memory_mib": 404.01953125,
+    "processes": 149,
+    "ports": 4,
+    "setuid": 19,
+    "modules": 2270,
+    "spawn_cpu_us": 708.0
+   }
+  },
+  {
+   "alma": {
+    "ready_ms": 10010.144989999844,
+    "ready_cpu_ms": 12020.0,
+    "system_ms": 6450.968,
+    "memory_mib": 395.953125,
+    "processes": 137,
+    "ports": 4,
+    "setuid": 19,
+    "modules": 2270,
+    "spawn_cpu_us": 711.0
+   },
+   "fedora": {
+    "ready_ms": 11240.477471999839,
+    "ready_cpu_ms": 10770.0,
+    "system_ms": 8060.26,
+    "memory_mib": 463.66015625,
+    "processes": 142,
+    "ports": 12,
+    "setuid": 14,
+    "modules": 2260,
+    "spawn_cpu_us": 659.5
+   },
+   "microos": {
+    "ready_ms": 21305.918592000125,
+    "ready_cpu_ms": 24320.0,
+    "system_ms": 8000.096,
+    "memory_mib": 409.29296875,
+    "processes": 143,
+    "ports": 4,
+    "setuid": 13,
+    "modules": 5450,
+    "spawn_cpu_us": 635.5
+   },
+   "gentoo": {
+    "ready_ms": 16474.45793499992,
+    "ready_cpu_ms": 16550.0,
+    "system_ms": 8385.119,
+    "memory_mib": 314.328125,
+    "processes": 144,
+    "ports": 10,
+    "setuid": 20,
+    "modules": 4809,
+    "spawn_cpu_us": 627.5
+   },
+   "ours": {
+    "ready_ms": 2623.1744120000258,
+    "ready_cpu_ms": 2920.0,
+    "system_ms": 710.838,
+    "memory_mib": 210.97265625,
+    "processes": 79,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 611.4999999999999
+   }
+  },
+  {
+   "alma": {
+    "ready_ms": 10022.841125000014,
+    "ready_cpu_ms": 12120.0,
+    "system_ms": 6380.742,
+    "memory_mib": 397.89453125,
+    "processes": 152,
+    "ports": 4,
+    "setuid": 19,
+    "modules": 2270,
+    "spawn_cpu_us": 697.5
+   },
+   "fedora": {
+    "ready_ms": 11180.341445000067,
+    "ready_cpu_ms": 10680.0,
+    "system_ms": 8128.19,
+    "memory_mib": 460.921875,
+    "processes": 144,
+    "ports": 12,
+    "setuid": 14,
+    "modules": 2260,
+    "spawn_cpu_us": 639.0
+   },
+   "ours": {
+    "ready_ms": 2661.518471999898,
+    "ready_cpu_ms": 2930.0,
+    "system_ms": 674.425,
+    "memory_mib": 210.02734375,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 599.0
+   },
+   "microos": {
+    "ready_ms": 20935.410723999667,
+    "ready_cpu_ms": 23960.0,
+    "system_ms": 7856.095,
+    "memory_mib": 413.296875,
+    "processes": 144,
+    "ports": 4,
+    "setuid": 13,
+    "modules": 5450,
+    "spawn_cpu_us": 646.5000000000001
+   },
+   "gentoo": {
+    "ready_ms": 17237.74966000019,
+    "ready_cpu_ms": 17340.0,
+    "system_ms": 8418.661,
+    "memory_mib": 315.26953125,
+    "processes": 147,
+    "ports": 10,
+    "setuid": 20,
+    "modules": 4809,
+    "spawn_cpu_us": 630.5
+   }
+  }
+ ],
+ "summary": [
+  {
+   "metric": "ready_ms",
+   "name": "ours",
+   "median": 2692.2256185000606
+  },
+  {
+   "metric": "ready_ms",
+   "name": "fedora",
+   "median": 10970.98267499996,
+   "low": 8162.132680500235,
+   "high": 8518.82297300017,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ready_ms",
+   "name": "alma",
+   "median": 9921.870172000126,
+   "low": 6955.063752999649,
+   "high": 7369.045375999804,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ready_ms",
+   "name": "gentoo",
+   "median": 16550.026378499977,
+   "low": 13774.891323000247,
+   "high": 13888.07622850004,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ready_ms",
+   "name": "microos",
+   "median": 20931.458938999865,
+   "low": 18144.55092399976,
+   "high": 18550.33221199983,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ready_cpu_ms",
+   "name": "ours",
+   "median": 2960.0
+  },
+  {
+   "metric": "ready_cpu_ms",
+   "name": "fedora",
+   "median": 10430.0,
+   "low": 7215.0,
+   "high": 7750.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ready_cpu_ms",
+   "name": "alma",
+   "median": 12045.0,
+   "low": 8895.0,
+   "high": 9175.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ready_cpu_ms",
+   "name": "gentoo",
+   "median": 16625.0,
+   "low": 13545.0,
+   "high": 13770.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ready_cpu_ms",
+   "name": "microos",
+   "median": 23930.0,
+   "low": 20800.0,
+   "high": 21230.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "system_ms",
+   "name": "ours",
+   "median": 684.4365
+  },
+  {
+   "metric": "system_ms",
+   "name": "fedora",
+   "median": 7990.916499999999,
+   "low": 7244.331,
+   "high": 7401.5935,
+   "verdict": "worse"
+  },
+  {
+   "metric": "system_ms",
+   "name": "alma",
+   "median": 6371.216,
+   "low": 5532.392,
+   "high": 5742.6125,
+   "verdict": "worse"
+  },
+  {
+   "metric": "system_ms",
+   "name": "gentoo",
+   "median": 8383.823,
+   "low": 7674.281000000001,
+   "high": 7733.656,
+   "verdict": "worse"
+  },
+  {
+   "metric": "system_ms",
+   "name": "microos",
+   "median": 7818.457,
+   "low": 7027.297,
+   "high": 7210.6965,
+   "verdict": "worse"
+  },
+  {
+   "metric": "memory_mib",
+   "name": "ours",
+   "median": 206.919921875
+  },
+  {
+   "metric": "memory_mib",
+   "name": "fedora",
+   "median": 467.509765625,
+   "low": 255.025390625,
+   "high": 263.41015625,
+   "verdict": "worse"
+  },
+  {
+   "metric": "memory_mib",
+   "name": "alma",
+   "median": 399.341796875,
+   "low": 184.98046875,
+   "high": 198.22265625,
+   "verdict": "worse"
+  },
+  {
+   "metric": "memory_mib",
+   "name": "gentoo",
+   "median": 314.412109375,
+   "low": 102.08203125,
+   "high": 109.986328125,
+   "verdict": "worse"
+  },
+  {
+   "metric": "memory_mib",
+   "name": "microos",
+   "median": 416.197265625,
+   "low": 205.74609375,
+   "high": 215.9140625,
+   "verdict": "worse"
+  },
+  {
+   "metric": "processes",
+   "name": "ours",
+   "median": 78.0
+  },
+  {
+   "metric": "processes",
+   "name": "fedora",
+   "median": 143.0,
+   "low": 63.0,
+   "high": 66.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "processes",
+   "name": "alma",
+   "median": 149.0,
+   "low": 66.5,
+   "high": 72.5,
+   "verdict": "worse"
+  },
+  {
+   "metric": "processes",
+   "name": "gentoo",
+   "median": 144.5,
+   "low": 64.5,
+   "high": 68.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "processes",
+   "name": "microos",
+   "median": 141.0,
+   "low": 61.0,
+   "high": 64.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ports",
+   "name": "ours",
+   "median": 0.0
+  },
+  {
+   "metric": "ports",
+   "name": "fedora",
+   "median": 12.0,
+   "low": 12.0,
+   "high": 12.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ports",
+   "name": "alma",
+   "median": 4.0,
+   "low": 4.0,
+   "high": 4.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ports",
+   "name": "gentoo",
+   "median": 10.0,
+   "low": 10.0,
+   "high": 10.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ports",
+   "name": "microos",
+   "median": 4.0,
+   "low": 4.0,
+   "high": 4.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "setuid",
+   "name": "ours",
+   "median": 0.0
+  },
+  {
+   "metric": "setuid",
+   "name": "fedora",
+   "median": 14.0,
+   "low": 14.0,
+   "high": 14.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "setuid",
+   "name": "alma",
+   "median": 19.0,
+   "low": 19.0,
+   "high": 19.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "setuid",
+   "name": "gentoo",
+   "median": 20.0,
+   "low": 20.0,
+   "high": 20.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "setuid",
+   "name": "microos",
+   "median": 13.0,
+   "low": 13.0,
+   "high": 13.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "modules",
+   "name": "ours",
+   "median": 0.0
+  },
+  {
+   "metric": "modules",
+   "name": "fedora",
+   "median": 2260.0,
+   "low": 2260.0,
+   "high": 2260.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "modules",
+   "name": "alma",
+   "median": 2270.0,
+   "low": 2270.0,
+   "high": 2270.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "modules",
+   "name": "gentoo",
+   "median": 4809.0,
+   "low": 4809.0,
+   "high": 4809.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "modules",
+   "name": "microos",
+   "median": 5450.0,
+   "low": 5450.0,
+   "high": 5450.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "spawn_cpu_us",
+   "name": "ours",
+   "median": 601.25
+  },
+  {
+   "metric": "spawn_cpu_us",
+   "name": "fedora",
+   "median": 639.5,
+   "low": 33.00000000000006,
+   "high": 49.5,
+   "verdict": "worse"
+  },
+  {
+   "metric": "spawn_cpu_us",
+   "name": "alma",
+   "median": 707.25,
+   "low": 99.0,
+   "high": 112.49999999999989,
+   "verdict": "worse"
+  },
+  {
+   "metric": "spawn_cpu_us",
+   "name": "gentoo",
+   "median": 632.0,
+   "low": 20.500000000000114,
+   "high": 40.75000000000006,
+   "verdict": "worse"
+  },
+  {
+   "metric": "spawn_cpu_us",
+   "name": "microos",
+   "median": 634.5,
+   "low": 23.500000000000114,
+   "high": 41.250000000000114,
+   "verdict": "worse"
+  }
+ ],
+ "failures": {
+  "fedora": [],
+  "alma": [],
+  "gentoo": [],
+  "microos": []
+ }
+}

@@ -1,0 +1,7 @@
+{
+ "url": "https://builds.coreos.fedoraproject.org/prod/streams/stable/builds/45.20261201.3.2/x86_64/fedora-coreos-45.20261201.3.2-qemu.x86_64.qcow2.xz",
+ "bytes": 894810792,
+ "sum": "69e7760943dcdb6c2dc8054632475c533cf15149b4cc9cad5505cad69ee3fbb1",
+ "published": "Wed, 16 Dec 2026 06:07:31 GMT",
+ "fetched": "2026-12-28T12:16:22.783980+00:00"
+}

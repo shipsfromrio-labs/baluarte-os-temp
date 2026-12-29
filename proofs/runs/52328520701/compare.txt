@@ -1,0 +1,46 @@
+cachyos did not start once: the system never reported that it was ready
+ready_ms      ours                 3130
+ready_ms      cachyos              9591      +6443 ..     +6644  worse
+ready_ms      ubuntu              10935      +7714 ..     +7974  worse
+ready_ms      debian               9204      +6013 ..     +6185  worse
+ready_ms      flatcar             19657     +16423 ..    +16674  worse
+ready_cpu_ms  ours                 4015
+ready_cpu_ms  cachyos              9885      +5750 ..     +6070  worse
+ready_cpu_ms  ubuntu              16340     +12170 ..    +12660  worse
+ready_cpu_ms  debian              11850      +7780 ..     +7970  worse
+ready_cpu_ms  flatcar             25760     +21380 ..    +22020  worse
+system_ms     ours                  986
+system_ms     cachyos              6953      +5890 ..     +6126  worse
+system_ms     ubuntu               7886      +6835 ..     +7039  worse
+system_ms     debian               4982      +3942 ..     +4133  worse
+system_ms     flatcar             14536     +13472 ..    +13680  worse
+memory_mib    ours                  206
+memory_mib    cachyos               309        +96 ..      +109  worse
+memory_mib    ubuntu                322       +113 ..      +120  worse
+memory_mib    debian                272        +61 ..       +70  worse
+memory_mib    flatcar               403       +195 ..      +200  worse
+processes     ours                   78
+processes     cachyos               138        +58 ..       +60  worse
+processes     ubuntu                125        +37 ..       +49  worse
+processes     debian                119        +39 ..       +41  worse
+processes     flatcar               178        +97 ..      +100  worse
+ports         ours                    0
+ports         cachyos                10        +10 ..       +10  worse
+ports         ubuntu                  8         +8 ..        +8  worse
+ports         debian                  8         +8 ..        +8  worse
+ports         flatcar                 7         +7 ..        +7  worse
+setuid        ours                    0
+setuid        cachyos                15        +15 ..       +15  worse
+setuid        ubuntu                 18        +18 ..       +18  worse
+setuid        debian                 16        +16 ..       +16  worse
+setuid        flatcar                19        +19 ..       +19  worse
+modules       ours                    0
+modules       cachyos              6625      +6625 ..     +6625  worse
+modules       ubuntu               6903      +6903 ..     +6903  worse
+modules       debian               1138      +1138 ..     +1138  worse
+modules       flatcar               958       +958 ..      +958  worse
+spawn_cpu_us  ours                  900
+spawn_cpu_us  cachyos               896        -46 ..       +20  tie
+spawn_cpu_us  ubuntu               1132       +216 ..      +250  worse
+spawn_cpu_us  debian               1078       +156 ..      +187  worse
+spawn_cpu_us  flatcar              1151       +209 ..      +259  worse

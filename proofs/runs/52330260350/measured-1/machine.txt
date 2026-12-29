@@ -1,0 +1,9 @@
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V45 96-Core Processor
+7.0.0-1020-azure
+6678f8cdcaae9b908fa83db5a15843f9b3cdeb75916ab1ae21579fc6281140a9  kernels/cfi/vmlinuz
+0a0b15b4d96ec14e855402a146b3e5cb480a7e6eca07c56725f4118fc293fa96  kernels/cfi3/vmlinuz
+0dea7c5485c9532c643ceaab7806c47cad6d5aeedb5380208842123c6bb5d81f  kernels/full3/vmlinuz
+a02cdafa9a0d95ca7a42d3ce641dc87c179a7a8371f89a6a1f149d1a12ad4e77  kernels/main/vmlinuz
+447c7f6a89f0cabe028f6bdb127dae8ba10968258a8ca34d1373620a2d42fabc  kernels/ours/vmlinuz
+274a7d3896466de836fa6e451d319088c290b8d49a57db07361103f64ad95809  kernels/wide3/vmlinuz

@@ -1,0 +1,19 @@
+CPU(s):                                  4
+Model name:                              AMD EPYC 7763 64-Core Processor
+Hypervisor vendor:                       Microsoft
+7.0.0-1020-azure
+f777049904f784fad5004855a2bd49fd43b2dbcb90be2cf065e4561163a82e23  image/out-arch/baluarte.raw
+b80310c9d562925d1f86e64c36c438ec2211b9d971a16baefb04a02ae523027d  image/out-debian/baluarte.raw
+dfe41cadd7848ac7e0676e7b22198d17322c12cb156e55699b546e9703bf639d  image/out-gentoo/baluarte.raw
+104628224 image/out-arch/system.root.raw
+82509824 image/out-debian/system.root.raw
+99090432 image/out-gentoo/system.root.raw
+8352256 image/out-arch/update/baluarte_2026.12.24.efi
+104628224 image/out-arch/update/baluarte_2026.12.24_78fd2057-4326-ec0d-b84d-90e002e6e20e.root.raw
+835584 image/out-arch/update/baluarte_2026.12.24_adc89273-c351-c8d8-458a-66f32b7b7825.verity.raw
+8352256 image/out-debian/update/baluarte_2026.12.24.efi
+663552 image/out-debian/update/baluarte_2026.12.24_d458c361-5189-df23-5f7c-fb1eb273295c.verity.raw
+82509824 image/out-debian/update/baluarte_2026.12.24_fe940452-5518-9745-a236-d8144bc7da4a.root.raw
+8352256 image/out-gentoo/update/baluarte_2026.12.24.efi
+99090432 image/out-gentoo/update/baluarte_2026.12.24_4473000f-4678-472f-eead-562e237ae0ce.root.raw
+790528 image/out-gentoo/update/baluarte_2026.12.24_a50f3595-3b3d-8d1b-a3bc-865b358182fa.verity.raw

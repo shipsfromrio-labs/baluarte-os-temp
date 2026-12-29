@@ -1,0 +1,45 @@
+ready_ms      ours                 2769
+ready_ms      ubuntu              10730      +7940 ..     +8063  worse
+ready_ms      debian               9095      +6259 ..     +6407  worse
+ready_ms      flatcar             19437     +16491 ..    +16779  worse
+ready_ms      coreos              26693     +22989 ..    +24047  worse
+ready_cpu_ms  ours                 3575
+ready_cpu_ms  ubuntu              16135     +12460 ..    +12720  worse
+ready_cpu_ms  debian              11730      +8055 ..     +8190  worse
+ready_cpu_ms  flatcar             25310     +21450 ..    +21815  worse
+ready_cpu_ms  coreos              30465     +26810 ..    +27170  worse
+system_ms     ours                  833
+system_ms     ubuntu               7824      +6926 ..     +7061  worse
+system_ms     debian               5021      +4144 ..     +4232  worse
+system_ms     flatcar             14443     +13451 ..    +13723  worse
+system_ms     coreos              21078     +19339 ..    +20298  worse
+memory_mib    ours                  201
+memory_mib    ubuntu                327       +119 ..      +129  worse
+memory_mib    debian                277        +66 ..       +87  worse
+memory_mib    flatcar               404       +200 ..      +207  worse
+memory_mib    coreos                459       +251 ..      +264  worse
+processes     ours                   78
+processes     ubuntu                127        +48 ..       +50  worse
+processes     debian                119        +39 ..       +42  worse
+processes     flatcar               178        +98 ..      +101  worse
+processes     coreos                160        +79 ..       +90  worse
+ports         ours                    0
+ports         ubuntu                  8         +8 ..        +8  worse
+ports         debian                  8         +8 ..        +8  worse
+ports         flatcar                 7         +7 ..        +7  worse
+ports         coreos                 12        +12 ..       +12  worse
+setuid        ours                    0
+setuid        ubuntu                 18        +18 ..       +18  worse
+setuid        debian                 16        +16 ..       +16  worse
+setuid        flatcar                19        +19 ..       +19  worse
+setuid        coreos                 17        +17 ..       +17  worse
+modules       ours                    0
+modules       ubuntu               6903      +6903 ..     +6903  worse
+modules       debian               1138      +1138 ..     +1138  worse
+modules       flatcar               958       +958 ..      +958  worse
+modules       coreos               4788      +4788 ..     +4788  worse
+spawn_cpu_us  ours                  932
+spawn_cpu_us  ubuntu               1149       +200 ..      +242  worse
+spawn_cpu_us  debian               1118       +174 ..      +207  worse
+spawn_cpu_us  flatcar              1164       +227 ..      +253  worse
+spawn_cpu_us  coreos               1116       +162 ..      +204  worse

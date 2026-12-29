@@ -1,0 +1,5 @@
+CPU(s):                                  4
+Model name:                              AMD EPYC 7763 64-Core Processor
+7.0.0-1020-azure
+a02cdafa9a0d95ca7a42d3ce641dc87c179a7a8371f89a6a1f149d1a12ad4e77  kernels/main/vmlinuz
+447c7f6a89f0cabe028f6bdb127dae8ba10968258a8ca34d1373620a2d42fabc  kernels/ours/vmlinuz

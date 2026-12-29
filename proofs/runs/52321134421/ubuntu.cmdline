@@ -1,0 +1,1 @@
+BOOT_IMAGE=/vmlinuz-7.0.0-48-generic root=PARTUUID=7675cc3e-3777-4a56-8406-61d2fed9e425 ro console=tty1 console=ttyS0 panic=-1

@@ -1,0 +1,30 @@
+main state 7.3.11 [always] madvise never always inherit madvise [never] always inherit madvise [never] always inherit madvise [never] always [inherit] madvise never always inherit madvise [never] always inherit madvise [never] always inherit madvise [never] always inherit madvise [never]
+first main {'wall_ms': 8523.183, 'cpu_ms': 15399.666666666666, 'user_ms': 14986.666666666666, 'system_ms': 413.0}
+sizes state 7.3.11 [always] madvise never always inherit madvise [never] always inherit madvise [never] [always] inherit madvise never always [inherit] madvise never always inherit madvise [never] [always] inherit madvise never always inherit madvise [never] [always] inherit madvise never
+first sizes {'wall_ms': 8397.425, 'cpu_ms': 15109.0, 'user_ms': 14861.0, 'system_ms': 248.0}
+small state 7.3.11 [always] madvise never always inherit madvise [never] always inherit madvise [never] [always] inherit madvise never always inherit [madvise] never always inherit madvise [never] [always] inherit madvise never always inherit madvise [never] [always] inherit madvise never
+first small {'wall_ms': 8474.141, 'cpu_ms': 15137.0, 'user_ms': 14875.333333333334, 'system_ms': 261.66666666666663}
+debian state 6.12.122+deb13-cloud-amd64 [always] madvise never always inherit madvise [never] always inherit madvise [never] always inherit madvise [never] always [inherit] madvise never always inherit madvise [never] always inherit madvise [never] always inherit madvise [never] always inherit madvise [never]
+first debian {'wall_ms': 8514.925, 'cpu_ms': 15479.333333333332, 'user_ms': 15021.999999999998, 'system_ms': 457.3333333333333}
+flatcar state 6.12.122-flatcar [always] madvise never always inherit madvise [never] always inherit madvise [never] always inherit madvise [never] always [inherit] madvise never always inherit madvise [never] always inherit madvise [never] always inherit madvise [never] always inherit madvise [never]
+first flatcar {'wall_ms': 8556.641, 'cpu_ms': 15702.0, 'user_ms': 15198.0, 'system_ms': 504.0}
+wall_ms       main                 8791
+wall_ms       sizes                8604       -197 ..       -32  better
+wall_ms       small                8723       -499 ..       +23  tie
+wall_ms       debian               8602       -226 ..       +11  tie
+wall_ms       flatcar              8634       -427 ..       +43  tie
+cpu_ms        main                15715
+cpu_ms        sizes               15317       -578 ..      -173  better
+cpu_ms        small               15615       -341 ..      +212  tie
+cpu_ms        debian              15675        -26 ..      +128  tie
+cpu_ms        flatcar             15785       +176 ..      +350  worse
+user_ms       main                15242
+user_ms       sizes               15046       -378 ..       -10  better
+user_ms       small               15340       -161 ..      +377  tie
+user_ms       debian              15206        -43 ..      +111  tie
+user_ms       flatcar             15317       +138 ..      +309  worse
+system_ms     main                  450
+system_ms     sizes                 250       -202 ..      -167  better
+system_ms     small                 276       -180 ..      -157  better
+system_ms     debian                462         -9 ..       +44  tie
+system_ms     flatcar               473        +26 ..       +46  worse

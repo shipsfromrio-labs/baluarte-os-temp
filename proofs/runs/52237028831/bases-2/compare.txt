@@ -1,0 +1,63 @@
+ready_ms      our-arch             2922
+ready_ms      our-debian           2827       -121 ..       -46  better
+ready_ms      our-gentoo           2810       -168 ..       -70  better
+ready_ms      ubuntu              10413      +7417 ..     +7604  worse
+ready_ms      debian               8977      +6004 ..     +6119  worse
+ready_ms      flatcar             18797     +15841 ..    +15932  worse
+ready_ms      coreos              25739     +22167 ..    +23275  worse
+ready_cpu_ms  our-arch             3745
+ready_cpu_ms  our-debian           3605       -165 ..       -80  better
+ready_cpu_ms  our-gentoo           3590       -205 ..       -65  better
+ready_cpu_ms  ubuntu              15370     +11560 ..    +11820  worse
+ready_cpu_ms  debian              11375      +7560 ..     +7740  worse
+ready_cpu_ms  flatcar             24025     +20195 ..    +20440  worse
+ready_cpu_ms  coreos              29250     +25250 ..    +25655  worse
+system_ms     our-arch              892
+system_ms     our-debian            794       -119 ..       -83  better
+system_ms     our-gentoo            771       -169 ..      -117  better
+system_ms     ubuntu               7514      +6509 ..     +6681  worse
+system_ms     debian               4860      +3918 ..     +4050  worse
+system_ms     flatcar             13818     +12849 ..    +13000  worse
+system_ms     coreos              19914     +18305 ..    +19456  worse
+memory_mib    our-arch              206
+memory_mib    our-debian            201         -8 ..        -2  better
+memory_mib    our-gentoo            195        -12 ..        -9  better
+memory_mib    ubuntu                325       +114 ..      +125  worse
+memory_mib    debian                269        +63 ..       +66  worse
+memory_mib    flatcar               410       +185 ..      +210  worse
+memory_mib    coreos                464       +254 ..      +262  worse
+processes     our-arch               78
+processes     our-debian             78         -1 ..        +1  tie
+processes     our-gentoo             77         -2 ..        +0  tie
+processes     ubuntu                128        +48 ..       +50  worse
+processes     debian                119        +39 ..       +41  worse
+processes     flatcar               180        +98 ..      +102  worse
+processes     coreos                168        +86 ..       +91  worse
+ports         our-arch                0
+ports         our-debian              0         +0 ..        +0  tie
+ports         our-gentoo              0         +0 ..        +0  tie
+ports         ubuntu                  8         +8 ..        +8  worse
+ports         debian                  8         +8 ..        +8  worse
+ports         flatcar                 7         +7 ..        +7  worse
+ports         coreos                 12        +12 ..       +12  worse
+setuid        our-arch                0
+setuid        our-debian              0         +0 ..        +0  tie
+setuid        our-gentoo              0         +0 ..        +0  tie
+setuid        ubuntu                 18        +18 ..       +18  worse
+setuid        debian                 16        +16 ..       +16  worse
+setuid        flatcar                19        +19 ..       +19  worse
+setuid        coreos                 17        +17 ..       +17  worse
+modules       our-arch                0
+modules       our-debian              0         +0 ..        +0  tie
+modules       our-gentoo              0         +0 ..        +0  tie
+modules       ubuntu               6903      +6903 ..     +6903  worse
+modules       debian               1138      +1138 ..     +1138  worse
+modules       flatcar               958       +958 ..      +958  worse
+modules       coreos               4788      +4788 ..     +4788  worse
+spawn_cpu_us  our-arch              869
+spawn_cpu_us  our-debian            872        -12 ..       +12  tie
+spawn_cpu_us  our-gentoo            861        -16 ..        +3  tie
+spawn_cpu_us  ubuntu               1067       +192 ..      +208  worse
+spawn_cpu_us  debian               1055       +178 ..      +206  worse
+spawn_cpu_us  flatcar              1087       +216 ..      +234  worse
+spawn_cpu_us  coreos               1042       +168 ..      +185  worse

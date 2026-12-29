@@ -1,0 +1,10 @@
+rustc 1.100.1 (20ddd0171 2026-11-25)
+bubblewrap 0.9.0
+build_ms      ours                 9166
+build_ms      debian               9288        +28 ..      +243  worse
+build_cpu_ms  ours                16313
+build_cpu_ms  debian              16530        -27 ..      +419  tie
+toolcall_half_usours                 6026
+toolcall_half_usdebian               6035       -116 ..      +153  tie
+toolcall_slow_usours                 9436
+toolcall_slow_usdebian               9579       -255 ..     +1275  tie

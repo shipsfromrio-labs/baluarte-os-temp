@@ -1,0 +1,1679 @@
+{
+ "rounds": [
+  {
+   "upfull": {
+    "half_us": 7795.0,
+    "slow_us": 9435.0,
+    "idle_us": 3409.0,
+    "idleslow_us": 12043.0,
+    "cell_us": 5104.0,
+    "cellslow_us": 6935.0,
+    "share_pc": 50.15975
+   },
+   "again": {
+    "half_us": 7658.0,
+    "slow_us": 14361.0,
+    "idle_us": 3453.0,
+    "idleslow_us": 4724.0,
+    "cell_us": 5380.0,
+    "cellslow_us": 10197.0,
+    "share_pc": 65.65205
+   },
+   "base": {
+    "half_us": 8706.0,
+    "slow_us": 15081.0,
+    "idle_us": 3498.0,
+    "idleslow_us": 4776.0,
+    "cell_us": 5409.0,
+    "cellslow_us": 9957.0,
+    "share_pc": 66.8633
+   },
+   "k612": {
+    "half_us": 5149.0,
+    "slow_us": 11859.0,
+    "idle_us": 3270.0,
+    "idleslow_us": 4647.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 100.3772
+   },
+   "ubuntu": {
+    "half_us": 10404.0,
+    "slow_us": 18995.0,
+    "idle_us": 4122.0,
+    "idleslow_us": 6113.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "debian": {
+    "half_us": 6850.0,
+    "slow_us": 12830.0,
+    "idle_us": 3890.0,
+    "idleslow_us": 7695.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "up": {
+    "half_us": 8613.0,
+    "slow_us": 11277.0,
+    "idle_us": 3341.0,
+    "idleslow_us": 4374.0,
+    "cell_us": 4848.0,
+    "cellslow_us": 8098.000000000001,
+    "share_pc": 50.16945
+   },
+   "noni": {
+    "half_us": 9106.0,
+    "slow_us": 14334.0,
+    "idle_us": 3497.0,
+    "idleslow_us": 4528.0,
+    "cell_us": 5560.0,
+    "cellslow_us": 9616.0,
+    "share_pc": 66.2936
+   },
+   "flatcar": {
+    "half_us": 6542.0,
+    "slow_us": 10719.0,
+    "idle_us": 4254.0,
+    "idleslow_us": 6684.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "full": {
+    "half_us": 6522.0,
+    "slow_us": 15028.0,
+    "idle_us": 3516.0,
+    "idleslow_us": 5132.0,
+    "cell_us": 5610.0,
+    "cellslow_us": 12678.0,
+    "share_pc": 66.465725
+   },
+   "heavy": {
+    "half_us": 5760.0,
+    "slow_us": 8461.0,
+    "idle_us": 3331.0,
+    "idleslow_us": 4416.0,
+    "cell_us": 4391.0,
+    "cellslow_us": 12215.0,
+    "share_pc": 67.23015
+   },
+   "nolag": {
+    "half_us": 9229.0,
+    "slow_us": 16975.0,
+    "idle_us": 3359.0,
+    "idleslow_us": 7422.0,
+    "cell_us": 7686.0,
+    "cellslow_us": 12590.0,
+    "share_pc": 66.0517
+   },
+   "smp": {
+    "half_us": 6492.0,
+    "slow_us": 9283.0,
+    "idle_us": 3240.0,
+    "idleslow_us": 4321.0,
+    "cell_us": 4686.0,
+    "cellslow_us": 8198.0,
+    "share_pc": 96.0168
+   }
+  },
+  {
+   "flatcar": {
+    "half_us": 6562.0,
+    "slow_us": 11037.0,
+    "idle_us": 4304.0,
+    "idleslow_us": 11186.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "full": {
+    "half_us": 7192.0,
+    "slow_us": 14573.0,
+    "idle_us": 3304.0,
+    "idleslow_us": 4444.0,
+    "cell_us": 5654.0,
+    "cellslow_us": 9939.0,
+    "share_pc": 67.01755
+   },
+   "debian": {
+    "half_us": 6963.0,
+    "slow_us": 12782.0,
+    "idle_us": 3930.0,
+    "idleslow_us": 6744.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "upfull": {
+    "half_us": 7544.0,
+    "slow_us": 9118.0,
+    "idle_us": 3312.0,
+    "idleslow_us": 4826.0,
+    "cell_us": 4851.0,
+    "cellslow_us": 6703.0,
+    "share_pc": 50.174575
+   },
+   "nolag": {
+    "half_us": 8728.0,
+    "slow_us": 16064.0,
+    "idle_us": 3214.0,
+    "idleslow_us": 4283.0,
+    "cell_us": 7589.0,
+    "cellslow_us": 13838.0,
+    "share_pc": 66.458925
+   },
+   "base": {
+    "half_us": 7646.0,
+    "slow_us": 13016.0,
+    "idle_us": 3418.0,
+    "idleslow_us": 4469.0,
+    "cell_us": 5136.0,
+    "cellslow_us": 9178.0,
+    "share_pc": 66.84345
+   },
+   "up": {
+    "half_us": 8909.0,
+    "slow_us": 11581.0,
+    "idle_us": 3506.0,
+    "idleslow_us": 4445.0,
+    "cell_us": 4831.0,
+    "cellslow_us": 8179.0,
+    "share_pc": 50.1322
+   },
+   "k612": {
+    "half_us": 5267.0,
+    "slow_us": 11689.0,
+    "idle_us": 3276.0,
+    "idleslow_us": 8913.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 98.628475
+   },
+   "heavy": {
+    "half_us": 5866.0,
+    "slow_us": 8729.0,
+    "idle_us": 3446.0,
+    "idleslow_us": 4431.0,
+    "cell_us": 4322.0,
+    "cellslow_us": 7295.0,
+    "share_pc": 66.87735
+   },
+   "again": {
+    "half_us": 7497.0,
+    "slow_us": 13324.0,
+    "idle_us": 3469.0,
+    "idleslow_us": 4869.0,
+    "cell_us": 5561.0,
+    "cellslow_us": 10075.0,
+    "share_pc": 65.88215
+   },
+   "smp": {
+    "half_us": 6593.0,
+    "slow_us": 8897.0,
+    "idle_us": 3281.0,
+    "idleslow_us": 8093.999999999999,
+    "cell_us": 4696.0,
+    "cellslow_us": 8141.999999999999,
+    "share_pc": 98.61845
+   },
+   "ubuntu": {
+    "half_us": 10169.0,
+    "slow_us": 18997.0,
+    "idle_us": 4252.0,
+    "idleslow_us": 7246.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "noni": {
+    "half_us": 7135.0,
+    "slow_us": 14342.0,
+    "idle_us": 3400.0,
+    "idleslow_us": 4865.0,
+    "cell_us": 5394.0,
+    "cellslow_us": 10294.0,
+    "share_pc": 65.97485
+   }
+  },
+  {
+   "flatcar": {
+    "half_us": 6513.0,
+    "slow_us": 11179.0,
+    "idle_us": 4469.0,
+    "idleslow_us": 13219.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "smp": {
+    "half_us": 6133.0,
+    "slow_us": 10238.0,
+    "idle_us": 3516.0,
+    "idleslow_us": 4674.0,
+    "cell_us": 4821.0,
+    "cellslow_us": 12408.0,
+    "share_pc": 95.0329
+   },
+   "debian": {
+    "half_us": 8026.999999999999,
+    "slow_us": 14640.0,
+    "idle_us": 4979.0,
+    "idleslow_us": 7764.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "nolag": {
+    "half_us": 10486.0,
+    "slow_us": 19108.0,
+    "idle_us": 3764.0,
+    "idleslow_us": 5572.0,
+    "cell_us": 9381.0,
+    "cellslow_us": 17263.0,
+    "share_pc": 66.018425
+   },
+   "full": {
+    "half_us": 8792.0,
+    "slow_us": 19409.0,
+    "idle_us": 3878.0,
+    "idleslow_us": 11154.0,
+    "cell_us": 7960.0,
+    "cellslow_us": 15750.0,
+    "share_pc": 66.104175
+   },
+   "k612": {
+    "half_us": 6295.0,
+    "slow_us": 12602.0,
+    "idle_us": 3731.0,
+    "idleslow_us": 5667.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 98.3024
+   },
+   "heavy": {
+    "half_us": 6813.0,
+    "slow_us": 10039.0,
+    "idle_us": 3922.0,
+    "idleslow_us": 5241.0,
+    "cell_us": 5555.0,
+    "cellslow_us": 10617.0,
+    "share_pc": 65.171675
+   },
+   "up": {
+    "half_us": 10923.0,
+    "slow_us": 14161.0,
+    "idle_us": 4319.0,
+    "idleslow_us": 6907.0,
+    "cell_us": 6216.0,
+    "cellslow_us": 9513.0,
+    "share_pc": 50.20735
+   },
+   "noni": {
+    "half_us": 6557.0,
+    "slow_us": 16125.0,
+    "idle_us": 4145.0,
+    "idleslow_us": 8118.0,
+    "cell_us": 6803.0,
+    "cellslow_us": 15123.0,
+    "share_pc": 67.037475
+   },
+   "again": {
+    "half_us": 10499.0,
+    "slow_us": 19029.0,
+    "idle_us": 3864.0,
+    "idleslow_us": 10991.0,
+    "cell_us": 7020.0,
+    "cellslow_us": 11807.0,
+    "share_pc": 66.540425
+   },
+   "base": {
+    "half_us": 8909.0,
+    "slow_us": 17713.0,
+    "idle_us": 3916.0,
+    "idleslow_us": 5523.0,
+    "cell_us": 6808.0,
+    "cellslow_us": 12395.0,
+    "share_pc": 66.105075
+   },
+   "ubuntu": {
+    "half_us": 12020.0,
+    "slow_us": 19604.0,
+    "idle_us": 5076.0,
+    "idleslow_us": 6521.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "upfull": {
+    "half_us": 9386.0,
+    "slow_us": 12698.0,
+    "idle_us": 3910.0,
+    "idleslow_us": 5672.0,
+    "cell_us": 6330.0,
+    "cellslow_us": 8549.0,
+    "share_pc": 50.165825
+   }
+  },
+  {
+   "ubuntu": {
+    "half_us": 12013.0,
+    "slow_us": 19862.0,
+    "idle_us": 4947.0,
+    "idleslow_us": 7457.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "noni": {
+    "half_us": 8559.0,
+    "slow_us": 14790.0,
+    "idle_us": 3760.0,
+    "idleslow_us": 5176.0,
+    "cell_us": 6907.0,
+    "cellslow_us": 17065.0,
+    "share_pc": 66.1419
+   },
+   "nolag": {
+    "half_us": 10745.0,
+    "slow_us": 19627.0,
+    "idle_us": 3771.0,
+    "idleslow_us": 5360.0,
+    "cell_us": 9888.0,
+    "cellslow_us": 15433.0,
+    "share_pc": 65.97765
+   },
+   "again": {
+    "half_us": 9309.0,
+    "slow_us": 18095.0,
+    "idle_us": 3896.0,
+    "idleslow_us": 5218.0,
+    "cell_us": 6651.0,
+    "cellslow_us": 10964.0,
+    "share_pc": 67.271525
+   },
+   "smp": {
+    "half_us": 6680.0,
+    "slow_us": 10366.0,
+    "idle_us": 3586.0,
+    "idleslow_us": 4856.0,
+    "cell_us": 4714.0,
+    "cellslow_us": 7877.0,
+    "share_pc": 97.037225
+   },
+   "flatcar": {
+    "half_us": 6535.0,
+    "slow_us": 11173.0,
+    "idle_us": 4526.0,
+    "idleslow_us": 10082.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "up": {
+    "half_us": 8609.0,
+    "slow_us": 11822.0,
+    "idle_us": 3254.0,
+    "idleslow_us": 4490.0,
+    "cell_us": 4552.0,
+    "cellslow_us": 7645.0,
+    "share_pc": 50.1366
+   },
+   "heavy": {
+    "half_us": 5708.0,
+    "slow_us": 8542.0,
+    "idle_us": 3454.0,
+    "idleslow_us": 4444.0,
+    "cell_us": 4042.0,
+    "cellslow_us": 7605.0,
+    "share_pc": 65.461175
+   },
+   "base": {
+    "half_us": 6739.0,
+    "slow_us": 13702.0,
+    "idle_us": 3440.0,
+    "idleslow_us": 4475.0,
+    "cell_us": 5228.0,
+    "cellslow_us": 10113.0,
+    "share_pc": 66.59225
+   },
+   "k612": {
+    "half_us": 5387.0,
+    "slow_us": 11815.0,
+    "idle_us": 3531.0,
+    "idleslow_us": 5607.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 96.3321
+   },
+   "full": {
+    "half_us": 7918.0,
+    "slow_us": 14947.0,
+    "idle_us": 3420.0,
+    "idleslow_us": 4696.0,
+    "cell_us": 5858.0,
+    "cellslow_us": 10112.0,
+    "share_pc": 66.08745
+   },
+   "debian": {
+    "half_us": 4976.0,
+    "slow_us": 13582.0,
+    "idle_us": 3964.0,
+    "idleslow_us": 7154.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "upfull": {
+    "half_us": 7687.0,
+    "slow_us": 10690.0,
+    "idle_us": 3444.0,
+    "idleslow_us": 4541.0,
+    "cell_us": 5118.0,
+    "cellslow_us": 7188.0,
+    "share_pc": 50.1577
+   }
+  },
+  {
+   "heavy": {
+    "half_us": 5907.0,
+    "slow_us": 9269.0,
+    "idle_us": 3486.0,
+    "idleslow_us": 5431.0,
+    "cell_us": 4341.0,
+    "cellslow_us": 7945.0,
+    "share_pc": 65.325875
+   },
+   "nolag": {
+    "half_us": 8951.0,
+    "slow_us": 16654.0,
+    "idle_us": 3549.0,
+    "idleslow_us": 4698.0,
+    "cell_us": 8679.0,
+    "cellslow_us": 14752.0,
+    "share_pc": 66.127475
+   },
+   "k612": {
+    "half_us": 5837.0,
+    "slow_us": 11841.0,
+    "idle_us": 3316.0,
+    "idleslow_us": 5060.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 97.915425
+   },
+   "noni": {
+    "half_us": 6663.0,
+    "slow_us": 13774.0,
+    "idle_us": 3416.0,
+    "idleslow_us": 6395.0,
+    "cell_us": 5412.0,
+    "cellslow_us": 13617.0,
+    "share_pc": 66.88055
+   },
+   "full": {
+    "half_us": 7683.0,
+    "slow_us": 14377.0,
+    "idle_us": 3404.0,
+    "idleslow_us": 4561.0,
+    "cell_us": 6038.0,
+    "cellslow_us": 13368.0,
+    "share_pc": 66.1348
+   },
+   "debian": {
+    "half_us": 6785.0,
+    "slow_us": 13132.0,
+    "idle_us": 3945.0,
+    "idleslow_us": 6107.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "ubuntu": {
+    "half_us": 10882.0,
+    "slow_us": 19003.0,
+    "idle_us": 4317.0,
+    "idleslow_us": 5311.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "again": {
+    "half_us": 8413.0,
+    "slow_us": 13869.0,
+    "idle_us": 3363.0,
+    "idleslow_us": 4650.0,
+    "cell_us": 5322.0,
+    "cellslow_us": 10139.0,
+    "share_pc": 65.857075
+   },
+   "flatcar": {
+    "half_us": 6617.0,
+    "slow_us": 10930.0,
+    "idle_us": 4354.0,
+    "idleslow_us": 11777.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "base": {
+    "half_us": 7841.0,
+    "slow_us": 14412.0,
+    "idle_us": 3363.0,
+    "idleslow_us": 10797.0,
+    "cell_us": 5313.0,
+    "cellslow_us": 10086.0,
+    "share_pc": 65.94045
+   },
+   "upfull": {
+    "half_us": 7510.0,
+    "slow_us": 9753.0,
+    "idle_us": 3287.0,
+    "idleslow_us": 8472.0,
+    "cell_us": 4818.0,
+    "cellslow_us": 6986.0,
+    "share_pc": 50.119225
+   },
+   "smp": {
+    "half_us": 6681.0,
+    "slow_us": 10342.0,
+    "idle_us": 3408.0,
+    "idleslow_us": 4756.0,
+    "cell_us": 4555.0,
+    "cellslow_us": 8491.0,
+    "share_pc": 93.543525
+   },
+   "up": {
+    "half_us": 9531.0,
+    "slow_us": 12581.0,
+    "idle_us": 3476.0,
+    "idleslow_us": 4888.0,
+    "cell_us": 5092.0,
+    "cellslow_us": 8021.000000000001,
+    "share_pc": 50.13095
+   }
+  },
+  {
+   "up": {
+    "half_us": 8445.0,
+    "slow_us": 13604.0,
+    "idle_us": 3409.0,
+    "idleslow_us": 4814.0,
+    "cell_us": 4776.0,
+    "cellslow_us": 7734.0,
+    "share_pc": 50.1494
+   },
+   "heavy": {
+    "half_us": 5621.0,
+    "slow_us": 9403.0,
+    "idle_us": 3267.0,
+    "idleslow_us": 4197.0,
+    "cell_us": 4139.0,
+    "cellslow_us": 8160.0,
+    "share_pc": 65.0207
+   },
+   "smp": {
+    "half_us": 6644.0,
+    "slow_us": 9618.0,
+    "idle_us": 3336.0,
+    "idleslow_us": 4606.0,
+    "cell_us": 4676.0,
+    "cellslow_us": 10361.0,
+    "share_pc": 96.1624
+   },
+   "debian": {
+    "half_us": 6404.0,
+    "slow_us": 12911.0,
+    "idle_us": 3914.0,
+    "idleslow_us": 10442.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "nolag": {
+    "half_us": 9008.0,
+    "slow_us": 16288.0,
+    "idle_us": 3217.0,
+    "idleslow_us": 4487.0,
+    "cell_us": 7643.0,
+    "cellslow_us": 13109.0,
+    "share_pc": 67.202575
+   },
+   "noni": {
+    "half_us": 7501.0,
+    "slow_us": 14228.0,
+    "idle_us": 3262.0,
+    "idleslow_us": 4397.0,
+    "cell_us": 5391.0,
+    "cellslow_us": 9832.0,
+    "share_pc": 66.94315
+   },
+   "again": {
+    "half_us": 7818.0,
+    "slow_us": 14882.0,
+    "idle_us": 3301.0,
+    "idleslow_us": 4398.0,
+    "cell_us": 5859.0,
+    "cellslow_us": 11157.0,
+    "share_pc": 66.093275
+   },
+   "full": {
+    "half_us": 10251.0,
+    "slow_us": 16820.0,
+    "idle_us": 3382.0,
+    "idleslow_us": 4823.0,
+    "cell_us": 5991.0,
+    "cellslow_us": 11376.0,
+    "share_pc": 65.6454
+   },
+   "flatcar": {
+    "half_us": 6766.0,
+    "slow_us": 10956.0,
+    "idle_us": 4546.0,
+    "idleslow_us": 10851.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "k612": {
+    "half_us": 5007.0,
+    "slow_us": 11661.0,
+    "idle_us": 3172.0,
+    "idleslow_us": 4579.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 98.097725
+   },
+   "upfull": {
+    "half_us": 7765.0,
+    "slow_us": 9903.0,
+    "idle_us": 3381.0,
+    "idleslow_us": 5284.0,
+    "cell_us": 5218.0,
+    "cellslow_us": 12680.0,
+    "share_pc": 50.146875
+   },
+   "base": {
+    "half_us": 6584.0,
+    "slow_us": 13396.0,
+    "idle_us": 3366.0,
+    "idleslow_us": 4468.0,
+    "cell_us": 5536.0,
+    "cellslow_us": 9941.0,
+    "share_pc": 66.58695
+   },
+   "ubuntu": {
+    "half_us": 10106.0,
+    "slow_us": 18829.0,
+    "idle_us": 4083.0,
+    "idleslow_us": 5877.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   }
+  },
+  {
+   "noni": {
+    "half_us": 8588.0,
+    "slow_us": 14017.0,
+    "idle_us": 3296.0,
+    "idleslow_us": 8193.0,
+    "cell_us": 5726.0,
+    "cellslow_us": 10463.0,
+    "share_pc": 66.23325
+   },
+   "nolag": {
+    "half_us": 8625.0,
+    "slow_us": 16337.0,
+    "idle_us": 3325.0,
+    "idleslow_us": 4656.0,
+    "cell_us": 7861.0,
+    "cellslow_us": 16908.0,
+    "share_pc": 66.32515
+   },
+   "base": {
+    "half_us": 10082.0,
+    "slow_us": 14228.0,
+    "idle_us": 3294.0,
+    "idleslow_us": 4850.0,
+    "cell_us": 5249.0,
+    "cellslow_us": 8871.0,
+    "share_pc": 65.851
+   },
+   "heavy": {
+    "half_us": 5690.0,
+    "slow_us": 8473.0,
+    "idle_us": 3319.0,
+    "idleslow_us": 4220.0,
+    "cell_us": 4205.0,
+    "cellslow_us": 7137.0,
+    "share_pc": 65.3733
+   },
+   "k612": {
+    "half_us": 5143.0,
+    "slow_us": 11879.0,
+    "idle_us": 3201.0,
+    "idleslow_us": 9434.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 97.299875
+   },
+   "full": {
+    "half_us": 7239.0,
+    "slow_us": 13678.0,
+    "idle_us": 3292.0,
+    "idleslow_us": 4470.0,
+    "cell_us": 5410.0,
+    "cellslow_us": 9859.0,
+    "share_pc": 66.823975
+   },
+   "flatcar": {
+    "half_us": 6425.0,
+    "slow_us": 10583.0,
+    "idle_us": 4267.0,
+    "idleslow_us": 8530.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "smp": {
+    "half_us": 6638.0,
+    "slow_us": 10481.0,
+    "idle_us": 3281.0,
+    "idleslow_us": 4397.0,
+    "cell_us": 4521.0,
+    "cellslow_us": 8416.0,
+    "share_pc": 96.0311
+   },
+   "ubuntu": {
+    "half_us": 10107.0,
+    "slow_us": 19001.0,
+    "idle_us": 4125.0,
+    "idleslow_us": 7016.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "up": {
+    "half_us": 8004.0,
+    "slow_us": 12788.0,
+    "idle_us": 3324.0,
+    "idleslow_us": 5306.0,
+    "cell_us": 4794.0,
+    "cellslow_us": 7701.0,
+    "share_pc": 50.211725
+   },
+   "again": {
+    "half_us": 6776.0,
+    "slow_us": 14241.0,
+    "idle_us": 3293.0,
+    "idleslow_us": 4352.0,
+    "cell_us": 5405.0,
+    "cellslow_us": 9640.0,
+    "share_pc": 66.18625
+   },
+   "debian": {
+    "half_us": 6646.0,
+    "slow_us": 12735.0,
+    "idle_us": 3684.0,
+    "idleslow_us": 8700.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "upfull": {
+    "half_us": 7470.0,
+    "slow_us": 9142.0,
+    "idle_us": 3213.0,
+    "idleslow_us": 4342.0,
+    "cell_us": 4840.0,
+    "cellslow_us": 6958.0,
+    "share_pc": 50.130325
+   }
+  },
+  {
+   "nolag": {
+    "half_us": 8916.0,
+    "slow_us": 16158.999999999998,
+    "idle_us": 3222.0,
+    "idleslow_us": 4316.0,
+    "cell_us": 7575.0,
+    "cellslow_us": 13533.0,
+    "share_pc": 67.0734
+   },
+   "ubuntu": {
+    "half_us": 9940.0,
+    "slow_us": 18875.0,
+    "idle_us": 3890.0,
+    "idleslow_us": 5047.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "again": {
+    "half_us": 7393.0,
+    "slow_us": 13534.0,
+    "idle_us": 3248.0,
+    "idleslow_us": 4401.0,
+    "cell_us": 5079.0,
+    "cellslow_us": 9043.0,
+    "share_pc": 66.454075
+   },
+   "debian": {
+    "half_us": 4706.0,
+    "slow_us": 12303.0,
+    "idle_us": 3781.0,
+    "idleslow_us": 8987.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "k612": {
+    "half_us": 5617.0,
+    "slow_us": 11408.0,
+    "idle_us": 3199.0,
+    "idleslow_us": 4645.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 97.8545
+   },
+   "heavy": {
+    "half_us": 5592.0,
+    "slow_us": 8721.0,
+    "idle_us": 3382.0,
+    "idleslow_us": 4576.0,
+    "cell_us": 4370.0,
+    "cellslow_us": 8064.0,
+    "share_pc": 65.028425
+   },
+   "noni": {
+    "half_us": 8641.0,
+    "slow_us": 13671.0,
+    "idle_us": 3389.0,
+    "idleslow_us": 4520.0,
+    "cell_us": 5311.0,
+    "cellslow_us": 9577.0,
+    "share_pc": 66.833575
+   },
+   "base": {
+    "half_us": 7097.0,
+    "slow_us": 13672.0,
+    "idle_us": 3214.0,
+    "idleslow_us": 4654.0,
+    "cell_us": 5438.0,
+    "cellslow_us": 9826.0,
+    "share_pc": 65.807375
+   },
+   "full": {
+    "half_us": 7142.0,
+    "slow_us": 14411.0,
+    "idle_us": 3312.0,
+    "idleslow_us": 4425.0,
+    "cell_us": 5643.0,
+    "cellslow_us": 10757.0,
+    "share_pc": 66.0766
+   },
+   "up": {
+    "half_us": 8192.0,
+    "slow_us": 11738.0,
+    "idle_us": 3318.0,
+    "idleslow_us": 4347.0,
+    "cell_us": 4584.0,
+    "cellslow_us": 7267.0,
+    "share_pc": 50.18045
+   },
+   "flatcar": {
+    "half_us": 7000.0,
+    "slow_us": 10635.0,
+    "idle_us": 4207.0,
+    "idleslow_us": 11500.0,
+    "cell_us": 0.0,
+    "cellslow_us": 0.0,
+    "share_pc": 0
+   },
+   "smp": {
+    "half_us": 5752.0,
+    "slow_us": 9872.0,
+    "idle_us": 3230.0,
+    "idleslow_us": 8680.0,
+    "cell_us": 4645.0,
+    "cellslow_us": 13217.0,
+    "share_pc": 95.526275
+   },
+   "upfull": {
+    "half_us": 7733.0,
+    "slow_us": 10435.0,
+    "idle_us": 3365.0,
+    "idleslow_us": 4562.0,
+    "cell_us": 5118.0,
+    "cellslow_us": 7539.0,
+    "share_pc": 50.126425
+   }
+  }
+ ],
+ "summary": [
+  {
+   "metric": "half_us",
+   "name": "base",
+   "median": 7743.5
+  },
+  {
+   "metric": "half_us",
+   "name": "again",
+   "median": 7738.0,
+   "low": -1048.0,
+   "high": 1590.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "half_us",
+   "name": "up",
+   "median": 8611.0,
+   "low": -93.0,
+   "high": 1870.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "half_us",
+   "name": "smp",
+   "median": 6615.5,
+   "low": -2776.0,
+   "high": -496.5,
+   "verdict": "better"
+  },
+  {
+   "metric": "half_us",
+   "name": "full",
+   "median": 7461.0,
+   "low": -2184.0,
+   "high": 1179.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "half_us",
+   "name": "upfull",
+   "median": 7710.0,
+   "low": -911.0,
+   "high": 908.5,
+   "verdict": "tie"
+  },
+  {
+   "metric": "half_us",
+   "name": "nolag",
+   "median": 8979.5,
+   "low": 523.0,
+   "high": 2424.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "half_us",
+   "name": "noni",
+   "median": 8030.0,
+   "low": -1494.0,
+   "high": 1544.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "half_us",
+   "name": "heavy",
+   "median": 5734.0,
+   "low": -2946.0,
+   "high": -1234.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "half_us",
+   "name": "k612",
+   "median": 5327.0,
+   "low": -3557.0,
+   "high": -1480.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "half_us",
+   "name": "ubuntu",
+   "median": 10286.5,
+   "low": 1698.0,
+   "high": 3522.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "half_us",
+   "name": "debian",
+   "median": 6715.5,
+   "low": -2391.0,
+   "high": -683.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "half_us",
+   "name": "flatcar",
+   "median": 6552.0,
+   "low": -2396.0,
+   "high": -97.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "slow_us",
+   "name": "base",
+   "median": 13965.0
+  },
+  {
+   "metric": "slow_us",
+   "name": "again",
+   "median": 14301.0,
+   "low": -543.0,
+   "high": 1486.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "slow_us",
+   "name": "up",
+   "median": 12201.5,
+   "low": -3552.0,
+   "high": -1435.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "slow_us",
+   "name": "smp",
+   "median": 10055.0,
+   "low": -5798.0,
+   "high": -3747.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "slow_us",
+   "name": "full",
+   "median": 14760.0,
+   "low": -53.0,
+   "high": 1696.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "slow_us",
+   "name": "upfull",
+   "median": 9828.0,
+   "low": -5086.0,
+   "high": -3237.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "slow_us",
+   "name": "nolag",
+   "median": 16495.5,
+   "low": 1894.0,
+   "high": 3048.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "slow_us",
+   "name": "noni",
+   "median": 14281.0,
+   "low": -747.0,
+   "high": 1079.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "slow_us",
+   "name": "heavy",
+   "median": 8725.0,
+   "low": -6620.0,
+   "high": -4472.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "slow_us",
+   "name": "k612",
+   "median": 11828.0,
+   "low": -3222.0,
+   "high": -1735.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "slow_us",
+   "name": "ubuntu",
+   "median": 18999.0,
+   "low": 3914.0,
+   "high": 5796.5,
+   "verdict": "worse"
+  },
+  {
+   "metric": "slow_us",
+   "name": "debian",
+   "median": 12870.5,
+   "low": -2251.0,
+   "high": -302.5,
+   "verdict": "better"
+  },
+  {
+   "metric": "slow_us",
+   "name": "flatcar",
+   "median": 10943.0,
+   "low": -4362.0,
+   "high": -2440.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "idle_us",
+   "name": "base",
+   "median": 3392.0
+  },
+  {
+   "metric": "idle_us",
+   "name": "again",
+   "median": 3408.0,
+   "low": -52.0,
+   "high": 51.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idle_us",
+   "name": "up",
+   "median": 3375.0,
+   "low": -157.0,
+   "high": 113.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idle_us",
+   "name": "smp",
+   "median": 3308.5,
+   "low": -258.0,
+   "high": 45.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idle_us",
+   "name": "full",
+   "median": 3393.0,
+   "low": -38.0,
+   "high": 41.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idle_us",
+   "name": "upfull",
+   "median": 3373.0,
+   "low": -89.0,
+   "high": 15.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idle_us",
+   "name": "nolag",
+   "median": 3342.0,
+   "low": -152.0,
+   "high": 186.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idle_us",
+   "name": "noni",
+   "median": 3408.0,
+   "low": -18.0,
+   "high": 229.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idle_us",
+   "name": "heavy",
+   "median": 3414.0,
+   "low": -99.0,
+   "high": 123.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idle_us",
+   "name": "k612",
+   "median": 3273.0,
+   "low": -194.0,
+   "high": -15.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "idle_us",
+   "name": "ubuntu",
+   "median": 4188.5,
+   "low": 676.0,
+   "high": 1160.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "idle_us",
+   "name": "debian",
+   "median": 3922.0,
+   "low": 392.0,
+   "high": 582.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "idle_us",
+   "name": "flatcar",
+   "median": 4329.0,
+   "low": 756.0,
+   "high": 1086.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "idleslow_us",
+   "name": "base",
+   "median": 4715.0
+  },
+  {
+   "metric": "idleslow_us",
+   "name": "again",
+   "median": 4687.0,
+   "low": -498.0,
+   "high": 743.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idleslow_us",
+   "name": "up",
+   "median": 4652.0,
+   "low": -402.0,
+   "high": 456.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idleslow_us",
+   "name": "smp",
+   "median": 4715.0,
+   "low": -849.0,
+   "high": 3624.999999999999,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idleslow_us",
+   "name": "full",
+   "median": 4628.5,
+   "low": -380.0,
+   "high": 356.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idleslow_us",
+   "name": "upfull",
+   "median": 5055.0,
+   "low": -508.0,
+   "high": 816.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idleslow_us",
+   "name": "nolag",
+   "median": 4677.0,
+   "low": -338.0,
+   "high": 885.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idleslow_us",
+   "name": "noni",
+   "median": 5020.5,
+   "low": -248.0,
+   "high": 2595.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idleslow_us",
+   "name": "heavy",
+   "median": 4437.5,
+   "low": -630.0,
+   "high": -54.5,
+   "verdict": "better"
+  },
+  {
+   "metric": "idleslow_us",
+   "name": "k612",
+   "median": 5333.5,
+   "low": -129.0,
+   "high": 4444.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "idleslow_us",
+   "name": "ubuntu",
+   "median": 6317.0,
+   "low": 393.0,
+   "high": 2574.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "idleslow_us",
+   "name": "debian",
+   "median": 7729.5,
+   "low": 2241.0,
+   "high": 4333.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "idleslow_us",
+   "name": "flatcar",
+   "median": 11018.5,
+   "low": 1908.0,
+   "high": 6846.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "cell_us",
+   "name": "base",
+   "median": 5361.0
+  },
+  {
+   "metric": "cell_us",
+   "name": "again",
+   "median": 5483.0,
+   "low": -29.0,
+   "high": 425.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "cell_us",
+   "name": "up",
+   "median": 4812.5,
+   "low": -760.0,
+   "high": -305.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "cell_us",
+   "name": "smp",
+   "median": 4681.0,
+   "low": -860.0,
+   "high": -581.5,
+   "verdict": "better"
+  },
+  {
+   "metric": "cell_us",
+   "name": "full",
+   "median": 5756.0,
+   "low": 201.0,
+   "high": 725.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "cell_us",
+   "name": "upfull",
+   "median": 5111.0,
+   "low": -478.0,
+   "high": -285.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "cell_us",
+   "name": "nolag",
+   "median": 7773.5,
+   "low": 2137.0,
+   "high": 3366.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "cell_us",
+   "name": "noni",
+   "median": 5486.0,
+   "low": -127.0,
+   "high": 477.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "cell_us",
+   "name": "heavy",
+   "median": 4331.5,
+   "low": -1253.0,
+   "high": -972.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "cell_us",
+   "name": "k612",
+   "median": 0.0,
+   "low": -5536.0,
+   "high": -5228.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "cell_us",
+   "name": "ubuntu",
+   "median": 0.0,
+   "low": -5536.0,
+   "high": -5228.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "cell_us",
+   "name": "debian",
+   "median": 0.0,
+   "low": -5536.0,
+   "high": -5228.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "cell_us",
+   "name": "flatcar",
+   "median": 0.0,
+   "low": -5536.0,
+   "high": -5228.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "cellslow_us",
+   "name": "base",
+   "median": 9949.0
+  },
+  {
+   "metric": "cellslow_us",
+   "name": "again",
+   "median": 10168.0,
+   "low": -588.0,
+   "high": 897.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "cellslow_us",
+   "name": "up",
+   "median": 7877.5,
+   "low": -2559.0,
+   "high": -1170.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "cellslow_us",
+   "name": "smp",
+   "median": 8453.5,
+   "low": -1759.0,
+   "high": 420.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "cellslow_us",
+   "name": "full",
+   "median": 11066.5,
+   "low": 761.0,
+   "high": 3282.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "cellslow_us",
+   "name": "upfull",
+   "median": 7087.0,
+   "low": -3100.0,
+   "high": -1913.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "cellslow_us",
+   "name": "nolag",
+   "median": 14295.0,
+   "low": 3168.0,
+   "high": 5320.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "cellslow_us",
+   "name": "noni",
+   "median": 10378.5,
+   "low": -225.0,
+   "high": 3531.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "cellslow_us",
+   "name": "heavy",
+   "median": 8004.5,
+   "low": -2141.0,
+   "high": -1734.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "cellslow_us",
+   "name": "k612",
+   "median": 0.0,
+   "low": -10113.0,
+   "high": -9178.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "cellslow_us",
+   "name": "ubuntu",
+   "median": 0.0,
+   "low": -10113.0,
+   "high": -9178.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "cellslow_us",
+   "name": "debian",
+   "median": 0.0,
+   "low": -10113.0,
+   "high": -9178.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "cellslow_us",
+   "name": "flatcar",
+   "median": 0.0,
+   "low": -10113.0,
+   "high": -9178.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "share_pc",
+   "name": "base",
+   "median": 66.3460125
+  },
+  {
+   "metric": "share_pc",
+   "name": "again",
+   "median": 66.1397625,
+   "low": -0.9613000000000085,
+   "high": 0.6467000000000098,
+   "verdict": "tie"
+  },
+  {
+   "metric": "share_pc",
+   "name": "up",
+   "median": 50.159425,
+   "low": -16.693849999999998,
+   "high": -15.718212499999996,
+   "verdict": "better"
+  },
+  {
+   "metric": "share_pc",
+   "name": "smp",
+   "median": 96.02395,
+   "low": 28.927825,
+   "high": 30.444975,
+   "verdict": "worse"
+  },
+  {
+   "metric": "share_pc",
+   "name": "full",
+   "median": 66.11948749999999,
+   "low": -0.504800000000003,
+   "high": 0.2692250000000058,
+   "verdict": "tie"
+  },
+  {
+   "metric": "share_pc",
+   "name": "upfull",
+   "median": 50.1522875,
+   "low": -16.668875000000007,
+   "high": -15.751087499999997,
+   "verdict": "better"
+  },
+  {
+   "metric": "share_pc",
+   "name": "nolag",
+   "median": 66.2263125,
+   "low": -0.61460000000001,
+   "high": 0.6156249999999943,
+   "verdict": "tie"
+  },
+  {
+   "metric": "share_pc",
+   "name": "noni",
+   "median": 66.5635875,
+   "low": -0.5696999999999974,
+   "high": 0.940100000000001,
+   "verdict": "tie"
+  },
+  {
+   "metric": "share_pc",
+   "name": "heavy",
+   "median": 65.3495875,
+   "low": -1.1310750000000098,
+   "high": 0.033900000000002706,
+   "verdict": "tie"
+  },
+  {
+   "metric": "share_pc",
+   "name": "k612",
+   "median": 98.006575,
+   "low": 31.448875,
+   "high": 32.197325000000006,
+   "verdict": "worse"
+  },
+  {
+   "metric": "share_pc",
+   "name": "ubuntu",
+   "median": 0.0,
+   "low": -66.84345,
+   "high": -65.87391249999999,
+   "verdict": "better"
+  },
+  {
+   "metric": "share_pc",
+   "name": "debian",
+   "median": 0.0,
+   "low": -66.84345,
+   "high": -65.87391249999999,
+   "verdict": "better"
+  },
+  {
+   "metric": "share_pc",
+   "name": "flatcar",
+   "median": 0.0,
+   "low": -66.84345,
+   "high": -65.87391249999999,
+   "verdict": "better"
+  }
+ ],
+ "failures": {
+  "again": [],
+  "up": [],
+  "smp": [],
+  "full": [],
+  "upfull": [],
+  "nolag": [],
+  "noni": [],
+  "heavy": [],
+  "k612": [],
+  "ubuntu": [],
+  "debian": [],
+  "flatcar": []
+ }
+}
