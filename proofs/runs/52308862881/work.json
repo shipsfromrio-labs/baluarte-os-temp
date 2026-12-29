@@ -1,0 +1,480 @@
+{
+ "rounds": [
+  {
+   "gentoo": {
+    "build_ms": 12407.657,
+    "build_cpu_ms": 22515.0,
+    "toolcall_half_us": 23460.0,
+    "toolcall_slow_us": 46728.0
+   },
+   "ours": {
+    "build_ms": 12207.638,
+    "build_cpu_ms": 21849.0,
+    "toolcall_half_us": 5443.0,
+    "toolcall_slow_us": 8121.0
+   },
+   "alma": {
+    "build_ms": 12438.329,
+    "build_cpu_ms": 22520.0,
+    "toolcall_half_us": 5141.0,
+    "toolcall_slow_us": 8513.0
+   },
+   "fedora": {
+    "build_ms": 12710.634,
+    "build_cpu_ms": 23169.0,
+    "toolcall_half_us": 6995.0,
+    "toolcall_slow_us": 11413.0
+   },
+   "microos": {
+    "build_ms": 15294.185,
+    "build_cpu_ms": 22613.0,
+    "toolcall_half_us": 9516.0,
+    "toolcall_slow_us": 14021.0
+   }
+  },
+  {
+   "ours": {
+    "build_ms": 12212.792,
+    "build_cpu_ms": 21954.0,
+    "toolcall_half_us": 5078.0,
+    "toolcall_slow_us": 7791.0
+   },
+   "gentoo": {
+    "build_ms": 12063.5,
+    "build_cpu_ms": 21932.000000000004,
+    "toolcall_half_us": 23302.0,
+    "toolcall_slow_us": 49997.0
+   },
+   "microos": {
+    "build_ms": 12134.18,
+    "build_cpu_ms": 22314.999999999996,
+    "toolcall_half_us": 9003.0,
+    "toolcall_slow_us": 13378.0
+   },
+   "fedora": {
+    "build_ms": 12569.238,
+    "build_cpu_ms": 22938.000000000004,
+    "toolcall_half_us": 7088.0,
+    "toolcall_slow_us": 12791.0
+   },
+   "alma": {
+    "build_ms": 12314.026,
+    "build_cpu_ms": 22348.0,
+    "toolcall_half_us": 5163.0,
+    "toolcall_slow_us": 8599.0
+   }
+  },
+  {
+   "fedora": {
+    "build_ms": 12637.182,
+    "build_cpu_ms": 23040.000000000004,
+    "toolcall_half_us": 7207.0,
+    "toolcall_slow_us": 11941.0
+   },
+   "alma": {
+    "build_ms": 12088.4,
+    "build_cpu_ms": 22008.0,
+    "toolcall_half_us": 5177.0,
+    "toolcall_slow_us": 8262.0
+   },
+   "gentoo": {
+    "build_ms": 12168.532,
+    "build_cpu_ms": 22105.999999999996,
+    "toolcall_half_us": 23378.0,
+    "toolcall_slow_us": 46697.0
+   },
+   "ours": {
+    "build_ms": 12132.15,
+    "build_cpu_ms": 21724.999999999996,
+    "toolcall_half_us": 5667.0,
+    "toolcall_slow_us": 7950.0
+   },
+   "microos": {
+    "build_ms": 12210.936,
+    "build_cpu_ms": 22439.999999999996,
+    "toolcall_half_us": 9318.0,
+    "toolcall_slow_us": 14058.0
+   }
+  },
+  {
+   "fedora": {
+    "build_ms": 12338.839,
+    "build_cpu_ms": 22590.999999999996,
+    "toolcall_half_us": 7312.0,
+    "toolcall_slow_us": 12859.0
+   },
+   "alma": {
+    "build_ms": 12309.838,
+    "build_cpu_ms": 22317.0,
+    "toolcall_half_us": 5258.0,
+    "toolcall_slow_us": 8406.0
+   },
+   "ours": {
+    "build_ms": 12325.83,
+    "build_cpu_ms": 22008.000000000004,
+    "toolcall_half_us": 5022.0,
+    "toolcall_slow_us": 7616.0
+   },
+   "microos": {
+    "build_ms": 12231.469,
+    "build_cpu_ms": 22484.0,
+    "toolcall_half_us": 7365.0,
+    "toolcall_slow_us": 13817.0
+   },
+   "gentoo": {
+    "build_ms": 12159.672,
+    "build_cpu_ms": 22030.0,
+    "toolcall_half_us": 23349.0,
+    "toolcall_slow_us": 46695.0
+   }
+  },
+  {
+   "gentoo": {
+    "build_ms": 12291.353,
+    "build_cpu_ms": 22330.0,
+    "toolcall_half_us": 23431.0,
+    "toolcall_slow_us": 49914.0
+   },
+   "fedora": {
+    "build_ms": 12669.581,
+    "build_cpu_ms": 23195.0,
+    "toolcall_half_us": 7192.0,
+    "toolcall_slow_us": 12657.0
+   },
+   "microos": {
+    "build_ms": 12411.079,
+    "build_cpu_ms": 22837.0,
+    "toolcall_half_us": 7219.0,
+    "toolcall_slow_us": 13781.0
+   },
+   "alma": {
+    "build_ms": 12323.895,
+    "build_cpu_ms": 22302.000000000004,
+    "toolcall_half_us": 5165.0,
+    "toolcall_slow_us": 8373.0
+   },
+   "ours": {
+    "build_ms": 12312.792,
+    "build_cpu_ms": 22082.0,
+    "toolcall_half_us": 4793.0,
+    "toolcall_slow_us": 8617.0
+   }
+  },
+  {
+   "fedora": {
+    "build_ms": 12235.098,
+    "build_cpu_ms": 22322.0,
+    "toolcall_half_us": 7295.0,
+    "toolcall_slow_us": 12582.0
+   },
+   "microos": {
+    "build_ms": 12292.14,
+    "build_cpu_ms": 22527.0,
+    "toolcall_half_us": 8691.0,
+    "toolcall_slow_us": 13997.0
+   },
+   "alma": {
+    "build_ms": 12497.275,
+    "build_cpu_ms": 22644.0,
+    "toolcall_half_us": 5080.0,
+    "toolcall_slow_us": 8121.0
+   },
+   "gentoo": {
+    "build_ms": 14912.283,
+    "build_cpu_ms": 21962.0,
+    "toolcall_half_us": 23424.0,
+    "toolcall_slow_us": 49105.0
+   },
+   "ours": {
+    "build_ms": 11788.306,
+    "build_cpu_ms": 21017.0,
+    "toolcall_half_us": 4912.0,
+    "toolcall_slow_us": 6526.0
+   }
+  },
+  {
+   "microos": {
+    "build_ms": 12213.642,
+    "build_cpu_ms": 22402.0,
+    "toolcall_half_us": 9727.0,
+    "toolcall_slow_us": 13747.0
+   },
+   "alma": {
+    "build_ms": 12289.678,
+    "build_cpu_ms": 22255.0,
+    "toolcall_half_us": 5145.0,
+    "toolcall_slow_us": 8649.0
+   },
+   "gentoo": {
+    "build_ms": 12357.656,
+    "build_cpu_ms": 22522.0,
+    "toolcall_half_us": 23320.0,
+    "toolcall_slow_us": 46581.0
+   },
+   "fedora": {
+    "build_ms": 15785.889,
+    "build_cpu_ms": 23221.0,
+    "toolcall_half_us": 7372.0,
+    "toolcall_slow_us": 12908.0
+   },
+   "ours": {
+    "build_ms": 12538.519,
+    "build_cpu_ms": 22353.0,
+    "toolcall_half_us": 5604.0,
+    "toolcall_slow_us": 8706.0
+   }
+  },
+  {
+   "ours": {
+    "build_ms": 12362.051,
+    "build_cpu_ms": 21938.0,
+    "toolcall_half_us": 5006.0,
+    "toolcall_slow_us": 7945.0
+   },
+   "alma": {
+    "build_ms": 12331.622,
+    "build_cpu_ms": 22357.0,
+    "toolcall_half_us": 5210.0,
+    "toolcall_slow_us": 8581.0
+   },
+   "fedora": {
+    "build_ms": 12676.982,
+    "build_cpu_ms": 23163.0,
+    "toolcall_half_us": 7269.0,
+    "toolcall_slow_us": 12955.0
+   },
+   "gentoo": {
+    "build_ms": 12182.22,
+    "build_cpu_ms": 22101.0,
+    "toolcall_half_us": 23456.0,
+    "toolcall_slow_us": 43582.0
+   },
+   "microos": {
+    "build_ms": 12034.941,
+    "build_cpu_ms": 22180.0,
+    "toolcall_half_us": 8711.0,
+    "toolcall_slow_us": 13661.0
+   }
+  },
+  {
+   "fedora": {
+    "build_ms": 12510.599,
+    "build_cpu_ms": 22895.999999999996,
+    "toolcall_half_us": 7150.0,
+    "toolcall_slow_us": 12859.0
+   },
+   "microos": {
+    "build_ms": 12437.694,
+    "build_cpu_ms": 22909.0,
+    "toolcall_half_us": 8229.0,
+    "toolcall_slow_us": 14516.0
+   },
+   "alma": {
+    "build_ms": 12604.027,
+    "build_cpu_ms": 22823.0,
+    "toolcall_half_us": 5384.0,
+    "toolcall_slow_us": 8805.0
+   },
+   "ours": {
+    "build_ms": 12560.326,
+    "build_cpu_ms": 22493.000000000004,
+    "toolcall_half_us": 5375.0,
+    "toolcall_slow_us": 8779.0
+   },
+   "gentoo": {
+    "build_ms": 12409.267,
+    "build_cpu_ms": 22601.0,
+    "toolcall_half_us": 23503.0,
+    "toolcall_slow_us": 46671.0
+   }
+  },
+  {
+   "alma": {
+    "build_ms": 12039.365,
+    "build_cpu_ms": 21883.000000000004,
+    "toolcall_half_us": 5064.0,
+    "toolcall_slow_us": 8992.0
+   },
+   "gentoo": {
+    "build_ms": 12337.94,
+    "build_cpu_ms": 22418.0,
+    "toolcall_half_us": 23312.0,
+    "toolcall_slow_us": 46584.0
+   },
+   "fedora": {
+    "build_ms": 12565.705,
+    "build_cpu_ms": 22946.0,
+    "toolcall_half_us": 7215.0,
+    "toolcall_slow_us": 11945.0
+   },
+   "microos": {
+    "build_ms": 15185.233,
+    "build_cpu_ms": 22412.000000000004,
+    "toolcall_half_us": 9944.0,
+    "toolcall_slow_us": 13580.0
+   },
+   "ours": {
+    "build_ms": 12267.22,
+    "build_cpu_ms": 21982.0,
+    "toolcall_half_us": 4831.0,
+    "toolcall_slow_us": 6641.0
+   }
+  }
+ ],
+ "summary": [
+  {
+   "metric": "build_ms",
+   "name": "ours",
+   "median": 12290.006
+  },
+  {
+   "metric": "build_ms",
+   "name": "fedora",
+   "median": 12603.21,
+   "low": 163.97000000000025,
+   "high": 502.9959999999992,
+   "verdict": "worse"
+  },
+  {
+   "metric": "build_ms",
+   "name": "alma",
+   "median": 12318.960500000001,
+   "low": -129.14199999999983,
+   "high": 137.1959999999999,
+   "verdict": "tie"
+  },
+  {
+   "metric": "build_ms",
+   "name": "gentoo",
+   "median": 12314.646499999999,
+   "low": -166.15799999999945,
+   "high": 118.20049999999901,
+   "verdict": "tie"
+  },
+  {
+   "metric": "build_ms",
+   "name": "microos",
+   "median": 12261.804499999998,
+   "low": -209.6190000000006,
+   "high": 1508.1500000000005,
+   "verdict": "tie"
+  },
+  {
+   "metric": "build_cpu_ms",
+   "name": "ours",
+   "median": 21968.0
+  },
+  {
+   "metric": "build_cpu_ms",
+   "name": "fedora",
+   "median": 22993.0,
+   "low": 773.4999999999964,
+   "high": 1305.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "build_cpu_ms",
+   "name": "alma",
+   "median": 22332.5,
+   "low": 92.50000000000182,
+   "high": 532.5,
+   "verdict": "worse"
+  },
+  {
+   "metric": "build_cpu_ms",
+   "name": "gentoo",
+   "median": 22218.0,
+   "low": 92.49999999999818,
+   "high": 523.5,
+   "verdict": "worse"
+  },
+  {
+   "metric": "build_cpu_ms",
+   "name": "microos",
+   "median": 22462.0,
+   "low": 328.9999999999982,
+   "high": 755.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "toolcall_half_us",
+   "name": "ours",
+   "median": 5050.0
+  },
+  {
+   "metric": "toolcall_half_us",
+   "name": "fedora",
+   "median": 7211.0,
+   "low": 1663.5,
+   "high": 2383.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "toolcall_half_us",
+   "name": "alma",
+   "median": 5164.0,
+   "low": -302.0,
+   "high": 233.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "toolcall_half_us",
+   "name": "gentoo",
+   "median": 23401.0,
+   "low": 17970.0,
+   "high": 18481.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "toolcall_half_us",
+   "name": "microos",
+   "median": 8857.0,
+   "low": 2854.0,
+   "high": 4073.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "toolcall_slow_us",
+   "name": "ours",
+   "median": 7947.5
+  },
+  {
+   "metric": "toolcall_slow_us",
+   "name": "fedora",
+   "median": 12724.0,
+   "low": 4035.5,
+   "high": 5243.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "toolcall_slow_us",
+   "name": "alma",
+   "median": 8547.0,
+   "low": 26.0,
+   "high": 1192.5,
+   "verdict": "worse"
+  },
+  {
+   "metric": "toolcall_slow_us",
+   "name": "gentoo",
+   "median": 46696.0,
+   "low": 37892.0,
+   "high": 41297.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "toolcall_slow_us",
+   "name": "microos",
+   "median": 13799.0,
+   "low": 5450.5,
+   "high": 6523.5,
+   "verdict": "worse"
+  }
+ ],
+ "failures": {
+  "fedora": [],
+  "alma": [],
+  "gentoo": [],
+  "microos": []
+ }
+}

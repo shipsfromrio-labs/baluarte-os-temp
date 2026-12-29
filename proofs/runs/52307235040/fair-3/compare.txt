@@ -1,0 +1,18 @@
+ready_ms      ours                 2412
+ready_ms      debian               2302       -130 ..       -76  better
+ready_cpu_ms  ours                 3050
+ready_cpu_ms  debian               2960       -130 ..       -70  better
+system_ms     ours                  791
+system_ms     debian                698       -113 ..       -77  better
+memory_mib    ours                  207
+memory_mib    debian                203         -5 ..        -3  better
+processes     ours                   79
+processes     debian                 78         -1 ..        +0  tie
+ports         ours                    0
+ports         debian                  0         +0 ..        +0  tie
+setuid        ours                    0
+setuid        debian                  0         +0 ..        +0  tie
+modules       ours                    0
+modules       debian                  0         +0 ..        +0  tie
+spawn_cpu_us  ours                  730
+spawn_cpu_us  debian                727        -11 ..        +3  tie

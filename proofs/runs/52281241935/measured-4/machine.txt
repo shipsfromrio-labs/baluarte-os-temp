@@ -1,0 +1,7 @@
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V74 80-Core Processor
+7.0.0-1020-azure
+154052b811265aaea9bb1682f6584a5c29c2e249f3da18cbf19a2f088727c9c7  kernels/bore/vmlinuz
+f73fd64325c466e2cf2bb6a83b85c4c31ca8d9d0925cdf7195d4c784d8254f59  kernels/dbg/vmlinuz
+4e6494d3b7c4122811fe78ba65fb867a3f377225f126c057881ba7b476654f40  kernels/k612/vmlinuz
+a02cdafa9a0d95ca7a42d3ce641dc87c179a7a8371f89a6a1f149d1a12ad4e77  kernels/main/vmlinuz

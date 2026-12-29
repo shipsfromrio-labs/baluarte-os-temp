@@ -1,0 +1,9 @@
+== arch: 8306 files
+8306 of 8306 the same, 100.00%
+
+== debian: 3194 files
+3194 of 3194 the same, 100.00%
+
+== gentoo: 6962 files
+6962 of 6962 the same, 100.00%
+

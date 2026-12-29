@@ -1,0 +1,549 @@
+{
+ "rounds": [
+  {
+   "arch": {
+    "ready_ms": 2457.4614519999614,
+    "ready_cpu_ms": 2780.0,
+    "system_ms": 626.3,
+    "memory_mib": 205.71875,
+    "processes": 80,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 524.0
+   },
+   "debian": {
+    "ready_ms": 2327.2282389999646,
+    "ready_cpu_ms": 2670.0,
+    "system_ms": 545.219,
+    "memory_mib": 206.890625,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 527.5
+   },
+   "gentoo": {
+    "ready_ms": 2257.289599000046,
+    "ready_cpu_ms": 2620.0,
+    "system_ms": 534.2,
+    "memory_mib": 198.85546875,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 534.0
+   }
+  },
+  {
+   "debian": {
+    "ready_ms": 2350.2147169999716,
+    "ready_cpu_ms": 2670.0,
+    "system_ms": 555.908,
+    "memory_mib": 205.609375,
+    "processes": 80,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 544.5
+   },
+   "arch": {
+    "ready_ms": 2462.7198739999585,
+    "ready_cpu_ms": 2830.0,
+    "system_ms": 626.306,
+    "memory_mib": 205.88671875,
+    "processes": 80,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 532.5
+   },
+   "gentoo": {
+    "ready_ms": 2346.9976569999744,
+    "ready_cpu_ms": 2710.0,
+    "system_ms": 541.713,
+    "memory_mib": 192.125,
+    "processes": 79,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 534.5
+   }
+  },
+  {
+   "gentoo": {
+    "ready_ms": 2316.181481000058,
+    "ready_cpu_ms": 2690.0,
+    "system_ms": 509.908,
+    "memory_mib": 198.63671875,
+    "processes": 79,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 526.0
+   },
+   "arch": {
+    "ready_ms": 2521.5511530000185,
+    "ready_cpu_ms": 2840.0,
+    "system_ms": 654.078,
+    "memory_mib": 209.72265625,
+    "processes": 79,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 537.5
+   },
+   "debian": {
+    "ready_ms": 2298.6814820000063,
+    "ready_cpu_ms": 2660.0,
+    "system_ms": 541.847,
+    "memory_mib": 204.2421875,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 536.0
+   }
+  },
+  {
+   "arch": {
+    "ready_ms": 2443.381972999987,
+    "ready_cpu_ms": 2770.0,
+    "system_ms": 630.095,
+    "memory_mib": 207.4453125,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 528.5
+   },
+   "gentoo": {
+    "ready_ms": 2368.752492999988,
+    "ready_cpu_ms": 2720.0,
+    "system_ms": 549.49,
+    "memory_mib": 201.12890625,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 536.0
+   },
+   "debian": {
+    "ready_ms": 2320.570912999983,
+    "ready_cpu_ms": 2650.0,
+    "system_ms": 528.663,
+    "memory_mib": 201.16796875,
+    "processes": 77,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 515.4999999999999
+   }
+  },
+  {
+   "gentoo": {
+    "ready_ms": 2345.9634229999438,
+    "ready_cpu_ms": 2730.0,
+    "system_ms": 521.885,
+    "memory_mib": 197.1796875,
+    "processes": 79,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 517.4999999999999
+   },
+   "debian": {
+    "ready_ms": 2333.021446000089,
+    "ready_cpu_ms": 2670.0,
+    "system_ms": 527.838,
+    "memory_mib": 203.4453125,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 534.5
+   },
+   "arch": {
+    "ready_ms": 2428.235776000065,
+    "ready_cpu_ms": 2770.0,
+    "system_ms": 638.273,
+    "memory_mib": 209.43359375,
+    "processes": 79,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 542.5
+   }
+  },
+  {
+   "arch": {
+    "ready_ms": 2419.2491400000335,
+    "ready_cpu_ms": 2780.0,
+    "system_ms": 613.989,
+    "memory_mib": 210.140625,
+    "processes": 80,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 554.0
+   },
+   "gentoo": {
+    "ready_ms": 2301.5970090000337,
+    "ready_cpu_ms": 2670.0,
+    "system_ms": 537.164,
+    "memory_mib": 201.1796875,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 542.5
+   },
+   "debian": {
+    "ready_ms": 2350.714173000142,
+    "ready_cpu_ms": 2680.0,
+    "system_ms": 545.914,
+    "memory_mib": 204.59375,
+    "processes": 80,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 532.5
+   }
+  },
+  {
+   "arch": {
+    "ready_ms": 2415.339812999946,
+    "ready_cpu_ms": 2750.0,
+    "system_ms": 634.117,
+    "memory_mib": 210.3125,
+    "processes": 80,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 548.5
+   },
+   "gentoo": {
+    "ready_ms": 2333.286130000033,
+    "ready_cpu_ms": 2700.0,
+    "system_ms": 498.555,
+    "memory_mib": 194.66796875,
+    "processes": 80,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 529.0
+   },
+   "debian": {
+    "ready_ms": 2401.7944649999663,
+    "ready_cpu_ms": 2710.0,
+    "system_ms": 535.775,
+    "memory_mib": 200.02734375,
+    "processes": 80,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 592.5
+   }
+  },
+  {
+   "arch": {
+    "ready_ms": 2504.4793720001053,
+    "ready_cpu_ms": 2830.0,
+    "system_ms": 649.947,
+    "memory_mib": 204.9921875,
+    "processes": 79,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 596.0
+   },
+   "debian": {
+    "ready_ms": 2371.229541000048,
+    "ready_cpu_ms": 2680.0,
+    "system_ms": 572.361,
+    "memory_mib": 207.3046875,
+    "processes": 79,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 530.0
+   },
+   "gentoo": {
+    "ready_ms": 2246.9819969999207,
+    "ready_cpu_ms": 2650.0,
+    "system_ms": 498.844,
+    "memory_mib": 200.54296875,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 519.0
+   }
+  },
+  {
+   "debian": {
+    "ready_ms": 2359.3231049999304,
+    "ready_cpu_ms": 2660.0,
+    "system_ms": 556.828,
+    "memory_mib": 201.76171875,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 533.0
+   },
+   "arch": {
+    "ready_ms": 2464.886516999968,
+    "ready_cpu_ms": 2870.0,
+    "system_ms": 650.03,
+    "memory_mib": 205.28515625,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 550.0
+   },
+   "gentoo": {
+    "ready_ms": 2332.6923879999413,
+    "ready_cpu_ms": 2720.0,
+    "system_ms": 538.545,
+    "memory_mib": 196.78125,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 549.5
+   }
+  },
+  {
+   "debian": {
+    "ready_ms": 2346.4057490000414,
+    "ready_cpu_ms": 2680.0,
+    "system_ms": 549.154,
+    "memory_mib": 200.41796875,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 542.0
+   },
+   "arch": {
+    "ready_ms": 2372.0375989998956,
+    "ready_cpu_ms": 2750.0,
+    "system_ms": 610.1,
+    "memory_mib": 212.01171875,
+    "processes": 79,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 540.5
+   },
+   "gentoo": {
+    "ready_ms": 2359.9888690000626,
+    "ready_cpu_ms": 2750.0,
+    "system_ms": 527.79,
+    "memory_mib": 196.7578125,
+    "processes": 77,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 540.0
+   }
+  }
+ ],
+ "summary": [
+  {
+   "metric": "ready_ms",
+   "name": "arch",
+   "median": 2450.421712499974
+  },
+  {
+   "metric": "ready_ms",
+   "name": "debian",
+   "median": 2348.3102330000065,
+   "low": -130.2332129999968,
+   "high": -60.42308999991519,
+   "verdict": "better"
+  },
+  {
+   "metric": "ready_ms",
+   "name": "gentoo",
+   "median": 2332.989258999987,
+   "low": -200.17185299991525,
+   "high": -78.45091650005998,
+   "verdict": "better"
+  },
+  {
+   "metric": "ready_cpu_ms",
+   "name": "arch",
+   "median": 2780.0
+  },
+  {
+   "metric": "ready_cpu_ms",
+   "name": "debian",
+   "median": 2670.0,
+   "low": -165.0,
+   "high": -85.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "ready_cpu_ms",
+   "name": "gentoo",
+   "median": 2705.0,
+   "low": -155.0,
+   "high": -45.0,
+   "verdict": "better"
+  },
+  {
+   "metric": "system_ms",
+   "name": "arch",
+   "median": 632.106
+  },
+  {
+   "metric": "system_ms",
+   "name": "debian",
+   "median": 545.5665,
+   "low": -101.81850000000003,
+   "high": -70.39800000000002,
+   "verdict": "better"
+  },
+  {
+   "metric": "system_ms",
+   "name": "gentoo",
+   "median": 530.995,
+   "low": -135.56199999999995,
+   "high": -82.31000000000006,
+   "verdict": "better"
+  },
+  {
+   "metric": "memory_mib",
+   "name": "arch",
+   "median": 208.439453125
+  },
+  {
+   "metric": "memory_mib",
+   "name": "debian",
+   "median": 203.84375,
+   "low": -8.13671875,
+   "high": -0.27734375,
+   "verdict": "better"
+  },
+  {
+   "metric": "memory_mib",
+   "name": "gentoo",
+   "median": 197.908203125,
+   "low": -13.76171875,
+   "high": -6.86328125,
+   "verdict": "better"
+  },
+  {
+   "metric": "processes",
+   "name": "arch",
+   "median": 79.0
+  },
+  {
+   "metric": "processes",
+   "name": "debian",
+   "median": 78.0,
+   "low": -1.0,
+   "high": 0.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "processes",
+   "name": "gentoo",
+   "median": 78.0,
+   "low": -2.0,
+   "high": 0.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "ports",
+   "name": "arch",
+   "median": 0.0
+  },
+  {
+   "metric": "ports",
+   "name": "debian",
+   "median": 0.0,
+   "low": 0.0,
+   "high": 0.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "ports",
+   "name": "gentoo",
+   "median": 0.0,
+   "low": 0.0,
+   "high": 0.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "setuid",
+   "name": "arch",
+   "median": 0.0
+  },
+  {
+   "metric": "setuid",
+   "name": "debian",
+   "median": 0.0,
+   "low": 0.0,
+   "high": 0.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "setuid",
+   "name": "gentoo",
+   "median": 0.0,
+   "low": 0.0,
+   "high": 0.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "modules",
+   "name": "arch",
+   "median": 0.0
+  },
+  {
+   "metric": "modules",
+   "name": "debian",
+   "median": 0.0,
+   "low": 0.0,
+   "high": 0.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "modules",
+   "name": "gentoo",
+   "median": 0.0,
+   "low": 0.0,
+   "high": 0.0,
+   "verdict": "tie"
+  },
+  {
+   "metric": "spawn_cpu_us",
+   "name": "arch",
+   "median": 541.5
+  },
+  {
+   "metric": "spawn_cpu_us",
+   "name": "debian",
+   "median": 533.75,
+   "low": -17.0,
+   "high": 6.75,
+   "verdict": "tie"
+  },
+  {
+   "metric": "spawn_cpu_us",
+   "name": "gentoo",
+   "median": 534.25,
+   "low": -19.5,
+   "high": 3.5,
+   "verdict": "tie"
+  }
+ ],
+ "failures": {
+  "debian": [],
+  "gentoo": []
+ }
+}

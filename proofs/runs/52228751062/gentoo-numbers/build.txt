@@ -1,0 +1,6 @@
+out arch 28.296421703 s
+out debian 34.268275061 s
+out gentoo 165.747602449 s
+again arch 19.222426812 s
+again debian 20.108723400 s
+again gentoo 105.217814126 s

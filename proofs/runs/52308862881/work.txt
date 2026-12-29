@@ -1,0 +1,22 @@
+rustc 1.100.1 (20ddd0171 2026-11-25)
+bubblewrap 0.9.0
+build_ms      ours                12290
+build_ms      fedora              12603       +164 ..      +503  worse
+build_ms      alma                12319       -129 ..      +137  tie
+build_ms      gentoo              12315       -166 ..      +118  tie
+build_ms      microos             12262       -210 ..     +1508  tie
+build_cpu_ms  ours                21968
+build_cpu_ms  fedora              22993       +773 ..     +1305  worse
+build_cpu_ms  alma                22332        +93 ..      +532  worse
+build_cpu_ms  gentoo              22218        +92 ..      +524  worse
+build_cpu_ms  microos             22462       +329 ..      +755  worse
+toolcall_half_usours                 5050
+toolcall_half_usfedora               7211      +1664 ..     +2383  worse
+toolcall_half_usalma                 5164       -302 ..      +233  tie
+toolcall_half_usgentoo              23401     +17970 ..    +18481  worse
+toolcall_half_usmicroos              8857      +2854 ..     +4073  worse
+toolcall_slow_usours                 7948
+toolcall_slow_usfedora              12724      +4036 ..     +5243  worse
+toolcall_slow_usalma                 8547        +26 ..     +1192  worse
+toolcall_slow_usgentoo              46696     +37892 ..    +41297  worse
+toolcall_slow_usmicroos             13799      +5450 ..     +6524  worse

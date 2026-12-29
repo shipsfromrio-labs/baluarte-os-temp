@@ -1,0 +1,15 @@
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) 6973P-C
+CPU(s) scaling MHz:                      139%
+Hypervisor vendor:                       Microsoft
+7.0.0-1020-azure
+QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)
+4e6810786702262c6dd365aa81aad5026f28ca793c97503f6818ecc6a8f62223  image/out/baluarte.raw
+   8352256 image/out/update/baluarte_2026.12.24.efi
+    835584 image/out/update/baluarte_2026.12.24_b83e1be8-221d-7518-c5ee-3e88d8717448.verity.raw
+ 104640512 image/out/update/baluarte_2026.12.24_e4e864d8-09d3-e2c9-622a-527466c05417.root.raw
+2038890496 rivals/coreos.qcow2
+ 341835776 rivals/debian.qcow2
+ 588447744 rivals/flatcar.qcow2
+ 403728896 rivals/ubuntu.qcow2
+3486731264 total

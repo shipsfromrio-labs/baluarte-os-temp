@@ -1,0 +1,45 @@
+ready_ms      ours                 2692
+ready_ms      fedora              10971      +8162 ..     +8519  worse
+ready_ms      alma                 9922      +6955 ..     +7369  worse
+ready_ms      gentoo              16550     +13775 ..    +13888  worse
+ready_ms      microos             20931     +18145 ..    +18550  worse
+ready_cpu_ms  ours                 2960
+ready_cpu_ms  fedora              10430      +7215 ..     +7750  worse
+ready_cpu_ms  alma                12045      +8895 ..     +9175  worse
+ready_cpu_ms  gentoo              16625     +13545 ..    +13770  worse
+ready_cpu_ms  microos             23930     +20800 ..    +21230  worse
+system_ms     ours                  684
+system_ms     fedora               7991      +7244 ..     +7402  worse
+system_ms     alma                 6371      +5532 ..     +5743  worse
+system_ms     gentoo               8384      +7674 ..     +7734  worse
+system_ms     microos              7818      +7027 ..     +7211  worse
+memory_mib    ours                  207
+memory_mib    fedora                468       +255 ..      +263  worse
+memory_mib    alma                  399       +185 ..      +198  worse
+memory_mib    gentoo                314       +102 ..      +110  worse
+memory_mib    microos               416       +206 ..      +216  worse
+processes     ours                   78
+processes     fedora                143        +63 ..       +66  worse
+processes     alma                  149        +66 ..       +72  worse
+processes     gentoo                144        +64 ..       +68  worse
+processes     microos               141        +61 ..       +64  worse
+ports         ours                    0
+ports         fedora                 12        +12 ..       +12  worse
+ports         alma                    4         +4 ..        +4  worse
+ports         gentoo                 10        +10 ..       +10  worse
+ports         microos                 4         +4 ..        +4  worse
+setuid        ours                    0
+setuid        fedora                 14        +14 ..       +14  worse
+setuid        alma                   19        +19 ..       +19  worse
+setuid        gentoo                 20        +20 ..       +20  worse
+setuid        microos                13        +13 ..       +13  worse
+modules       ours                    0
+modules       fedora               2260      +2260 ..     +2260  worse
+modules       alma                 2270      +2270 ..     +2270  worse
+modules       gentoo               4809      +4809 ..     +4809  worse
+modules       microos              5450      +5450 ..     +5450  worse
+spawn_cpu_us  ours                  601
+spawn_cpu_us  fedora                640        +33 ..       +50  worse
+spawn_cpu_us  alma                  707        +99 ..      +112  worse
+spawn_cpu_us  gentoo                632        +21 ..       +41  worse
+spawn_cpu_us  microos               634        +24 ..       +41  worse

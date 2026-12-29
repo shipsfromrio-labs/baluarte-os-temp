@@ -1,0 +1,915 @@
+{
+ "rounds": [
+  {
+   "ours": {
+    "ready_ms": 2774.8992419999468,
+    "ready_cpu_ms": 3580.0,
+    "system_ms": 860.408,
+    "memory_mib": 202.95703125,
+    "processes": 80,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 914.5
+   },
+   "flatcar": {
+    "ready_ms": 19475.039949000005,
+    "ready_cpu_ms": 25310.0,
+    "system_ms": 14427.064,
+    "memory_mib": 411.93359375,
+    "processes": 179,
+    "ports": 7,
+    "setuid": 19,
+    "modules": 958,
+    "spawn_cpu_us": 1159.0
+   },
+   "coreos": {
+    "ready_ms": 26659.891616999972,
+    "ready_cpu_ms": 30430.0,
+    "system_ms": 20728.305,
+    "memory_mib": 451.7890625,
+    "processes": 158,
+    "ports": 12,
+    "setuid": 17,
+    "modules": 4788,
+    "spawn_cpu_us": 1137.0
+   },
+   "ubuntu": {
+    "ready_ms": 10830.181724999988,
+    "ready_cpu_ms": 16220.0,
+    "system_ms": 7944.569,
+    "memory_mib": 315.0390625,
+    "processes": 128,
+    "ports": 8,
+    "setuid": 18,
+    "modules": 6903,
+    "spawn_cpu_us": 1161.0
+   },
+   "debian": {
+    "ready_ms": 9181.424221999918,
+    "ready_cpu_ms": 11730.0,
+    "system_ms": 5081.472,
+    "memory_mib": 268.7890625,
+    "processes": 118,
+    "ports": 8,
+    "setuid": 16,
+    "modules": 1138,
+    "spawn_cpu_us": 1119.0
+   }
+  },
+  {
+   "coreos": {
+    "ready_ms": 26681.776404000062,
+    "ready_cpu_ms": 30320.0,
+    "system_ms": 21079.523,
+    "memory_mib": 473.953125,
+    "processes": 168,
+    "ports": 12,
+    "setuid": 17,
+    "modules": 4788,
+    "spawn_cpu_us": 1096.0
+   },
+   "ubuntu": {
+    "ready_ms": 10701.580870000043,
+    "ready_cpu_ms": 16000.0,
+    "system_ms": 7827.073,
+    "memory_mib": 329.796875,
+    "processes": 127,
+    "ports": 8,
+    "setuid": 18,
+    "modules": 6903,
+    "spawn_cpu_us": 1123.5
+   },
+   "flatcar": {
+    "ready_ms": 19251.42535400005,
+    "ready_cpu_ms": 25140.0,
+    "system_ms": 14262.803,
+    "memory_mib": 404.30859375,
+    "processes": 178,
+    "ports": 7,
+    "setuid": 19,
+    "modules": 958,
+    "spawn_cpu_us": 1174.4999999999998
+   },
+   "ours": {
+    "ready_ms": 2754.8058759999776,
+    "ready_cpu_ms": 3540.0,
+    "system_ms": 833.236,
+    "memory_mib": 199.48828125,
+    "processes": 80,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 934.0
+   },
+   "debian": {
+    "ready_ms": 9056.858354000042,
+    "ready_cpu_ms": 11730.0,
+    "system_ms": 4922.373,
+    "memory_mib": 265.68359375,
+    "processes": 118,
+    "ports": 8,
+    "setuid": 16,
+    "modules": 1138,
+    "spawn_cpu_us": 1115.0
+   }
+  },
+  {
+   "flatcar": {
+    "ready_ms": 19279.534078999972,
+    "ready_cpu_ms": 25010.0,
+    "system_ms": 14353.726,
+    "memory_mib": 403.73046875,
+    "processes": 181,
+    "ports": 7,
+    "setuid": 19,
+    "modules": 958,
+    "spawn_cpu_us": 1160.0000000000002
+   },
+   "ours": {
+    "ready_ms": 2761.6214689999197,
+    "ready_cpu_ms": 3560.0,
+    "system_ms": 821.789,
+    "memory_mib": 201.375,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 942.0000000000001
+   },
+   "debian": {
+    "ready_ms": 9173.406870999997,
+    "ready_cpu_ms": 11770.0,
+    "system_ms": 5043.107,
+    "memory_mib": 286.5703125,
+    "processes": 119,
+    "ports": 8,
+    "setuid": 16,
+    "modules": 1138,
+    "spawn_cpu_us": 1106.5
+   },
+   "ubuntu": {
+    "ready_ms": 10715.227346999996,
+    "ready_cpu_ms": 16070.0,
+    "system_ms": 7820.31,
+    "memory_mib": 323.578125,
+    "processes": 128,
+    "ports": 8,
+    "setuid": 18,
+    "modules": 6903,
+    "spawn_cpu_us": 1148.4999999999998
+   },
+   "coreos": {
+    "ready_ms": 26709.719684999982,
+    "ready_cpu_ms": 30370.0,
+    "system_ms": 21119.346,
+    "memory_mib": 456.2109375,
+    "processes": 168,
+    "ports": 12,
+    "setuid": 17,
+    "modules": 4788,
+    "spawn_cpu_us": 1099.5
+   }
+  },
+  {
+   "ubuntu": {
+    "ready_ms": 10684.175407000112,
+    "ready_cpu_ms": 15940.0,
+    "system_ms": 7731.927,
+    "memory_mib": 329.4609375,
+    "processes": 127,
+    "ports": 8,
+    "setuid": 18,
+    "modules": 6903,
+    "spawn_cpu_us": 1150.0
+   },
+   "debian": {
+    "ready_ms": 9084.008003999998,
+    "ready_cpu_ms": 11660.0,
+    "system_ms": 4992.228,
+    "memory_mib": 296.71875,
+    "processes": 120,
+    "ports": 8,
+    "setuid": 16,
+    "modules": 1138,
+    "spawn_cpu_us": 1141.5
+   },
+   "coreos": {
+    "ready_ms": 26705.016706999915,
+    "ready_cpu_ms": 30190.0,
+    "system_ms": 21077.14,
+    "memory_mib": 461.09375,
+    "processes": 160,
+    "ports": 12,
+    "setuid": 17,
+    "modules": 4788,
+    "spawn_cpu_us": 1109.9999999999998
+   },
+   "flatcar": {
+    "ready_ms": 19226.459458999896,
+    "ready_cpu_ms": 25000.0,
+    "system_ms": 14243.121,
+    "memory_mib": 406.64453125,
+    "processes": 179,
+    "ports": 7,
+    "setuid": 19,
+    "modules": 958,
+    "spawn_cpu_us": 1152.0
+   },
+   "ours": {
+    "ready_ms": 2786.375014999976,
+    "ready_cpu_ms": 3590.0,
+    "system_ms": 831.646,
+    "memory_mib": 201.03125,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 910.5
+   }
+  },
+  {
+   "debian": {
+    "ready_ms": 9017.427208000072,
+    "ready_cpu_ms": 11610.0,
+    "system_ms": 4999.225,
+    "memory_mib": 271.18359375,
+    "processes": 119,
+    "ports": 8,
+    "setuid": 16,
+    "modules": 1138,
+    "spawn_cpu_us": 1117.0
+   },
+   "coreos": {
+    "ready_ms": 26883.965725999813,
+    "ready_cpu_ms": 30550.0,
+    "system_ms": 21131.386,
+    "memory_mib": 453.07421875,
+    "processes": 156,
+    "ports": 12,
+    "setuid": 17,
+    "modules": 4788,
+    "spawn_cpu_us": 1116.0
+   },
+   "ours": {
+    "ready_ms": 2762.9238970000642,
+    "ready_cpu_ms": 3540.0,
+    "system_ms": 833.058,
+    "memory_mib": 202.5078125,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 906.9999999999999
+   },
+   "flatcar": {
+    "ready_ms": 19437.89040799993,
+    "ready_cpu_ms": 25320.0,
+    "system_ms": 14459.053,
+    "memory_mib": 407.38671875,
+    "processes": 178,
+    "ports": 7,
+    "setuid": 19,
+    "modules": 958,
+    "spawn_cpu_us": 1160.0
+   },
+   "ubuntu": {
+    "ready_ms": 10648.401702000001,
+    "ready_cpu_ms": 16000.0,
+    "system_ms": 7792.292,
+    "memory_mib": 324.20703125,
+    "processes": 127,
+    "ports": 8,
+    "setuid": 18,
+    "modules": 6903,
+    "spawn_cpu_us": 1151.5
+   }
+  },
+  {
+   "flatcar": {
+    "ready_ms": 19606.57472700018,
+    "ready_cpu_ms": 25310.0,
+    "system_ms": 14676.816,
+    "memory_mib": 408.82421875,
+    "processes": 179,
+    "ports": 7,
+    "setuid": 19,
+    "modules": 958,
+    "spawn_cpu_us": 1170.5
+   },
+   "ubuntu": {
+    "ready_ms": 10705.956775999994,
+    "ready_cpu_ms": 16130.0,
+    "system_ms": 7831.335,
+    "memory_mib": 329.6875,
+    "processes": 127,
+    "ports": 8,
+    "setuid": 18,
+    "modules": 6903,
+    "spawn_cpu_us": 1146.5
+   },
+   "coreos": {
+    "ready_ms": 26770.79743799982,
+    "ready_cpu_ms": 30410.0,
+    "system_ms": 21160.552,
+    "memory_mib": 468.9765625,
+    "processes": 157,
+    "ports": 12,
+    "setuid": 17,
+    "modules": 4788,
+    "spawn_cpu_us": 1119.5
+   },
+   "ours": {
+    "ready_ms": 2723.699257999897,
+    "ready_cpu_ms": 3530.0,
+    "system_ms": 815.736,
+    "memory_mib": 200.484375,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 917.5
+   },
+   "debian": {
+    "ready_ms": 8864.497721000134,
+    "ready_cpu_ms": 11380.0,
+    "system_ms": 4959.592,
+    "memory_mib": 278.1484375,
+    "processes": 119,
+    "ports": 8,
+    "setuid": 16,
+    "modules": 1138,
+    "spawn_cpu_us": 1113.9999999999998
+   }
+  },
+  {
+   "flatcar": {
+    "ready_ms": 19221.519731999935,
+    "ready_cpu_ms": 24820.0,
+    "system_ms": 14284.64,
+    "memory_mib": 403.70703125,
+    "processes": 178,
+    "ports": 7,
+    "setuid": 19,
+    "modules": 958,
+    "spawn_cpu_us": 1166.0
+   },
+   "ubuntu": {
+    "ready_ms": 10745.74461400016,
+    "ready_cpu_ms": 16140.0,
+    "system_ms": 7736.081,
+    "memory_mib": 321.42578125,
+    "processes": 128,
+    "ports": 8,
+    "setuid": 18,
+    "modules": 6903,
+    "spawn_cpu_us": 1141.0
+   },
+   "coreos": {
+    "ready_ms": 25619.271506000132,
+    "ready_cpu_ms": 30500.0,
+    "system_ms": 19997.106,
+    "memory_mib": 464.71484375,
+    "processes": 171,
+    "ports": 12,
+    "setuid": 17,
+    "modules": 4788,
+    "spawn_cpu_us": 1121.5
+   },
+   "ours": {
+    "ready_ms": 2757.589560000042,
+    "ready_cpu_ms": 3570.0,
+    "system_ms": 833.339,
+    "memory_mib": 205.46484375,
+    "processes": 78,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 930.5
+   },
+   "debian": {
+    "ready_ms": 9222.873780999862,
+    "ready_cpu_ms": 11900.0,
+    "system_ms": 5124.779,
+    "memory_mib": 277.25,
+    "processes": 118,
+    "ports": 8,
+    "setuid": 16,
+    "modules": 1138,
+    "spawn_cpu_us": 1123.5000000000002
+   }
+  },
+  {
+   "coreos": {
+    "ready_ms": 25738.71053400012,
+    "ready_cpu_ms": 31010.0,
+    "system_ms": 20174.93,
+    "memory_mib": 467.28125,
+    "processes": 170,
+    "ports": 12,
+    "setuid": 17,
+    "modules": 4788,
+    "spawn_cpu_us": 1115.5
+   },
+   "debian": {
+    "ready_ms": 9088.468267000053,
+    "ready_cpu_ms": 11670.0,
+    "system_ms": 4974.989,
+    "memory_mib": 271.640625,
+    "processes": 119,
+    "ports": 8,
+    "setuid": 16,
+    "modules": 1138,
+    "spawn_cpu_us": 1140.0000000000002
+   },
+   "ours": {
+    "ready_ms": 2810.9174569999595,
+    "ready_cpu_ms": 3630.0,
+    "system_ms": 836.31,
+    "memory_mib": 208.67578125,
+    "processes": 79,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 933.5
+   },
+   "ubuntu": {
+    "ready_ms": 10890.838447000078,
+    "ready_cpu_ms": 16450.0,
+    "system_ms": 8067.265,
+    "memory_mib": 329.4765625,
+    "processes": 128,
+    "ports": 8,
+    "setuid": 18,
+    "modules": 6903,
+    "spawn_cpu_us": 1173.0
+   },
+   "flatcar": {
+    "ready_ms": 19436.820205999993,
+    "ready_cpu_ms": 25480.0,
+    "system_ms": 14471.653,
+    "memory_mib": 401.25,
+    "processes": 180,
+    "ports": 7,
+    "setuid": 19,
+    "modules": 958,
+    "spawn_cpu_us": 1169.5
+   }
+  },
+  {
+   "debian": {
+    "ready_ms": 9101.945890000025,
+    "ready_cpu_ms": 11730.0,
+    "system_ms": 5116.532,
+    "memory_mib": 292.09375,
+    "processes": 119,
+    "ports": 8,
+    "setuid": 16,
+    "modules": 1138,
+    "spawn_cpu_us": 1112.0
+   },
+   "flatcar": {
+    "ready_ms": 19477.505932999975,
+    "ready_cpu_ms": 25380.0,
+    "system_ms": 14517.594,
+    "memory_mib": 398.9140625,
+    "processes": 178,
+    "ports": 7,
+    "setuid": 19,
+    "modules": 958,
+    "spawn_cpu_us": 1162.0
+   },
+   "coreos": {
+    "ready_ms": 27040.72895500008,
+    "ready_cpu_ms": 30830.0,
+    "system_ms": 21272.197,
+    "memory_mib": 450.25,
+    "processes": 160,
+    "ports": 12,
+    "setuid": 17,
+    "modules": 4788,
+    "spawn_cpu_us": 1117.9999999999998
+   },
+   "ours": {
+    "ready_ms": 2842.8329490000124,
+    "ready_cpu_ms": 3660.0,
+    "system_ms": 873.237,
+    "memory_mib": 196.26953125,
+    "processes": 80,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 962.0
+   },
+   "ubuntu": {
+    "ready_ms": 10889.542171999892,
+    "ready_cpu_ms": 16370.0,
+    "system_ms": 7799.446,
+    "memory_mib": 324.92578125,
+    "processes": 126,
+    "ports": 8,
+    "setuid": 18,
+    "modules": 6903,
+    "spawn_cpu_us": 1146.5
+   }
+  },
+  {
+   "flatcar": {
+    "ready_ms": 19739.511299000013,
+    "ready_cpu_ms": 26150.0,
+    "system_ms": 14692.372,
+    "memory_mib": 404.26171875,
+    "processes": 170,
+    "ports": 7,
+    "setuid": 19,
+    "modules": 958,
+    "spawn_cpu_us": 1194.0
+   },
+   "ubuntu": {
+    "ready_ms": 10950.493703999882,
+    "ready_cpu_ms": 16420.0,
+    "system_ms": 7942.576,
+    "memory_mib": 330.1015625,
+    "processes": 127,
+    "ports": 8,
+    "setuid": 18,
+    "modules": 6903,
+    "spawn_cpu_us": 1162.5
+   },
+   "coreos": {
+    "ready_ms": 25809.20688499987,
+    "ready_cpu_ms": 30920.0,
+    "system_ms": 20200.145,
+    "memory_mib": 451.44921875,
+    "processes": 160,
+    "ports": 12,
+    "setuid": 17,
+    "modules": 4788,
+    "spawn_cpu_us": 1101.0
+   },
+   "ours": {
+    "ready_ms": 2820.3933869999673,
+    "ready_cpu_ms": 3620.0,
+    "system_ms": 881.329,
+    "memory_mib": 200.1328125,
+    "processes": 77,
+    "ports": 0,
+    "setuid": 0,
+    "modules": 0,
+    "spawn_cpu_us": 934.0
+   },
+   "debian": {
+    "ready_ms": 9196.845947000156,
+    "ready_cpu_ms": 11790.0,
+    "system_ms": 5087.291,
+    "memory_mib": 276.38671875,
+    "processes": 120,
+    "ports": 8,
+    "setuid": 16,
+    "modules": 1138,
+    "spawn_cpu_us": 1118.5
+   }
+  }
+ ],
+ "summary": [
+  {
+   "metric": "ready_ms",
+   "name": "ours",
+   "median": 2768.9115695000055
+  },
+  {
+   "metric": "ready_ms",
+   "name": "ubuntu",
+   "median": 10730.485980500078,
+   "low": 7940.028955000116,
+   "high": 8063.315106499999,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ready_ms",
+   "name": "debian",
+   "median": 9095.20707850004,
+   "low": 6259.112941000012,
+   "high": 6406.524979999971,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ready_ms",
+   "name": "flatcar",
+   "median": 19437.35530699996,
+   "low": 16490.92139099997,
+   "high": 16778.920990000075,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ready_ms",
+   "name": "coreos",
+   "median": 26693.39655549999,
+   "low": 22988.8134979999,
+   "high": 24047.09817999992,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ready_cpu_ms",
+   "name": "ours",
+   "median": 3575.0
+  },
+  {
+   "metric": "ready_cpu_ms",
+   "name": "ubuntu",
+   "median": 16135.0,
+   "low": 12460.0,
+   "high": 12720.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ready_cpu_ms",
+   "name": "debian",
+   "median": 11730.0,
+   "low": 8055.0,
+   "high": 8190.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ready_cpu_ms",
+   "name": "flatcar",
+   "median": 25310.0,
+   "low": 21450.0,
+   "high": 21815.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ready_cpu_ms",
+   "name": "coreos",
+   "median": 30465.0,
+   "low": 26810.0,
+   "high": 27170.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "system_ms",
+   "name": "ours",
+   "median": 833.2875
+  },
+  {
+   "metric": "system_ms",
+   "name": "ubuntu",
+   "median": 7823.691500000001,
+   "low": 6926.209,
+   "high": 7061.247,
+   "verdict": "worse"
+  },
+  {
+   "metric": "system_ms",
+   "name": "debian",
+   "median": 5021.166,
+   "low": 4143.856,
+   "high": 4232.1795,
+   "verdict": "worse"
+  },
+  {
+   "metric": "system_ms",
+   "name": "flatcar",
+   "median": 14443.0585,
+   "low": 13451.301,
+   "high": 13723.193,
+   "verdict": "worse"
+  },
+  {
+   "metric": "system_ms",
+   "name": "coreos",
+   "median": 21078.3315,
+   "low": 19338.62,
+   "high": 20298.327999999998,
+   "verdict": "worse"
+  },
+  {
+   "metric": "memory_mib",
+   "name": "ours",
+   "median": 201.203125
+  },
+  {
+   "metric": "memory_mib",
+   "name": "ubuntu",
+   "median": 327.193359375,
+   "low": 118.830078125,
+   "high": 129.3125,
+   "verdict": "worse"
+  },
+  {
+   "metric": "memory_mib",
+   "name": "debian",
+   "median": 276.818359375,
+   "low": 66.1953125,
+   "high": 86.67578125,
+   "verdict": "worse"
+  },
+  {
+   "metric": "memory_mib",
+   "name": "flatcar",
+   "median": 404.28515625,
+   "low": 200.443359375,
+   "high": 206.580078125,
+   "verdict": "worse"
+  },
+  {
+   "metric": "memory_mib",
+   "name": "coreos",
+   "median": 458.65234375,
+   "low": 251.31640625,
+   "high": 263.87109375,
+   "verdict": "worse"
+  },
+  {
+   "metric": "processes",
+   "name": "ours",
+   "median": 78.0
+  },
+  {
+   "metric": "processes",
+   "name": "ubuntu",
+   "median": 127.0,
+   "low": 48.0,
+   "high": 50.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "processes",
+   "name": "debian",
+   "median": 119.0,
+   "low": 39.0,
+   "high": 41.5,
+   "verdict": "worse"
+  },
+  {
+   "metric": "processes",
+   "name": "flatcar",
+   "median": 178.5,
+   "low": 98.0,
+   "high": 101.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "processes",
+   "name": "coreos",
+   "median": 160.0,
+   "low": 79.0,
+   "high": 90.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ports",
+   "name": "ours",
+   "median": 0.0
+  },
+  {
+   "metric": "ports",
+   "name": "ubuntu",
+   "median": 8.0,
+   "low": 8.0,
+   "high": 8.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ports",
+   "name": "debian",
+   "median": 8.0,
+   "low": 8.0,
+   "high": 8.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ports",
+   "name": "flatcar",
+   "median": 7.0,
+   "low": 7.0,
+   "high": 7.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "ports",
+   "name": "coreos",
+   "median": 12.0,
+   "low": 12.0,
+   "high": 12.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "setuid",
+   "name": "ours",
+   "median": 0.0
+  },
+  {
+   "metric": "setuid",
+   "name": "ubuntu",
+   "median": 18.0,
+   "low": 18.0,
+   "high": 18.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "setuid",
+   "name": "debian",
+   "median": 16.0,
+   "low": 16.0,
+   "high": 16.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "setuid",
+   "name": "flatcar",
+   "median": 19.0,
+   "low": 19.0,
+   "high": 19.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "setuid",
+   "name": "coreos",
+   "median": 17.0,
+   "low": 17.0,
+   "high": 17.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "modules",
+   "name": "ours",
+   "median": 0.0
+  },
+  {
+   "metric": "modules",
+   "name": "ubuntu",
+   "median": 6903.0,
+   "low": 6903.0,
+   "high": 6903.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "modules",
+   "name": "debian",
+   "median": 1138.0,
+   "low": 1138.0,
+   "high": 1138.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "modules",
+   "name": "flatcar",
+   "median": 958.0,
+   "low": 958.0,
+   "high": 958.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "modules",
+   "name": "coreos",
+   "median": 4788.0,
+   "low": 4788.0,
+   "high": 4788.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "spawn_cpu_us",
+   "name": "ours",
+   "median": 932.0
+  },
+  {
+   "metric": "spawn_cpu_us",
+   "name": "ubuntu",
+   "median": 1149.25,
+   "low": 200.0,
+   "high": 242.00000000000006,
+   "verdict": "worse"
+  },
+  {
+   "metric": "spawn_cpu_us",
+   "name": "debian",
+   "median": 1117.75,
+   "low": 174.49999999999994,
+   "high": 207.25000000000006,
+   "verdict": "worse"
+  },
+  {
+   "metric": "spawn_cpu_us",
+   "name": "flatcar",
+   "median": 1164.0,
+   "low": 227.00000000000006,
+   "high": 253.0,
+   "verdict": "worse"
+  },
+  {
+   "metric": "spawn_cpu_us",
+   "name": "coreos",
+   "median": 1115.75,
+   "low": 162.0,
+   "high": 204.24999999999994,
+   "verdict": "worse"
+  }
+ ],
+ "failures": {
+  "ubuntu": [],
+  "debian": [],
+  "flatcar": [],
+  "coreos": []
+ }
+}

@@ -1,0 +1,7 @@
+{
+ "url": "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2",
+ "bytes": 341835776,
+ "sum": "95353a3ba8480eb3560ccbb6cff82738d9d0fb066cc30fff9ce8d6978468f8cb82d5b935b8f150d3f481f33dba62be6b2236e7a79111e33569762269867a2e42",
+ "published": "Thu, 17 Dec 2026 13:35:45 GMT",
+ "fetched": "2026-12-28T11:37:40.351367+00:00"
+}

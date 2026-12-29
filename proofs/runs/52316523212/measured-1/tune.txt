@@ -1,0 +1,257 @@
+tsa 
+  state Linux version 7.3.11 (baluarte@baluarte) (gcc (GCC) 16.2.1 20260810, GNU ld (GNU Binutils) 2.47) #1 SMP PREEMPT 1970-01-01 ci=lastbus=0 thp_anon=16K,32K,64K:always;2M:inherit tsa=off 
+  state gather_data_sampling: Not affected 
+  state ghostwrite: Not affected 
+  state indirect_target_selection: Not affected 
+  state itlb_multihit: Not affected 
+  state l1tf: Not affected 
+  state mds: Not affected 
+  state meltdown: Not affected 
+  state mmio_stale_data: Not affected 
+  state old_microcode: Not affected 
+  state reg_file_data_sampling: Not affected 
+  state retbleed: Not affected 
+  state spec_rstack_overflow: Vulnerable: Safe RET, no microcode 
+  state spec_store_bypass: Vulnerable 
+  state spectre_v1: Mitigation: usercopy/swapgs barriers and __user pointer sanitization 
+  state spectre_v2: Mitigation: Retpolines; STIBP: disabled; RSB filling; PBRSB-eIBRS: Not affected; BHI: Not affected 
+  state srbds: Not affected 
+  state tsa: Vulnerable 
+  state tsx_async_abort: Not affected 
+  state vmscape: Not affected
+flatcar 
+  state Linux version 6.12.122-flatcar (build@pony-truck.infra.kinvolk.io) (x86_64-cros-linux-gnu-gcc (Gentoo Hardened 15.2.1_p20260214 p5) 15.2.1 20260214, GNU ld (Gentoo 2.46.0 p1) 2.46.0) #1 SMP PREEMPT_DYNAMIC Thu Dec 17 12:26:46 -00 2026 5a6e087a6f42f28c13f6312bfb8c54e09d5aa460d9e3ed6cf0ecb172d5e 
+  state gather_data_sampling: Not affected 
+  state indirect_target_selection: Not affected 
+  state itlb_multihit: Not affected 
+  state l1tf: Not affected 
+  state mds: Not affected 
+  state meltdown: Not affected 
+  state mmio_stale_data: Not affected 
+  state reg_file_data_sampling: Not affected 
+  state retbleed: Not affected 
+  state spec_rstack_overflow: Vulnerable: Safe RET, no microcode 
+  state spec_store_bypass: Vulnerable 
+  state spectre_v1: Mitigation: usercopy/swapgs barriers and __user pointer sanitization 
+  state spectre_v2: Mitigation: Retpolines; STIBP: disabled; RSB filling; PBRSB-eIBRS: Not affected; BHI: Not affected 
+  state srbds: Not affected 
+  state tsa: Vulnerable: Clear CPU buffers attempted, no microcode 
+  state tsx_async_abort: Not affected 
+  state vmscape: Not affected
+v2user 
+  state Linux version 7.3.11 (baluarte@baluarte) (gcc (GCC) 16.2.1 20260810, GNU ld (GNU Binutils) 2.47) #1 SMP PREEMPT 1970-01-01 thp_anon=16K,32K,64K:always;2M:inherit spectre_v2_user=off 
+  state gather_data_sampling: Not affected 
+  state ghostwrite: Not affected 
+  state indirect_target_selection: Not affected 
+  state itlb_multihit: Not affected 
+  state l1tf: Not affected 
+  state mds: Not affected 
+  state meltdown: Not affected 
+  state mmio_stale_data: Not affected 
+  state old_microcode: Not affected 
+  state reg_file_data_sampling: Not affected 
+  state retbleed: Not affected 
+  state spec_rstack_overflow: Vulnerable: Safe RET, no microcode 
+  state spec_store_bypass: Vulnerable 
+  state spectre_v1: Mitigation: usercopy/swapgs barriers and __user pointer sanitization 
+  state spectre_v2: Mitigation: Retpolines; STIBP: disabled; RSB filling; PBRSB-eIBRS: Not affected; BHI: Not affected 
+  state srbds: Not affected 
+  state tsa: Vulnerable: No microcode 
+  state tsx_async_abort: Not affected 
+  state vmscape: Not affected
+base 
+  state Linux version 7.3.11 (baluarte@baluarte) (gcc (GCC) 16.2.1 20260810, GNU ld (GNU Binutils) 2.47) #1 SMP PREEMPT 1970-01-01 to=no pci=lastbus=0 thp_anon=16K,32K,64K:always;2M:inherit 
+  state gather_data_sampling: Not affected 
+  state ghostwrite: Not affected 
+  state indirect_target_selection: Not affected 
+  state itlb_multihit: Not affected 
+  state l1tf: Not affected 
+  state mds: Not affected 
+  state meltdown: Not affected 
+  state mmio_stale_data: Not affected 
+  state old_microcode: Not affected 
+  state reg_file_data_sampling: Not affected 
+  state retbleed: Not affected 
+  state spec_rstack_overflow: Vulnerable: Safe RET, no microcode 
+  state spec_store_bypass: Vulnerable 
+  state spectre_v1: Mitigation: usercopy/swapgs barriers and __user pointer sanitization 
+  state spectre_v2: Mitigation: Retpolines; STIBP: disabled; RSB filling; PBRSB-eIBRS: Not affected; BHI: Not affected 
+  state srbds: Not affected 
+  state tsa: Vulnerable: No microcode 
+  state tsx_async_abort: Not affected 
+  state vmscape: Not affected
+nomit 
+  state Linux version 7.3.11 (baluarte@baluarte) (gcc (GCC) 16.2.1 20260810, GNU ld (GNU Binutils) 2.47) #1 SMP PREEMPT 1970-01-01 us=0 thp_anon=16K,32K,64K:always;2M:inherit mitigations=off 
+  state gather_data_sampling: Not affected 
+  state ghostwrite: Not affected 
+  state indirect_target_selection: Not affected 
+  state itlb_multihit: Not affected 
+  state l1tf: Not affected 
+  state mds: Not affected 
+  state meltdown: Not affected 
+  state mmio_stale_data: Not affected 
+  state old_microcode: Not affected 
+  state reg_file_data_sampling: Not affected 
+  state retbleed: Not affected 
+  state spec_rstack_overflow: Vulnerable 
+  state spec_store_bypass: Vulnerable 
+  state spectre_v1: Vulnerable: __user pointer sanitization and usercopy barriers only; no swapgs barriers 
+  state spectre_v2: Vulnerable; STIBP: disabled; PBRSB-eIBRS: Not affected; BHI: Not affected 
+  state srbds: Not affected 
+  state tsa: Vulnerable 
+  state tsx_async_abort: Not affected 
+  state vmscape: Not affected
+v1 
+  state Linux version 7.3.11 (baluarte@baluarte) (gcc (GCC) 16.2.1 20260810, GNU ld (GNU Binutils) 2.47) #1 SMP PREEMPT 1970-01-01 stbus=0 thp_anon=16K,32K,64K:always;2M:inherit nospectre_v1 
+  state gather_data_sampling: Not affected 
+  state ghostwrite: Not affected 
+  state indirect_target_selection: Not affected 
+  state itlb_multihit: Not affected 
+  state l1tf: Not affected 
+  state mds: Not affected 
+  state meltdown: Not affected 
+  state mmio_stale_data: Not affected 
+  state old_microcode: Not affected 
+  state reg_file_data_sampling: Not affected 
+  state retbleed: Not affected 
+  state spec_rstack_overflow: Vulnerable: Safe RET, no microcode 
+  state spec_store_bypass: Vulnerable 
+  state spectre_v1: Vulnerable: __user pointer sanitization and usercopy barriers only; no swapgs barriers 
+  state spectre_v2: Mitigation: Retpolines; STIBP: disabled; RSB filling; PBRSB-eIBRS: Not affected; BHI: Not affected 
+  state srbds: Not affected 
+  state tsa: Vulnerable: No microcode 
+  state tsx_async_abort: Not affected 
+  state vmscape: Not affected
+srso 
+  state Linux version 7.3.11 (baluarte@baluarte) (gcc (GCC) 16.2.1 20260810, GNU ld (GNU Binutils) 2.47) #1 SMP PREEMPT 1970-01-01 anon=16K,32K,64K:always;2M:inherit spec_rstack_overflow=off 
+  state gather_data_sampling: Not affected 
+  state ghostwrite: Not affected 
+  state indirect_target_selection: Not affected 
+  state itlb_multihit: Not affected 
+  state l1tf: Not affected 
+  state mds: Not affected 
+  state meltdown: Not affected 
+  state mmio_stale_data: Not affected 
+  state old_microcode: Not affected 
+  state reg_file_data_sampling: Not affected 
+  state retbleed: Not affected 
+  state spec_rstack_overflow: Vulnerable: No microcode 
+  state spec_store_bypass: Vulnerable 
+  state spectre_v1: Mitigation: usercopy/swapgs barriers and __user pointer sanitization 
+  state spectre_v2: Mitigation: Retpolines; STIBP: disabled; RSB filling; PBRSB-eIBRS: Not affected; BHI: Not affected 
+  state srbds: Not affected 
+  state tsa: Vulnerable: No microcode 
+  state tsx_async_abort: Not affected 
+  state vmscape: Not affected
+v2 
+  state Linux version 7.3.11 (baluarte@baluarte) (gcc (GCC) 16.2.1 20260810, GNU ld (GNU Binutils) 2.47) #1 SMP PREEMPT 1970-01-01 bus=0 thp_anon=16K,32K,64K:always;2M:inherit spectre_v2=off 
+  state gather_data_sampling: Not affected 
+  state ghostwrite: Not affected 
+  state indirect_target_selection: Not affected 
+  state itlb_multihit: Not affected 
+  state l1tf: Not affected 
+  state mds: Not affected 
+  state meltdown: Not affected 
+  state mmio_stale_data: Not affected 
+  state old_microcode: Not affected 
+  state reg_file_data_sampling: Not affected 
+  state retbleed: Not affected 
+  state spec_rstack_overflow: Vulnerable: Safe RET, no microcode 
+  state spec_store_bypass: Vulnerable 
+  state spectre_v1: Mitigation: usercopy/swapgs barriers and __user pointer sanitization 
+  state spectre_v2: Vulnerable; STIBP: disabled; PBRSB-eIBRS: Not affected; BHI: Not affected 
+  state srbds: Not affected 
+  state tsa: Vulnerable: No microcode 
+  state tsx_async_abort: Not affected 
+  state vmscape: Not affected
+retbleed 
+  state Linux version 7.3.11 (baluarte@baluarte) (gcc (GCC) 16.2.1 20260810, GNU ld (GNU Binutils) 2.47) #1 SMP PREEMPT 1970-01-01 stbus=0 thp_anon=16K,32K,64K:always;2M:inherit retbleed=off 
+  state gather_data_sampling: Not affected 
+  state ghostwrite: Not affected 
+  state indirect_target_selection: Not affected 
+  state itlb_multihit: Not affected 
+  state l1tf: Not affected 
+  state mds: Not affected 
+  state meltdown: Not affected 
+  state mmio_stale_data: Not affected 
+  state old_microcode: Not affected 
+  state reg_file_data_sampling: Not affected 
+  state retbleed: Not affected 
+  state spec_rstack_overflow: Vulnerable: Safe RET, no microcode 
+  state spec_store_bypass: Vulnerable 
+  state spectre_v1: Mitigation: usercopy/swapgs barriers and __user pointer sanitization 
+  state spectre_v2: Mitigation: Retpolines; STIBP: disabled; RSB filling; PBRSB-eIBRS: Not affected; BHI: Not affected 
+  state srbds: Not affected 
+  state tsa: Vulnerable: No microcode 
+  state tsx_async_abort: Not affected 
+  state vmscape: Not affected
+ssb 
+  state Linux version 7.3.11 (baluarte@baluarte) (gcc (GCC) 16.2.1 20260810, GNU ld (GNU Binutils) 2.47) #1 SMP PREEMPT 1970-01-01 n=16K,32K,64K:always;2M:inherit nospec_store_bypass_disable 
+  state gather_data_sampling: Not affected 
+  state ghostwrite: Not affected 
+  state indirect_target_selection: Not affected 
+  state itlb_multihit: Not affected 
+  state l1tf: Not affected 
+  state mds: Not affected 
+  state meltdown: Not affected 
+  state mmio_stale_data: Not affected 
+  state old_microcode: Not affected 
+  state reg_file_data_sampling: Not affected 
+  state retbleed: Not affected 
+  state spec_rstack_overflow: Vulnerable: Safe RET, no microcode 
+  state spec_store_bypass: Vulnerable 
+  state spectre_v1: Mitigation: usercopy/swapgs barriers and __user pointer sanitization 
+  state spectre_v2: Mitigation: Retpolines; STIBP: disabled; RSB filling; PBRSB-eIBRS: Not affected; BHI: Not affected 
+  state srbds: Not affected 
+  state tsa: Vulnerable: No microcode 
+  state tsx_async_abort: Not affected 
+  state vmscape: Not affected
+round 1 {"tsa": {"build_ms": 13206.617, "build_cpu_ms": 23880.0, "half_us": 7795.0, "slow_us": 12314.0}, "flatcar": {"build_ms": 13585.058, "build_cpu_ms": 24602.0, "half_us": 9442.0, "slow_us": 14048.0}, "v2user": {"build_ms": 13311.592, "build_cpu_ms": 24084.0, "half_us": 7812.0, "slow_us": 12211.0}, "base": {"build_ms": 13214.284, "build_cpu_ms": 23918.0, "half_us": 7791.0, "slow_us": 12955.0}, "nomit": {"build_ms": 13173.673, "build_cpu_ms": 23754.0, "half_us": 5749.0, "slow_us": 8360.0}, "v1": {"build_ms": 13399.919, "build_cpu_ms": 24189.0, "half_us": 7902.0, "slow_us": 12552.0}, "srso": {"build_ms": 13310.772, "build_cpu_ms": 24104.000000000004, "half_us": 5792.0, "slow_us": 9627.0}, "v2": {"build_ms": 13502.48, "build_cpu_ms": 24230.0, "half_us": 8699.0, "slow_us": 13154.0}, "retbleed": {"build_ms": 13621.381, "build_cpu_ms": 24533.0, "half_us": 8741.0, "slow_us": 13272.0}, "ssb": {"build_ms": 13557.445, "build_cpu_ms": 24391.0, "half_us": 8085.000000000001, "slow_us": 12613.0}}
+round 2 {"tsa": {"build_ms": 13180.779, "build_cpu_ms": 23914.0, "half_us": 7908.0, "slow_us": 12440.0}, "flatcar": {"build_ms": 13745.86, "build_cpu_ms": 25008.0, "half_us": 10205.0, "slow_us": 14715.0}, "nomit": {"build_ms": 13213.099, "build_cpu_ms": 23782.999999999996, "half_us": 5621.0, "slow_us": 8932.0}, "retbleed": {"build_ms": 13020.972, "build_cpu_ms": 23399.0, "half_us": 8029.999999999999, "slow_us": 12721.0}, "v2": {"build_ms": 13139.707, "build_cpu_ms": 23694.0, "half_us": 7476.0, "slow_us": 11228.0}, "base": {"build_ms": 13097.583, "build_cpu_ms": 23651.0, "half_us": 7713.0, "slow_us": 11607.0}, "v2user": {"build_ms": 12833.522, "build_cpu_ms": 23143.0, "half_us": 7811.0, "slow_us": 11482.0}, "v1": {"build_ms": 13139.886, "build_cpu_ms": 23587.999999999996, "half_us": 7521.0, "slow_us": 12187.0}, "srso": {"build_ms": 12725.839, "build_cpu_ms": 22935.000000000004, "half_us": 5889.0, "slow_us": 9013.0}, "ssb": {"build_ms": 12895.217, "build_cpu_ms": 23254.0, "half_us": 7703.0, "slow_us": 11314.0}}
+round 3 {"v1": {"build_ms": 12792.287, "build_cpu_ms": 23009.999999999996, "half_us": 7578.0, "slow_us": 11484.0}, "base": {"build_ms": 12975.186, "build_cpu_ms": 23363.0, "half_us": 7937.0, "slow_us": 11811.0}, "retbleed": {"build_ms": 12733.696, "build_cpu_ms": 22895.0, "half_us": 7745.0, "slow_us": 11990.0}, "srso": {"build_ms": 12817.552, "build_cpu_ms": 23270.0, "half_us": 6142.0, "slow_us": 9503.0}, "tsa": {"build_ms": 12867.969, "build_cpu_ms": 23256.0, "half_us": 7753.0, "slow_us": 12280.0}, "ssb": {"build_ms": 13299.388, "build_cpu_ms": 23958.0, "half_us": 8539.0, "slow_us": 12844.0}, "v2": {"build_ms": 13318.651, "build_cpu_ms": 24036.0, "half_us": 8447.0, "slow_us": 12482.0}, "v2user": {"build_ms": 13474.413, "build_cpu_ms": 24168.0, "half_us": 7704.0, "slow_us": 11981.0}, "nomit": {"build_ms": 13305.616, "build_cpu_ms": 24058.0, "half_us": 5754.0, "slow_us": 8855.0}, "flatcar": {"build_ms": 13845.907, "build_cpu_ms": 25158.0, "half_us": 8915.0, "slow_us": 14127.0}}
+round 4 {"tsa": {"build_ms": 13481.086, "build_cpu_ms": 24264.0, "half_us": 8352.0, "slow_us": 12615.0}, "ssb": {"build_ms": 13496.31, "build_cpu_ms": 24211.0, "half_us": 8138.0, "slow_us": 13002.0}, "nomit": {"build_ms": 13123.975, "build_cpu_ms": 23674.0, "half_us": 5743.0, "slow_us": 8524.0}, "v2user": {"build_ms": 13316.168, "build_cpu_ms": 23854.0, "half_us": 7941.0, "slow_us": 12838.0}, "flatcar": {"build_ms": 16425.118, "build_cpu_ms": 23969.0, "half_us": 9254.0, "slow_us": 14063.0}, "v1": {"build_ms": 12801.477, "build_cpu_ms": 23128.0, "half_us": 7555.0, "slow_us": 11390.0}, "base": {"build_ms": 12804.803, "build_cpu_ms": 23106.0, "half_us": 7443.0, "slow_us": 11353.0}, "retbleed": {"build_ms": 12850.639, "build_cpu_ms": 23079.0, "half_us": 7687.0, "slow_us": 11379.0}, "srso": {"build_ms": 12730.932, "build_cpu_ms": 22938.0, "half_us": 5602.0, "slow_us": 8138.999999999999}, "v2": {"build_ms": 12988.818, "build_cpu_ms": 23515.0, "half_us": 7701.0, "slow_us": 11866.0}}
+round 5 {"tsa": {"build_ms": 12970.029, "build_cpu_ms": 23347.0, "half_us": 7901.0, "slow_us": 12677.0}, "srso": {"build_ms": 12918.999, "build_cpu_ms": 23372.999999999996, "half_us": 5145.0, "slow_us": 8045.999999999999}, "flatcar": {"build_ms": 13273.84, "build_cpu_ms": 24104.0, "half_us": 8392.0, "slow_us": 13764.0}, "retbleed": {"build_ms": 13069.054, "build_cpu_ms": 23539.0, "half_us": 8289.0, "slow_us": 12773.0}, "v2user": {"build_ms": 13280.303, "build_cpu_ms": 23793.0, "half_us": 7603.0, "slow_us": 10966.0}, "v2": {"build_ms": 13130.984, "build_cpu_ms": 23729.000000000004, "half_us": 8183.0, "slow_us": 12254.0}, "nomit": {"build_ms": 13357.017, "build_cpu_ms": 23997.0, "half_us": 6255.0, "slow_us": 9581.0}, "v1": {"build_ms": 13875.182, "build_cpu_ms": 24912.0, "half_us": 8563.0, "slow_us": 13771.0}, "ssb": {"build_ms": 13735.344, "build_cpu_ms": 24772.000000000004, "half_us": 8962.0, "slow_us": 13178.0}, "base": {"build_ms": 13792.601, "build_cpu_ms": 24887.0, "half_us": 9288.0, "slow_us": 13800.0}}
+round 6 {"ssb": {"build_ms": 13888.062, "build_cpu_ms": 25003.0, "half_us": 9595.0, "slow_us": 14155.0}, "nomit": {"build_ms": 13629.562, "build_cpu_ms": 24525.000000000004, "half_us": 5883.0, "slow_us": 9648.0}, "flatcar": {"build_ms": 13935.296, "build_cpu_ms": 25380.000000000004, "half_us": 9391.0, "slow_us": 14425.0}, "tsa": {"build_ms": 13482.216, "build_cpu_ms": 24283.0, "half_us": 8357.0, "slow_us": 12908.0}, "v2": {"build_ms": 13447.535, "build_cpu_ms": 24182.000000000004, "half_us": 8638.0, "slow_us": 13233.0}, "v1": {"build_ms": 12971.563, "build_cpu_ms": 23293.0, "half_us": 7890.0, "slow_us": 11896.0}, "v2user": {"build_ms": 13034.133, "build_cpu_ms": 23474.0, "half_us": 7803.0, "slow_us": 11850.0}, "retbleed": {"build_ms": 12867.758, "build_cpu_ms": 23250.999999999996, "half_us": 8042.0, "slow_us": 11913.0}, "base": {"build_ms": 12898.008, "build_cpu_ms": 23104.000000000004, "half_us": 7647.0, "slow_us": 12084.0}, "srso": {"build_ms": 12923.932, "build_cpu_ms": 23404.0, "half_us": 5317.0, "slow_us": 8323.0}}
+round 7 {"ssb": {"build_ms": 12982.269, "build_cpu_ms": 23378.999999999996, "half_us": 7437.0, "slow_us": 11377.0}, "base": {"build_ms": 13116.415, "build_cpu_ms": 23460.0, "half_us": 8364.0, "slow_us": 11775.0}, "v1": {"build_ms": 12766.651, "build_cpu_ms": 23148.999999999996, "half_us": 7354.0, "slow_us": 10894.0}, "srso": {"build_ms": 12810.555, "build_cpu_ms": 23160.0, "half_us": 5529.0, "slow_us": 8385.0}, "retbleed": {"build_ms": 12812.138, "build_cpu_ms": 23176.0, "half_us": 7917.0, "slow_us": 12242.0}, "v2user": {"build_ms": 12965.509, "build_cpu_ms": 23400.0, "half_us": 7503.0, "slow_us": 11151.0}, "nomit": {"build_ms": 12900.589, "build_cpu_ms": 23369.0, "half_us": 5578.0, "slow_us": 7312.0}, "flatcar": {"build_ms": 13474.466, "build_cpu_ms": 24505.0, "half_us": 9188.0, "slow_us": 13860.0}, "tsa": {"build_ms": 13121.221, "build_cpu_ms": 23551.000000000004, "half_us": 8570.0, "slow_us": 12272.0}, "v2": {"build_ms": 13051.332, "build_cpu_ms": 23449.0, "half_us": 7465.0, "slow_us": 12270.0}}
+round 8 {"srso": {"build_ms": 12926.014, "build_cpu_ms": 23341.0, "half_us": 5745.0, "slow_us": 9253.0}, "v2": {"build_ms": 12756.35, "build_cpu_ms": 23194.000000000004, "half_us": 7783.0, "slow_us": 12222.0}, "base": {"build_ms": 15990.128, "build_cpu_ms": 23432.0, "half_us": 7380.0, "slow_us": 11623.0}, "tsa": {"build_ms": 13039.716, "build_cpu_ms": 23381.0, "half_us": 7791.0, "slow_us": 12066.0}, "v1": {"build_ms": 13363.857, "build_cpu_ms": 24009.0, "half_us": 8074.0, "slow_us": 12479.0}, "ssb": {"build_ms": 13380.884, "build_cpu_ms": 24025.0, "half_us": 8336.0, "slow_us": 12131.0}, "flatcar": {"build_ms": 13497.445, "build_cpu_ms": 24588.0, "half_us": 9087.0, "slow_us": 13917.0}, "retbleed": {"build_ms": 13014.954, "build_cpu_ms": 23370.0, "half_us": 7312.0, "slow_us": 10906.0}, "v2user": {"build_ms": 13035.502, "build_cpu_ms": 23493.0, "half_us": 7960.0, "slow_us": 11604.0}, "nomit": {"build_ms": 12935.697, "build_cpu_ms": 23389.0, "half_us": 5369.0, "slow_us": 8709.0}}
+round 9 {"base": {"build_ms": 12950.66, "build_cpu_ms": 23198.0, "half_us": 8701.0, "slow_us": 12468.0}, "srso": {"build_ms": 12845.996, "build_cpu_ms": 23203.0, "half_us": 4871.0, "slow_us": 8653.0}, "v2": {"build_ms": 12999.916, "build_cpu_ms": 23519.000000000004, "half_us": 7327.0, "slow_us": 11643.0}, "v2user": {"build_ms": 12787.466, "build_cpu_ms": 23033.0, "half_us": 7553.0, "slow_us": 12272.0}, "retbleed": {"build_ms": 13052.28, "build_cpu_ms": 23586.0, "half_us": 8208.0, "slow_us": 12186.0}, "ssb": {"build_ms": 12946.647, "build_cpu_ms": 23288.999999999996, "half_us": 8571.0, "slow_us": 12051.0}, "nomit": {"build_ms": 12935.333, "build_cpu_ms": 23317.0, "half_us": 5386.0, "slow_us": 8386.0}, "v1": {"build_ms": 13018.046, "build_cpu_ms": 23451.0, "half_us": 7769.0, "slow_us": 12182.0}, "tsa": {"build_ms": 13058.099, "build_cpu_ms": 23563.0, "half_us": 8549.0, "slow_us": 13010.0}, "flatcar": {"build_ms": 13353.288, "build_cpu_ms": 24264.0, "half_us": 9657.0, "slow_us": 14359.0}}
+build_ms      base                13098
+build_ms      nomit               13174       -436 ..      +330  tie
+build_ms      srso                12846       -874 ..       +26  tie
+build_ms      retbleed            13015       -724 ..      +102  tie
+build_ms      v2                  13131       -662 ..      +343  tie
+build_ms      v2user              13036       -512 ..      +499  tie
+build_ms      tsa                 13121       -823 ..      +584  tie
+build_ms      ssb                 13381       -202 ..      +692  tie
+build_ms      v1                  13018       -350 ..       +83  tie
+build_ms      flatcar             13585       -519 ..     +1037  tie
+build_cpu_ms  base                23432
+build_cpu_ms  nomit               23754       -164 ..      +695  tie
+build_cpu_ms  srso                23270       -716 ..      +186  tie
+build_cpu_ms  retbleed            23370       -468 ..      +388  tie
+build_cpu_ms  v2                  23694       -238 ..      +673  tie
+build_cpu_ms  v2user              23493       -508 ..      +748  tie
+build_cpu_ms  tsa                 23563       -107 ..     +1158  tie
+build_cpu_ms  ssb                 24025       -115 ..     +1105  tie
+build_cpu_ms  v1                  23451       -311 ..      +271  tie
+build_cpu_ms  flatcar             24588       +684 ..     +1795  worse
+half_us       base                 7791
+half_us       nomit                5743      -3033 ..     -1764  better
+half_us       srso                 5602      -3830 ..     -1795  better
+half_us       retbleed             8030       -493 ..      +395  tie
+half_us       v2                   7783      -1105 ..      +908  tie
+half_us       v2user               7803      -1148 ..      +498  tie
+half_us       tsa                  7908       -184 ..      +710  tie
+half_us       ssb                  8336       -326 ..      +956  tie
+half_us       v1                   7769       -932 ..      +243  tie
+half_us       flatcar              9254       +824 ..     +1811  worse
+slow_us       base                11811
+slow_us       nomit                8709      -4463 ..     -2675  better
+slow_us       srso                 8653      -3815 ..     -2370  better
+slow_us       retbleed            12186       -717 ..      +467  tie
+slow_us       v2                  12254       -825 ..      +671  tie
+slow_us       v2user              11850       -744 ..      +170  tie
+slow_us       tsa                 12440       -641 ..      +833  tie
+slow_us       ssb                 12613       -417 ..     +1649  tie
+slow_us       v1                  12182       -403 ..      +580  tie
+slow_us       flatcar             14063      +1093 ..     +2710  worse

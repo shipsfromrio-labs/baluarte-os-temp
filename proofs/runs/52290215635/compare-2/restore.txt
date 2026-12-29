@@ -1,0 +1,6 @@
+boot to first command: 2938 ms
+state without memory: 4480 KiB
+clone to first command: median 309 ms, 294 to 407
+memory of one more clone: 106 MiB
+clones with the same random bytes as another: 0
+clock of a clone, at worst: 9 ms wrong

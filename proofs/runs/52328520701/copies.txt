@@ -1,0 +1,12 @@
+ext4
+ms                  copy    at worst    git status
+worktree          1314.0      1359.1         193.9
+cp                1941.7      1985.2         670.4
+overlay              2.6         9.1         119.1
+btrfs
+ms                  copy    at worst    git status
+worktree          2921.3      3080.0         182.0
+cp                2866.4      2919.5        4344.6
+overlay              2.3         2.6         151.0
+snapshot             3.1         6.4         152.2
+

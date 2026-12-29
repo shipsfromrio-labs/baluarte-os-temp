@@ -1,0 +1,11 @@
+CPU(s):                                  4
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+CPU(s) scaling MHz:                      130%
+7.0.0-1020-azure
+71ad9726be16ba66d985117aa9840291d3955a53a41530ba5cd8a3c3c9eacd78  kernels/dbg/vmlinuz
+574b8bc3c15bd5087e228265cb01a34ebc167166ad58b545a3babb5c6ccafb47  kernels/dbg1000/vmlinuz
+8adfe12c3387063e082ef4b10fb32b02c8bd9b74833e2b915636e9c08fe4ace1  kernels/full/vmlinuz
+dc8c11f052c2efa5ce0df711b3ca5d30852b2eb4cee55cdf756f342c70014d9e  kernels/full500/vmlinuz
+4e6494d3b7c4122811fe78ba65fb867a3f377225f126c057881ba7b476654f40  kernels/k612/vmlinuz
+93e61e3a945167e10ae0cde58bdc898e528a4e0fdb82873bddff5d8f8c122ba1  kernels/lazy500/vmlinuz
+a02cdafa9a0d95ca7a42d3ce641dc87c179a7a8371f89a6a1f149d1a12ad4e77  kernels/main/vmlinuz

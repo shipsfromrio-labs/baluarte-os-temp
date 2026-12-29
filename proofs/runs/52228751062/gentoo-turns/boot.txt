@@ -1,0 +1,30 @@
+== arch
+running: ready in 2381 ms, 2710 ms of CPU
+systemd got ready in 44 ms
+one process got 0.96 of a CPU against eight, and 0.85 against eight that start commands
+ports 0
+setuid 0
+modules 0
+7.3.11
+
+
+== debian
+running: ready in 2311 ms, 2650 ms of CPU
+systemd got ready in 31 ms
+one process got 0.94 of a CPU against eight, and 0.85 against eight that start commands
+ports 0
+setuid 0
+modules 0
+7.3.11
+
+
+== gentoo
+running: ready in 2305 ms, 2640 ms of CPU
+systemd got ready in 26 ms
+one process got 0.97 of a CPU against eight, and 0.85 against eight that start commands
+ports 0
+setuid 0
+modules 0
+7.3.11
+
+
