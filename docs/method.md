@@ -25,6 +25,21 @@ Start one with the workflow `experiment` and the name of the plan. To judge the 
 
     python3 bench/judge.py bench/plans/<plan>.toml <folder with the artifacts of the run>
 
+## What the comparison with the rivals does not say
+
+- **boot** ends when the system says that it has finished starting, with the image as it is published. Ours sets up no
+  network and the rivals do. How much of the distance that explains was not measured.
+- **memory** is read three seconds after that moment.
+- **toolcall** has two rows, the middle command and the slowest 1%. The kernel was tuned with this very load, one busy
+  neighbour on two CPUs, and nobody has measured another one.
+- **spawn** starts each system's own `true` and `bash`, so it times those programs too.
+- **size** is the file we download from each rival, and Debian also publishes a smaller one.
+- The times of CPU come from each guest. `spawn_stolen_us` and `build_stolen_ms` say how much the host kept from it,
+  which our kernel takes off and Debian's leaves in.
+- An interval that holds zero means that this run did not tell the two apart. It does not mean that they are the same.
+- A run compares many numbers and corrects for none of that. An interval that ends near zero is weak evidence.
+- CachyOS is on the scoreboard and not in the usual run, because its image has to be made first.
+
 ## What has to be measured again
 
 The account that held the public runs was suspended on 2026-12-28, and their links are dead. Until a new run replaces

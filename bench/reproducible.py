@@ -1,7 +1,10 @@
 """Counts the packages of an image that others built again, byte for byte. Usage: reproducible.py <system.manifest>
 
-Arch publishes packages, and rebuilders make them again from the same sources and compare. This asks one of them
-about the very versions in the image. A version that nobody finished building counts as not reproduced.
+Arch publishes packages, and rebuilders make them again from the same sources and compare. This asks them, one after
+the other, about the very versions in the image. Arch's own forgets a version on the day that Arch has a newer one, and
+the image keeps the versions of its snapshot. So the next one is asked about what the ones before do not know, and only
+about that: other bytes stay other bytes, whoever comes next. A version that nobody finished building counts as not
+reproduced.
 
 Exit code: 0 with an answer, however bad, and 3 when no rebuilder gives one.
 """
@@ -46,20 +49,30 @@ def fetch(rebuilder):
 
 def main(manifest):
     packages = {item["name"]: item["version"] for item in json.loads(manifest.read_text())["packages"]}
+    found, left = {state: [] for state in STATES}, packages
+    answered = False
     for rebuilder in REBUILDERS:
+        if not left:
+            break
         try:
-            found = judge(packages, fetch(rebuilder))
+            answer = judge(left, fetch(rebuilder))
         except (OSError, ValueError, KeyError, TypeError, Unknown) as error:
             print(f"{rebuilder} gives no answer: {type(error).__name__}: {error}")
             continue
-        print(f"asked {rebuilder}")
-        for state, title in STATES.items():
-            names = "" if state == "GOOD" else " ".join(["", *found[state]])
-            print(f"{title}: {len(found[state])}{names}")
-        print(f"reproducible {100 * len(found['GOOD']) / len(packages):.1f}")
-        return 0
-    print("UNKNOWN: no rebuilder answered")
-    return 3
+        answered = True
+        print(f"asked {rebuilder} about {len(left)}: {len(answer['GOOD'])} the same, {len(answer['BAD'])} other")
+        found["GOOD"] += answer["GOOD"]
+        found["BAD"] += answer["BAD"]
+        left = {name: packages[name] for name in answer["UNKWN"]}
+    if not answered:
+        print("UNKNOWN: no rebuilder answered")
+        return 3
+    found["UNKWN"] = list(left)
+    for state, title in STATES.items():
+        names = "" if state == "GOOD" else " ".join(["", *found[state]])
+        print(f"{title}: {len(found[state])}{names}")
+    print(f"reproducible {100 * len(found['GOOD']) / len(packages):.1f}")
+    return 0
 
 
 if __name__ == "__main__":

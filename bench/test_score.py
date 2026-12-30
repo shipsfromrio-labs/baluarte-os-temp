@@ -43,10 +43,10 @@ class Score(unittest.TestCase):
         self.assertEqual(results[0]["rivals"]["other"], {"is": 9000, "from": 90, "to": 6000})
         self.assertTrue(all(result["run"] == "https://example.org/1" for result in results))
 
-    def test_a_tie_is_called_one(self):
+    def test_what_was_not_told_apart_says_so(self):
         lines = score.markdown(self.rows).splitlines()
-        self.assertIn("a tie", next(line for line in lines if "short process" in line))
-        self.assertNotIn("a tie", next(line for line in lines if "Memory" in line))
+        self.assertIn("not told apart", next(line for line in lines if "short process" in line))
+        self.assertNotIn("not told apart", next(line for line in lines if "Memory" in line))
 
 
 if __name__ == "__main__":

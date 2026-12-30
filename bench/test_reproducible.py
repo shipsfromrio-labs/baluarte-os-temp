@@ -32,7 +32,7 @@ class Reproducible(unittest.TestCase):
 
     def test_what_nobody_built_lowers_the_number(self):
         rebuilt = [*PADDING, package("a", "1-1", "GOOD"), package("b", "1-1", "UNKWN")]
-        code, output = run({"a": "1-1", "b": "1-1"}, [rebuilt])
+        code, output = run({"a": "1-1", "b": "1-1"}, [rebuilt, PADDING])
         self.assertEqual(code, 0)
         self.assertIn("reproducible 50.0", output)
         self.assertIn("Not built again yet: 1 b", output)
@@ -43,6 +43,22 @@ class Reproducible(unittest.TestCase):
             code, output = run({"a": "1-1"}, [first, rebuilt])
             self.assertEqual(code, 0)
             self.assertIn(f"asked {reproducible.REBUILDERS[1]}", output)
+
+    def test_the_next_one_answers_only_for_what_the_first_does_not_know(self):
+        first = [*PADDING, package("a", "1-2", "GOOD"), package("b", "1-1", "BAD"), package("c", "1-1", "GOOD")]
+        second = [*PADDING, package("a", "1-1", "GOOD"), package("b", "1-1", "GOOD"), package("c", "1-1", "BAD")]
+        code, output = run({"a": "1-1", "b": "1-1", "c": "1-1", "d": "1-1"}, [first, second])
+        self.assertEqual(code, 0)
+        self.assertIn("The same bytes: 2\n", output)
+        self.assertIn("Other bytes: 1 b\n", output)
+        self.assertIn("Not built again yet: 1 d\n", output)
+        self.assertIn("reproducible 50.0", output)
+
+    def test_what_the_first_said_stands_when_the_next_fails(self):
+        first = [*PADDING, package("a", "1-1", "GOOD")]
+        code, output = run({"a": "1-1", "b": "1-1"}, [first, OSError("502")])
+        self.assertEqual(code, 0)
+        self.assertIn("reproducible 50.0", output)
 
     def test_no_answer_is_never_a_number(self):
         code, output = run({"a": "1-1"}, [OSError("502"), [*PADDING, package("a", "1-1", "a new word")]])
