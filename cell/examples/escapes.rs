@@ -430,6 +430,14 @@ fn poke(words: &[&str]) -> io::Result<()> {
                 Some(name) => UnixStream::connect_addr(&SocketAddr::from_abstract_name(name)?).map(drop),
                 None => UnixStream::connect(name).map(drop),
             },
+            ["icmp"] => {
+                let open = |family, protocol| {
+                    check(libc::socket(family, libc::SOCK_DGRAM | libc::SOCK_CLOEXEC, protocol).into())
+                };
+                open(libc::AF_INET, libc::IPPROTO_ICMP)
+                    .or_else(|_| open(libc::AF_INET6, libc::IPPROTO_ICMPV6))
+                    .map(drop)
+            }
             ["vsock"] => check(libc::socket(libc::AF_VSOCK, libc::SOCK_STREAM, 0).into()).map(drop),
             ["ptrace", pid] => {
                 let pid: libc::pid_t = pid.parse().unwrap();

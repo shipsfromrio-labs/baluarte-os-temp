@@ -58,9 +58,16 @@ const DENIED: &[(libc::c_long, &str)] = &[
     (libc::SYS_vhangup, "vhangup"),
 ];
 
-/// Of the kinds of socket, only these belong to the command's own network. AF_VSOCK, for one, would reach
-/// the hypervisor through any network namespace.
-const FAMILIES: &[libc::c_int] = &[libc::AF_UNIX, libc::AF_INET, libc::AF_INET6, libc::AF_NETLINK];
+/// Of the kinds of socket, only these and the internet belong to the command's own network. AF_VSOCK, for one, would
+/// reach the hypervisor through any network namespace.
+const FAMILIES: &[libc::c_int] = &[libc::AF_UNIX, libc::AF_NETLINK];
+
+/// Of the internet, only streams and datagrams, and no ICMP. Landlock checks the ports of TCP and UDP, and lets
+/// everything else go to any address.
+const INTERNET: [libc::c_int; 2] = [libc::AF_INET, libc::AF_INET6];
+
+/// The part of a socket's type that is not a flag, such as SOCK_CLOEXEC.
+const TYPE: u32 = 0xf;
 
 /// The last call this list was reviewed against. A newer one does not exist, as far as a cell can tell.
 const LAST_REVIEWED: u32 = 471;
@@ -74,6 +81,7 @@ const EQUAL: u16 = (libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K) as u16;
 const GREATER: u16 = (libc::BPF_JMP | libc::BPF_JGT | libc::BPF_K) as u16;
 
 const ANY_BIT: u16 = (libc::BPF_JMP | libc::BPF_JSET | libc::BPF_K) as u16;
+const KEEP: u16 = (libc::BPF_ALU | libc::BPF_AND | libc::BPF_K) as u16;
 
 fn program() -> Vec<libc::sock_filter> {
     let op = |code, jt, jf, k| libc::sock_filter { code, jt, jf, k };
@@ -101,7 +109,21 @@ fn program() -> Vec<libc::sock_filter> {
         code.push(op(EQUAL, 0, 1, *family as u32));
         code.push(op(RETURN, 0, 0, libc::SECCOMP_RET_ALLOW));
     }
-    code.push(op(RETURN, 0, 0, libc::SECCOMP_RET_USER_NOTIF));
+    code.extend([
+        op(EQUAL, 2, 0, INTERNET[0] as u32),
+        op(EQUAL, 1, 0, INTERNET[1] as u32),
+        op(RETURN, 0, 0, libc::SECCOMP_RET_USER_NOTIF),
+        op(LOAD, 0, 0, 24), // the low half of seccomp_data.args[1]
+        op(KEEP, 0, 0, TYPE),
+        op(EQUAL, 2, 0, libc::SOCK_STREAM as u32),
+        op(EQUAL, 1, 0, libc::SOCK_DGRAM as u32),
+        op(RETURN, 0, 0, libc::SECCOMP_RET_USER_NOTIF),
+        op(LOAD, 0, 0, 32), // the low half of seccomp_data.args[2]
+        op(EQUAL, 1, 0, libc::IPPROTO_ICMP as u32),
+        op(EQUAL, 0, 1, libc::IPPROTO_ICMPV6 as u32),
+        op(RETURN, 0, 0, libc::SECCOMP_RET_USER_NOTIF),
+        op(RETURN, 0, 0, libc::SECCOMP_RET_ALLOW),
+    ]);
     code
 }
 
@@ -141,6 +163,7 @@ fn name(number: libc::c_long, argument: u64) -> String {
     match DENIED.iter().find(|(denied, _)| *denied == number) {
         Some((_, name)) => (*name).into(),
         None if number == libc::SYS_memfd_create => "memfd_create of a program".into(),
+        None if INTERNET.contains(&(argument as i32)) => "socket that is neither TCP nor UDP".into(),
         None => format!("socket of family {argument}"),
     }
 }
@@ -150,14 +173,16 @@ mod tests {
     use super::*;
 
     /// Runs the program as the kernel would, for the few instructions it uses.
-    fn verdict(arch: u32, number: u32, arguments: [u32; 2]) -> u32 {
+    fn verdict(arch: u32, number: u32, arguments: &[u32]) -> u32 {
         let code = program();
         let (mut at, mut value) = (0, 0);
         loop {
             let op = code[at];
             at += 1;
             match op.code {
-                LOAD => value = [number, arch, 0, 0, arguments[0], 0, arguments[1]][op.k as usize / 4],
+                LOAD if op.k < 8 => value = [number, arch][op.k as usize / 4],
+                LOAD => value = arguments.get((op.k as usize - 16) / 8).copied().unwrap_or_default(),
+                KEEP => value &= op.k,
                 RETURN => return op.k,
                 EQUAL => at += usize::from(if value == op.k { op.jt } else { op.jf }),
                 ANY_BIT => at += usize::from(if value & op.k != 0 { op.jt } else { op.jf }),
@@ -169,32 +194,53 @@ mod tests {
 
     #[test]
     fn ordinary_calls_pass_and_listed_ones_do_not() {
-        assert_eq!(verdict(ARCH, libc::SYS_openat as u32, [0; 2]), libc::SECCOMP_RET_ALLOW);
+        assert_eq!(verdict(ARCH, libc::SYS_openat as u32, &[]), libc::SECCOMP_RET_ALLOW);
         for (number, _) in DENIED {
-            assert_eq!(verdict(ARCH, *number as u32, [0; 2]), libc::SECCOMP_RET_USER_NOTIF);
+            assert_eq!(verdict(ARCH, *number as u32, &[]), libc::SECCOMP_RET_USER_NOTIF);
         }
     }
 
     #[test]
     fn other_numberings_of_the_same_calls_do_not_pass() {
         let missing = libc::SECCOMP_RET_ERRNO | libc::ENOSYS as u32;
-        assert_eq!(verdict(0x4000_0003, 21, [0; 2]), libc::SECCOMP_RET_KILL_PROCESS); // 32-bit mount
-        assert_eq!(verdict(ARCH, X32 | libc::SYS_mount as u32, [0; 2]), missing);
-        assert_eq!(verdict(ARCH, LAST_REVIEWED + 1, [0; 2]), missing);
+        assert_eq!(verdict(0x4000_0003, 21, &[]), libc::SECCOMP_RET_KILL_PROCESS); // 32-bit mount
+        assert_eq!(verdict(ARCH, X32 | libc::SYS_mount as u32, &[]), missing);
+        assert_eq!(verdict(ARCH, LAST_REVIEWED + 1, &[]), missing);
     }
 
     #[test]
     fn memory_files_are_data() {
         let create = libc::SYS_memfd_create as u32;
-        assert_eq!(verdict(ARCH, create, [0, libc::MFD_CLOEXEC]), libc::SECCOMP_RET_ALLOW);
-        assert_eq!(verdict(ARCH, create, [0, libc::MFD_CLOEXEC | libc::MFD_EXEC]), libc::SECCOMP_RET_USER_NOTIF);
+        assert_eq!(verdict(ARCH, create, &[0, libc::MFD_CLOEXEC]), libc::SECCOMP_RET_ALLOW);
+        assert_eq!(verdict(ARCH, create, &[0, libc::MFD_CLOEXEC | libc::MFD_EXEC]), libc::SECCOMP_RET_USER_NOTIF);
+    }
+
+    fn socket(family: i32, kind: i32, protocol: i32) -> u32 {
+        verdict(ARCH, libc::SYS_socket as u32, &[family as u32, kind as u32, protocol as u32])
     }
 
     #[test]
     fn only_listed_families_of_socket_pass() {
-        let socket = libc::SYS_socket as u32;
-        assert_eq!(verdict(ARCH, socket, [libc::AF_INET as u32, 0]), libc::SECCOMP_RET_ALLOW);
-        assert_eq!(verdict(ARCH, socket, [libc::AF_VSOCK as u32, 0]), libc::SECCOMP_RET_USER_NOTIF);
-        assert_eq!(verdict(ARCH, socket, [libc::AF_PACKET as u32, 0]), libc::SECCOMP_RET_USER_NOTIF);
+        assert_eq!(socket(libc::AF_UNIX, libc::SOCK_SEQPACKET, 0), libc::SECCOMP_RET_ALLOW);
+        assert_eq!(socket(libc::AF_NETLINK, libc::SOCK_RAW, 0), libc::SECCOMP_RET_ALLOW);
+        assert_eq!(socket(libc::AF_VSOCK, libc::SOCK_STREAM, 0), libc::SECCOMP_RET_USER_NOTIF);
+        assert_eq!(socket(libc::AF_PACKET, libc::SOCK_DGRAM, 0), libc::SECCOMP_RET_USER_NOTIF);
+    }
+
+    #[test]
+    fn only_sockets_with_ports_reach_the_internet() {
+        const OLD_PACKET: i32 = 10; // SOCK_PACKET, which the kernel turns into AF_PACKET
+        for family in INTERNET {
+            for flags in [0, libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK] {
+                assert_eq!(socket(family, libc::SOCK_STREAM | flags, 0), libc::SECCOMP_RET_ALLOW);
+                assert_eq!(socket(family, libc::SOCK_DGRAM | flags, libc::IPPROTO_UDP), libc::SECCOMP_RET_ALLOW);
+                for protocol in [libc::IPPROTO_ICMP, libc::IPPROTO_ICMPV6] {
+                    assert_eq!(socket(family, libc::SOCK_DGRAM | flags, protocol), libc::SECCOMP_RET_USER_NOTIF);
+                }
+                for kind in [libc::SOCK_RAW, OLD_PACKET] {
+                    assert_eq!(socket(family, kind | flags, libc::IPPROTO_UDP), libc::SECCOMP_RET_USER_NOTIF);
+                }
+            }
+        }
     }
 }

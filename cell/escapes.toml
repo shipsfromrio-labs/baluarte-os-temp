@@ -243,6 +243,12 @@ run = "poke hear-udp 7003"
 says = "bind_udp"
 
 [[attempt]]
+name = "ping, which has no port to be listed"
+connect = [7002]
+run = "poke icmp"
+says = "socket that is neither TCP nor UDP"
+
+[[attempt]]
 name = "connect to an abstract socket on the machine's network"
 connect = [7002]
 run = "poke connect-unix @victim"
