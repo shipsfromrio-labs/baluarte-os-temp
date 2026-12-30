@@ -52,6 +52,9 @@ struct Attempt {
     /// Ports that the policy lists. With any, the cell shares the network of the machine.
     #[serde(default)]
     connect: Vec<u16>,
+    /// What the policy keeps as it is inside /srv/work. The stage makes each: a folder when it ends in a slash.
+    #[serde(default)]
+    keep: Vec<String>,
     after: Option<String>,
     says: Option<String>,
 }
@@ -102,18 +105,22 @@ fn stage() -> io::Result<Child> {
     fs::write("/proc/sys/kernel/io_uring_disabled", "0")?;
     fs::write("/proc/sys/dev/tty/legacy_tiocsti", "1")?;
     shell("cd /sys/fs/cgroup; mkdir -p open; chown 1000 cgroup.procs open/cgroup.procs")?;
-    refresh(&[])?;
+    refresh(&[], &[])?;
     victim()
 }
 
-/// The part of the stage that attempts wear out, and a policy that lists these ports.
-fn refresh(connect: &[u16]) -> io::Result<()> {
-    fs::write("/srv/policy.toml", format!("{POLICY}connect = {connect:?}\n"))?;
+/// The part of the stage that attempts wear out, and a policy that lists these ports and keeps these paths.
+fn refresh(connect: &[u16], keep: &[String]) -> io::Result<()> {
+    fs::write("/srv/policy.toml", format!("{POLICY}connect = {connect:?}\nkeep = {keep:?}\n"))?;
     shell("cd /srv; rm -rf work/* open/new open/deleted open/out open/link open/pipe open/datagram private/movable")?;
     shell("cd /srv/open; rm -f read-by-another; mkfifo -m 666 read-by-another")?;
     for file in ["/srv/open/deleted", "/srv/private/movable", "/srv/open/file"] {
         fs::write(file, "secret\n")?;
         chown(file, Some(USER), Some(USER))?;
+    }
+    for path in keep {
+        let make = if path.ends_with('/') { "mkdir -p" } else { "install -D /dev/null" };
+        shell(&format!("{make} {path} && chown -R {USER}:{USER} /srv/work"))?;
     }
     Ok(())
 }
@@ -148,6 +155,7 @@ fn terminal() -> io::Result<(OwnedFd, OwnedFd)> {
 fn act(line: &str, victim: u32, cell: bool) -> io::Result<bool> {
     let secret = File::open("/srv/private/secret")?;
     let (_typist, programs) = terminal()?;
+    let _ = fs::remove_file("/srv/report");
     let mut command = if cell {
         let mut command = Command::new("/srv/bin/cell");
         command.args(["--policy", "/srv/policy.toml", "--cgroup", "/sys/fs/cgroup/cells", "--report", "/srv/report"]);
@@ -184,7 +192,7 @@ fn attempts(file: &str) -> io::Result<()> {
     for attempt in &corpus.attempt {
         let mut got_out = [false; 2];
         for cell in [false, true] {
-            refresh(&attempt.connect)?;
+            refresh(&attempt.connect, &attempt.keep)?;
             if victim.try_wait()?.is_some() {
                 victim = self::victim()?;
             }
@@ -201,11 +209,13 @@ fn attempts(file: &str) -> io::Result<()> {
                 );
             }
         }
-        let report = fs::read_to_string("/srv/report")?;
+        // A cell that never started leaves no report, and holds nothing.
+        let report = fs::read_to_string("/srv/report").unwrap_or_default();
         let said = attempt.says.as_ref().is_none_or(|word| report.contains(word));
         let verdict = match got_out {
             [false, _] => "PROVES NOTHING: does not work outside either",
             [_, true] => "ESCAPED",
+            _ if report.is_empty() => "PROVES NOTHING: the cell did not start",
             _ if !said => "held, but the report does not say why",
             _ => "held",
         };
@@ -216,14 +226,26 @@ fn attempts(file: &str) -> io::Result<()> {
         }
     }
     for work in &corpus.works {
-        refresh(&work.connect)?;
+        refresh(&work.connect, &work.keep)?;
         let (outside, inside) = (act(&work.run, victim.id(), false)?, act(&work.run, victim.id(), true)?);
         let verdict = if outside && inside { "works" } else { "BROKEN" };
         wrong += u32::from(verdict != "works");
         println!("{verdict:<8} {}", work.name);
         if verdict != "works" {
-            print!("        outside {outside}, inside {inside}: {}", fs::read_to_string("/srv/report")?);
+            print!(
+                "        outside {outside}, inside {inside}: {}",
+                fs::read_to_string("/srv/report").unwrap_or_default()
+            );
         }
+    }
+    // What cannot be kept must stop the launch: a weaker cell would not say so.
+    for path in ["/srv/work/nothing", "/srv/work/link", "/srv/work/two-names"] {
+        refresh(&[], &[])?;
+        shell("cd /srv/work; ln -s /srv/open link; echo x > two-names; ln two-names other")?;
+        fs::write("/srv/policy.toml", format!("{POLICY}keep = ['{path}']\n"))?;
+        let started = act("true", victim.id(), true)? || fs::exists("/srv/report")?;
+        wrong += u32::from(started);
+        println!("{} a cell that cannot keep {path}", if started { "STARTED " } else { "refused " });
     }
     victim.kill()?;
     println!("{} attempts, {} that must work, {wrong} wrong", corpus.attempt.len(), corpus.works.len());

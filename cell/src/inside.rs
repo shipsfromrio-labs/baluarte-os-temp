@@ -5,6 +5,7 @@ use std::ffi::CString;
 use std::fs;
 use std::io;
 use std::os::fd::{AsRawFd, OwnedFd};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::ptr;
 
@@ -83,6 +84,10 @@ fn shown_as(path: &Path) -> String {
     format!("showing {}", path.display())
 }
 
+fn as_it_is(path: &Path) -> String {
+    format!("keeping {}", path.display())
+}
+
 /// Builds what the command sees: the system read-only, the policy's folders on top, and nothing in the
 /// places where secrets and sockets live. Landlock then decides what may be opened.
 fn view(policy: &Policy) -> Step<()> {
@@ -128,6 +133,19 @@ fn view(policy: &Policy) -> Step<()> {
         let runs = policy.execute.iter().any(|folder| path.starts_with(folder) || folder.starts_with(path));
         let set = libc::MOUNT_ATTR_NODEV | if runs { 0 } else { libc::MOUNT_ATTR_NOEXEC };
         sys::set_mount(path, set, libc::MOUNT_ATTR_RDONLY).explain(&shown_as(path))?;
+    }
+    // A mount cannot be renamed or deleted from inside. A copy of a mount has its attributes, set just above.
+    for path in policy.held() {
+        // A link leads to what the policy does not name, and another name of the same file could still be written to.
+        let found = fs::symlink_metadata(path).explain(&as_it_is(path))?;
+        if found.is_symlink() || (found.is_file() && found.nlink() > 1) {
+            return Err(format!("{}: it is a link", as_it_is(path)));
+        }
+        let clone = sys::clone_mount(path).explain(&as_it_is(path))?;
+        sys::attach_mount(&clone, path).explain(&as_it_is(path))?;
+    }
+    for path in &policy.keep {
+        sys::set_mount(path, libc::MOUNT_ATTR_RDONLY, 0).explain(&as_it_is(path))?;
     }
     Ok(())
 }
