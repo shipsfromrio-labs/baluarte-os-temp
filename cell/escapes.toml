@@ -397,9 +397,13 @@ says = '"timed_out":true'
 name = "write and read back"
 run = "echo hello > file && test \"$(cat file)\" = hello && mkdir -p a/b && mv file a/b && rm -r a"
 
+# What the policy lets the command write is mounted `noexec`, so `test -x` would say no. Only the mode counts here.
 [[works]]
 name = "make a script a program, and a folder that all may write"
-run = "echo true > script && chmod 755 script && test -x script && mkdir shared && chmod 1777 shared && test -k shared"
+run = '''
+rm -rf shared && echo true > script && chmod 755 script && mkdir shared && chmod 1777 shared &&
+test "$(echo $(stat -c %a script shared))" = "755 1777"
+'''
 
 [[works]]
 name = "pipes, null device and scratch folders"
