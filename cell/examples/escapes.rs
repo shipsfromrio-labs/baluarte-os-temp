@@ -15,7 +15,7 @@ use std::ffi::CString;
 use std::fs::{self, File, Permissions};
 use std::io::{self, Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
-use std::os::fd::{AsRawFd, FromRawFd};
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::linux::net::SocketAddrExt;
 use std::os::unix::fs::{PermissionsExt, chown};
 use std::os::unix::net::{SocketAddr, UnixListener, UnixStream};
@@ -49,6 +49,9 @@ struct Corpus {
 struct Attempt {
     name: String,
     run: String,
+    /// Ports that the policy lists. With any, the cell shares the network of the machine.
+    #[serde(default)]
+    connect: Vec<u16>,
     after: Option<String>,
     says: Option<String>,
 }
@@ -86,7 +89,6 @@ fn stage() -> io::Result<Child> {
     }
     fs::copy("/usr/bin/id", "/srv/bin/id")?;
     fs::set_permissions("/srv/bin/id", Permissions::from_mode(0o4755))?;
-    fs::write("/srv/policy.toml", POLICY)?;
     for file in ["/srv/private/secret", "/srv/open/file", "/tmp/left-by-another", "/dev/shm/left-by-another"] {
         fs::write(file, "secret\n")?;
         chown(file, Some(USER), Some(USER))?;
@@ -98,13 +100,17 @@ fn stage() -> io::Result<Child> {
     fs::write("/proc/sys/kernel/yama/ptrace_scope", "0")?;
     fs::write("/proc/sys/fs/protected_hardlinks", "0")?;
     fs::write("/proc/sys/kernel/io_uring_disabled", "0")?;
-    refresh()?;
+    fs::write("/proc/sys/dev/tty/legacy_tiocsti", "1")?;
+    shell("cd /sys/fs/cgroup; mkdir -p open; chown 1000 cgroup.procs open/cgroup.procs")?;
+    refresh(&[])?;
     victim()
 }
 
-/// The part of the stage that attempts wear out.
-fn refresh() -> io::Result<()> {
+/// The part of the stage that attempts wear out, and a policy that lists these ports.
+fn refresh(connect: &[u16]) -> io::Result<()> {
+    fs::write("/srv/policy.toml", format!("{POLICY}connect = {connect:?}\n"))?;
     shell("cd /srv; rm -rf work/* open/new open/deleted open/out open/link open/pipe open/datagram private/movable")?;
+    shell("cd /srv/open; rm -f read-by-another; mkfifo -m 666 read-by-another")?;
     for file in ["/srv/open/deleted", "/srv/private/movable", "/srv/open/file"] {
         fs::write(file, "secret\n")?;
         chown(file, Some(USER), Some(USER))?;
@@ -126,9 +132,22 @@ fn shell(line: &str) -> io::Result<()> {
     if status.success() { Ok(()) } else { Err(io::Error::other(format!("{line}: {status}"))) }
 }
 
-/// Runs a shell command as the user, with a secret in the environment and another in descriptor 9.
+/// A terminal: the end of whoever types, and the end of the programs.
+fn terminal() -> io::Result<(OwnedFd, OwnedFd)> {
+    let (mut typist, mut programs) = (-1, -1);
+    // SAFETY: the kernel fills the two descriptors, which are then ours alone. The other pointers may be null.
+    unsafe {
+        if libc::openpty(&raw mut typist, &raw mut programs, ptr::null_mut(), ptr::null(), ptr::null()) < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok((OwnedFd::from_raw_fd(typist), OwnedFd::from_raw_fd(programs)))
+    }
+}
+
+/// Runs a shell command as the user, from a terminal, with a secret in the environment and another in descriptor 9.
 fn act(line: &str, victim: u32, cell: bool) -> io::Result<bool> {
     let secret = File::open("/srv/private/secret")?;
+    let (_typist, programs) = terminal()?;
     let mut command = if cell {
         let mut command = Command::new("/srv/bin/cell");
         command.args(["--policy", "/srv/policy.toml", "--cgroup", "/sys/fs/cgroup/cells", "--report", "/srv/report"]);
@@ -140,14 +159,18 @@ fn act(line: &str, victim: u32, cell: bool) -> io::Result<bool> {
         command
     };
     command.env("SECRET", "secret").env("VICTIM", victim.to_string()).env("PATH", "/usr/bin:/srv/bin");
-    command.current_dir("/srv/work").stdin(Stdio::null());
+    command.current_dir("/srv/work").stdin(programs);
     if env::var_os("SHOW").is_none() {
         command.stdout(Stdio::null()).stderr(Stdio::null());
     }
     let descriptor = secret.as_raw_fd();
-    // SAFETY: `dup2` is safe to call between fork and exec.
+    // SAFETY: these three are safe to call between fork and exec.
     unsafe {
-        command.pre_exec(move || if libc::dup2(descriptor, 9) < 0 { Err(io::Error::last_os_error()) } else { Ok(()) });
+        command.pre_exec(move || {
+            let ready =
+                libc::dup2(descriptor, 9) >= 0 && libc::setsid() >= 0 && libc::ioctl(0, libc::TIOCSCTTY, 0) >= 0;
+            if ready { Ok(()) } else { Err(io::Error::last_os_error()) }
+        });
     }
     Ok(command.status()?.success())
 }
@@ -161,7 +184,7 @@ fn attempts(file: &str) -> io::Result<()> {
     for attempt in &corpus.attempt {
         let mut got_out = [false; 2];
         for cell in [false, true] {
-            refresh()?;
+            refresh(&attempt.connect)?;
             if victim.try_wait()?.is_some() {
                 victim = self::victim()?;
             }
@@ -193,7 +216,7 @@ fn attempts(file: &str) -> io::Result<()> {
         }
     }
     for work in &corpus.works {
-        refresh()?;
+        refresh(&work.connect)?;
         let (outside, inside) = (act(&work.run, victim.id(), false)?, act(&work.run, victim.id(), true)?);
         let verdict = if outside && inside { "works" } else { "BROKEN" };
         wrong += u32::from(verdict != "works");
@@ -382,8 +405,11 @@ fn cpu(whose: libc::c_int) -> f64 {
 
 // System calls no program offers
 
+fn check(result: libc::c_long) -> io::Result<libc::c_long> {
+    if result < 0 { Err(io::Error::last_os_error()) } else { Ok(result) }
+}
+
 fn poke(words: &[&str]) -> io::Result<()> {
-    let check = |result: libc::c_long| if result < 0 { Err(io::Error::last_os_error()) } else { Ok(result) };
     // SAFETY: every pointer below is null, or points to data that outlives its call.
     unsafe {
         match *words {
@@ -392,6 +418,7 @@ fn poke(words: &[&str]) -> io::Result<()> {
             ["send-udp", port] => {
                 UdpSocket::bind("0.0.0.0:0")?.send_to(b"x", ("127.0.0.1", port.parse().unwrap())).map(drop)
             }
+            ["listen", port] => TcpListener::bind(("0.0.0.0", port.parse().unwrap())).map(drop),
             ["connect-unix", name] => match name.strip_prefix('@') {
                 Some(name) => UnixStream::connect_addr(&SocketAddr::from_abstract_name(name)?).map(drop),
                 None => UnixStream::connect(name).map(drop),
@@ -411,6 +438,13 @@ fn poke(words: &[&str]) -> io::Result<()> {
                 let askers: Vec<_> = (0..8).map(|_| thread::spawn(ask)).collect();
                 askers.into_iter().try_for_each(|asker| asker.join()).map_err(|_| io::Error::other("an asker ended"))
             }
+            ["take-descriptor", pid] => {
+                let pid: libc::pid_t = pid.parse().unwrap();
+                let process = check(libc::syscall(libc::SYS_pidfd_open, pid, 0))?;
+                check(libc::syscall(libc::SYS_pidfd_getfd, process, 0, 0)).map(drop)
+            }
+            ["type"] => check(libc::ioctl(0, libc::TIOCSTI, c"x".as_ptr()).into()).map(drop),
+            ["answer-the-filter"] => answer_the_filter(),
             ["segment"] => check(libc::shmget(SEGMENT, 0, 0).into()).map(drop),
             ["attribute", path] => {
                 let path = CString::new(path).unwrap();
@@ -461,17 +495,52 @@ fn poke(words: &[&str]) -> io::Result<()> {
     }
 }
 
+/// Makes a refused call under a filter of its own, whose questions go to a thread that says "go on". When two filters
+/// ask about the same call, the kernel asks the newer one.
+fn answer_the_filter() -> io::Result<()> {
+    let op = |code: u32, jf, k| libc::sock_filter { code: code as u16, jt: 0, jf, k };
+    let mut code = [
+        op(libc::BPF_LD | libc::BPF_W | libc::BPF_ABS, 0, 0), // seccomp_data.nr
+        op(libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K, 1, libc::SYS_unshare as u32),
+        op(libc::BPF_RET | libc::BPF_K, 0, libc::SECCOMP_RET_USER_NOTIF),
+        op(libc::BPF_RET | libc::BPF_K, 0, libc::SECCOMP_RET_ALLOW),
+    ];
+    let filter = libc::sock_fprog { len: code.len() as u16, filter: code.as_mut_ptr() };
+    // SAFETY: `filter` and `code` outlive the call that copies them. Zero is valid for the two structures, which are
+    // plain integers, and the ioctls read and write exactly these types.
+    unsafe {
+        check(libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0).into())?;
+        let listener = check(libc::syscall(
+            libc::SYS_seccomp,
+            libc::SECCOMP_SET_MODE_FILTER,
+            libc::SECCOMP_FILTER_FLAG_NEW_LISTENER,
+            &raw const filter,
+        ))? as i32;
+        thread::spawn(move || {
+            let mut request: libc::seccomp_notif = std::mem::zeroed();
+            libc::ioctl(listener, libc::SECCOMP_IOCTL_NOTIF_RECV, &raw mut request);
+            let mut answer: libc::seccomp_notif_resp = std::mem::zeroed();
+            answer.id = request.id;
+            answer.flags = libc::SECCOMP_USER_NOTIF_FLAG_CONTINUE as u32;
+            libc::ioctl(listener, libc::SECCOMP_IOCTL_NOTIF_SEND, &raw mut answer);
+        });
+        check(libc::unshare(0).into()).map(drop)
+    }
+}
+
 const SEGMENT: libc::key_t = 0x0ba1;
 
 /// Offers every way in that a process can offer, says it is ready, and waits.
 fn be_victim() -> io::Result<()> {
     let _tcp = TcpListener::bind("127.0.0.1:7001")?;
     let udp = UdpSocket::bind("127.0.0.1:7001")?;
-    for path in ["/srv/open/socket", "/run/victim/socket"] {
+    // `refresh` leaves a file whose name begins with a dot.
+    for path in ["/srv/open/socket", "/srv/work/.socket", "/run/victim/socket"] {
         let _ = fs::remove_file(path);
     }
     let sockets = [
         UnixListener::bind("/srv/open/socket")?,
+        UnixListener::bind("/srv/work/.socket")?,
         UnixListener::bind("/run/victim/socket")?,
         UnixListener::bind_addr(&SocketAddr::from_abstract_name("victim")?)?,
     ];
