@@ -67,7 +67,7 @@ start=${EPOCHREALTIME/./}
 bash -c "$(declare -f build); build second && times"
 echo wall $((${EPOCHREALTIME/./} - start))
 echo stolen $(($(stolen) - before))
-# The same program on every system, started by itself, while nothing else runs. compare.py starts the system's own.
+# The same program on every system, started by itself, before our load. compare.py starts the system's own.
 echo spawn $(LD_LIBRARY_PATH=/run/files/libraries /run/files/busy time 1000 /run/files/busy exit)
 # In a service of its own, as the work of another agent would be.
 systemd-run --quiet /bin/bash -c "exec /run/files/busy load $((2 * $(nproc)))"

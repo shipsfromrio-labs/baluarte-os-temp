@@ -32,7 +32,7 @@ START, END = "PROBE-START", "PROBE-END"
 
 # The command waits for the boot to end, and the boot does not wait for the command (Type=exec): with a
 # oneshot service, the time measured would include the command itself.
-# The first line does not wait, and says how often the loop slept before it could be written.
+# The first line waits only for udev to name the port, and says how often the loop slept before it could be written.
 PROBE = """[Unit]
 DefaultDependencies=no
 [Service]
