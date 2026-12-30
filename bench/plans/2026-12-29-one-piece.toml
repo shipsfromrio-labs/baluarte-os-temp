@@ -1,0 +1,26 @@
+# Written before the run, and not changed after it. A new question is a new file.
+question = "Does a kernel compiled in one piece with -O3 start sandboxed commands sooner on busy CPUs, and cost nothing else?"
+old = "6d7996066cf0f85f4f5d648e2d58b054cb608c2a"
+new = "a246b259c201feeb05fa0f06f823b4fce0f1dc56"
+
+# Machines disagreed by 4.2% (one standard deviation) in run 52330260350. With that, ten of them find a true gain
+# of 5% about nine times in ten.
+machines = 12
+machines_needed = 10
+rounds = 7
+
+# That run gave -7.3% here and is what suggested the question, so it is not evidence for the answer. Neither are the
+# rounds on our own machine, whose noise is four times larger.
+primary = "toolcall_half_us"
+least_gain = 0.03
+
+# How much worse each of these may be, at the bad end of its interval.
+[no_worse]
+build_ms = 0.01
+build_cpu_ms = 0.01
+toolcall_slow_us = 0.05
+
+[then]
+gain = "run the isolation, update and power cut tests on the new system, and ask the owner to merge"
+no_gain = "close the branch, and keep the numbers"
+void = "say why, repair the bench, and measure all machines again"

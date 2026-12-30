@@ -1,0 +1,45 @@
+# How a number gets to be true here
+
+A number counts when anybody can see the machine that made it, the plan that asked for it, and the numbers that did
+not make it. That means a run of GitHub Actions. What we measure on our own machines helps to choose what to ask,
+and is never the answer.
+
+## The steps
+
+1. **The plan comes first.** A file in `bench/plans/` says the question, the two commits, how many machines, the one
+   number that decides, the smallest gain worth having, how much worse the others may get, and what happens for each
+   answer. It is committed before the run. A new question is a new file.
+2. **The machine is the unit.** Rounds on one machine agree with each other because they share a processor. Each
+   machine gives one number, the median of its rounds, and the interval comes from how much machines disagree.
+3. **Every machine measures all systems, in an order drawn again for every round.** So a slow machine, or a slow
+   minute, hurts all of them alike.
+4. **The old system runs twice, under two names.** If the bench finds a difference between a system and itself, the
+   bench is wrong, and the experiment is void.
+5. **"No difference found" is not "no difference".** To say that a change costs nothing, the bad end of the interval
+   has to stay inside the margin of the plan.
+6. **Data that gave the idea does not confirm it.** The confirming run is new, and it runs once.
+7. **Nobody picks results.** `bench/judge.py` decides by the plan. The machines that failed are counted, and runs that
+   found nothing are kept beside the ones that did.
+
+Start one with the workflow `experiment` and the name of the plan. To judge the same files again:
+
+    python3 bench/judge.py bench/plans/<plan>.toml <folder with the artifacts of the run>
+
+## What has to be measured again
+
+The account that held the public runs was suspended on 2026-12-28, and their links are dead. Until a new run replaces
+it, each number below is one that nobody can check.
+
+| What | Old run | What was weak | How it is repeated |
+|---|---|---|---|
+| boot, memory, spawn, build, toolcall against rivals | 52282111840 | one machine, 10 rounds | `compare`, on several machines |
+| ports, setuid, modules, surface, size | 52282111840 | nothing: they are counts | once, on any machine |
+| worktree | 52282111840 | one machine, 20 rounds | several machines |
+| update, 300 power cuts | 52081063015 | an image from before the last changes | `ci` with 300 cuts |
+| containment | 52156656769 | an image from before the last changes | `ci` |
+| reproducible, exposure | 52282442255 | they change with the date | `packages` |
+| the five doors closed in 6d79960 | none | only tried on our machine | `ci`, and a plan for their cost |
+| the kernel in one piece, a246b25 | 52330260350 | it gave the idea | `experiment`, plan `2026-12-29-one-piece` |
+
+`compare` still draws its interval from the rounds of one machine. Before the rivals are measured again, it has to
+learn to put machines together the way the judge does.
