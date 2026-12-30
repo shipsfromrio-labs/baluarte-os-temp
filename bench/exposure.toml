@@ -708,3 +708,211 @@ version = "4.10-2"
 verdict = "included"
 why = "the commit is in the tag v4.10."
 link = "https://gitweb.git.savannah.gnu.org/gitweb/?p=sed.git;a=commit;h=6b9b43c55ccd3beadbc0094b983c82bdb389f33b"
+
+[[looked_at]]
+flaw = "CVE-2026-136270"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix entered the 2.44 branch on 2026-12-13, and our package is of a commit that has it."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=dbfe61f146a2"
+
+[[looked_at]]
+flaw = "CVE-2026-145112"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix entered the 2.44 branch on 2026-12-15, and our package is of a commit that has it."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=7a7432bf0631"
+
+[[looked_at]]
+flaw = "CVE-2026-146838"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix entered the 2.44 branch on 2026-12-13, and our package is of a commit that has it."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=72f64a83d56c"
+
+[[looked_at]]
+flaw = "CVE-2026-148716"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix entered the 2.44 branch on 2026-12-16, and our package is of a commit that has it."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=130a7a71ac16"
+
+[[looked_at]]
+flaw = "CVE-2026-146837"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix entered the 2.44 branch on 2026-12-18, and our package is of a commit that has it."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=cea36da5af2b"
+
+[[looked_at]]
+flaw = "CVE-2026-100290"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=fcfb867c58ab"
+
+[[looked_at]]
+flaw = "CVE-2026-115819"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=063fdd4c7e03"
+
+[[looked_at]]
+flaw = "CVE-2026-121757"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=a19add984c22"
+
+[[looked_at]]
+flaw = "CVE-2026-18374"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=0b4e41f"
+
+[[looked_at]]
+flaw = "CVE-2026-19499"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=63b53df"
+
+[[looked_at]]
+flaw = "CVE-2026-5435"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=ca44a66"
+
+[[looked_at]]
+flaw = "CVE-2026-6238"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=a7b60d2"
+
+[[looked_at]]
+flaw = "CVE-2026-6368"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=e2cefe1"
+
+[[looked_at]]
+flaw = "CVE-2026-6791"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=07c24f3"
+
+[[looked_at]]
+flaw = "CVE-2026-77117"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=6f9b2bf"
+
+[[looked_at]]
+flaw = "CVE-2026-80489"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=cb61572"
+
+[[looked_at]]
+flaw = "CVE-2026-84243"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=438677e"
+
+[[looked_at]]
+flaw = "CVE-2026-8674"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=1f50262"
+
+[[looked_at]]
+flaw = "CVE-2026-89092"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=c90398e"
+
+[[looked_at]]
+flaw = "CVE-2026-97399"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=34106fe"
+
+[[looked_at]]
+flaw = "CVE-2026-121758"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=625054f30f0e"
+
+[[looked_at]]
+flaw = "CVE-2026-124024"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=18d998ebe1af"
+
+[[looked_at]]
+flaw = "CVE-2026-126765"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=809fd7179d43"
+
+[[looked_at]]
+flaw = "CVE-2026-19542"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=d6ff274313d7"
+
+[[looked_at]]
+flaw = "CVE-2026-86805"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=6b48c0b29c35"
+
+[[looked_at]]
+flaw = "CVE-2026-95818"
+package = "glibc"
+version = "2.44+r108+gcea36da5af2b-0.1"
+verdict = "included"
+why = "the fix in the 2.44 branch is older than the commit that the package is of."
+link = "https://sourceware.org/git/?p=glibc.git;a=commit;h=6b48c0b29c35"
