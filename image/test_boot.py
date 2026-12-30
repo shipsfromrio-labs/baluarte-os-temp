@@ -33,16 +33,15 @@ systemctl stop one many
 share "{COUNT}"
 share "while :; do /usr/bin/true; done"
 """
-# QEMU's network gives the machine an address, a router (10.0.2.2, which the kernel writes backwards) and a server for
-# names, and leads nowhere. So this shows that the machine asks, and that programs find what it was told, but not that a
-# name gets an answer. The start waits for none of it: a network that says nothing must not hold up a machine. This runs
-# before SURFACE, which then counts the ports of a machine that is on a network.
-NETWORK = r"""for i in $(seq 100); do grep -qsx 'nameserver 10[.]0[.]2[.]3' /etc/resolv.conf && break; sleep 0.1; done
+# The network that bench/vm.py makes is closed: QEMU then gives an address, and names no router and no server for names.
+# So this shows that the machine asks and takes what it gets, and nothing about names. The start waits for none of it: a
+# network that says nothing must not hold up a machine. This runs before SURFACE, which then counts the ports of a
+# machine that is on a network.
+NETWORK = r"""for i in $(seq 100); do grep -qs '10[.]0[.]2[.]15' /proc/net/fib_trie && break; sleep 0.1; done
 echo network: waited for $(systemctl is-active network-online.target), \
-router $(sed -n 's/^[^\t]*\t00000000\t\([0-9A-F]*\)\t.*/\1/p' /proc/net/route), \
-names $(grep -osx 'nameserver 10[.]0[.]2[.]3' /etc/resolv.conf)
+address $(grep -osm1 '10[.]0[.]2[.]15' /proc/net/fib_trie)
 """
-ONLINE = "network: waited for inactive, router 0202000A, names nameserver 10.0.2.3"
+ONLINE = "network: waited for inactive, address 10.0.2.15"
 # image/mkosi.conf leaves out libraries, and nothing in the image may need one of them. Some programs of the packages
 # need others that were never there, like the one of git for the passwords of a desktop.
 LEFT_OUT = re.findall(r"^ +/usr/lib/(lib\S+)$", (HERE / "mkosi.conf").read_text(encoding="utf-8"), re.MULTILINE)
