@@ -33,6 +33,15 @@ systemctl stop one many
 share "{COUNT}"
 share "while :; do /usr/bin/true; done"
 """
+# The network that bench/vm.py makes is closed: QEMU then gives an address, and names no router and no server for names.
+# So this shows that the machine asks and takes what it gets, and nothing about names. The start waits for none of it: a
+# network that says nothing must not hold up a machine. This runs before SURFACE, which then counts the ports of a
+# machine that is on a network.
+NETWORK = r"""for i in $(seq 100); do grep -qs '10[.]0[.]2[.]15' /proc/net/fib_trie && break; sleep 0.1; done
+echo network: waited for $(systemctl is-active network-online.target), \
+address $(grep -osm1 '10[.]0[.]2[.]15' /proc/net/fib_trie)
+"""
+ONLINE = "network: waited for inactive, address 10.0.2.15"
 # image/mkosi.conf leaves out libraries, and nothing in the image may need one of them. Some programs of the packages
 # need others that were never there, like the one of git for the passwords of a desktop.
 LEFT_OUT = re.findall(r"^ +/usr/lib/(lib\S+)$", (HERE / "mkosi.conf").read_text(encoding="utf-8"), re.MULTILINE)
@@ -101,10 +110,10 @@ def absent(here, notes):
     return found
 
 
-rest = compare.SURFACE + BROKEN + MODULES + OPENED + LOCKED + CALLS + READ + CRASHES
+rest = NETWORK + compare.SURFACE + BROKEN + MODULES + OPENED + LOCKED + CALLS + READ + CRASHES
 result = vm.boot(sys.argv[1], START + SHARE + rest + "uname -r; systemctl --failed --no-legend --plain")
-lines = result.output.split("\n", 14)
-waited, *used, ports, setuid, modules, broken, logins, here, notes, locked, calls, has, crashes, result.output = lines
+lines = result.output.split("\n", 15)
+waited, *used, network, ports, setuid, modules, broken, logins, here, notes, locked, calls, has, crashes, last = lines
 lacks = absent(set(here.split()), notes)
 unexplained = {feature: program for feature, program in lacks.items() if feature not in WITHOUT}
 shares = [int(time) / SECONDS / 1e9 for time in used]
@@ -114,18 +123,18 @@ missed = [name for name in broken.split()[1:] if any(fnmatch(name, pattern) for 
 print(f"{result.state}: ready in {result.ready_ms:.0f} ms, {result.ready_cpu_ms:.0f} ms of CPU")
 print(f"systemd got ready in {int(waited) / 1000:.0f} ms")
 print(f"one process got {shares[0]:.2f} of a CPU against eight, and {shares[1]:.2f} against eight that start commands")
-print(*surface, broken, logins, f"left out and needed: {missed}", sep="\n")
+print(network, *surface, broken, logins, f"left out and needed: {missed}", sep="\n")
 print(f"{notes.count('soname')} notes on libraries to open; not here: {lacks}; without a reason: {unexplained}")
 print(f"a service with limits says: {locked}")
 print(f"the kernel says of its calls: {calls}")
 print(f"{len(SETTINGS)} settings of ours, and not as we set them: {undone}")
 print(crashes)
-print(result.output)
+print(last)
 bad = result.state != "running" or int(waited) > 300_000 or shares[0] < 0.8 or shares[1] < 0.7
 # The kernel starts quietly, so whatever systemd says on the console went wrong.
 said = [line for line in result.console.splitlines() if "systemd" in line]
 print(*said, sep="\n")
 bad = bad or logins != "modules without:" or bool(missed) or not LEFT_OUT or bool(unexplained) or not notes.strip()
 bad = bad or "Seccomp: 2" not in locked or "Operation not permitted" not in locked or not calls
-bad = bad or not SETTINGS or bool(undone) or crashes != "crashes kept 2, others started 0"
+bad = bad or network != ONLINE or not SETTINGS or bool(undone) or crashes != "crashes kept 2, others started 0"
 sys.exit(bad or bool(said) or surface != ["ports 0", "setuid 0", "modules 0"])

@@ -1,0 +1,23 @@
+# Asks for an address on every network card. Cards that a program makes, for a container say, have a kind and are left
+# alone. The first file that fits a card counts, so one with a lower number, or a credential like
+# network.network.50-mine, takes the place of this one.
+[Match]
+Type=ether
+Kind=!*
+
+[Network]
+# The routers say whether IPv6 has a server to ask as well.
+DHCP=ipv4
+# Nobody here wants to know which router is at the other end of the cable.
+LLDP=no
+
+[DHCPv4]
+# The usual identifier comes from /etc/machine-id, which can be new at every start: a machine that restarts would then
+# take one address after another.
+ClientIdentifier=mac
+# The network does not name this machine.
+UseHostname=no
+
+[IPv6AcceptRA]
+# systemd-networkd reads these messages by itself, whatever sysctl.d/60-baluarte.conf tells the kernel.
+UseRedirect=no
