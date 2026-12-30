@@ -456,6 +456,19 @@ fn poke(words: &[&str]) -> io::Result<()> {
                 let value = b"x";
                 check(libc::setxattr(path.as_ptr(), c"user.x".as_ptr(), value.as_ptr().cast(), 1, 0).into()).map(drop)
             }
+            ["make-set-user-id", call] => {
+                let (path, flags, mode) = (c"mine".as_ptr(), libc::O_CREAT | libc::O_WRONLY, 0o4755);
+                match call {
+                    "open" => check(libc::open(path, flags, mode).into()).map(drop),
+                    "mknod" => check(libc::mknod(path, libc::S_IFREG | mode, 0).into()).map(drop),
+                    _ => {
+                        let mut how: libc::open_how = std::mem::zeroed();
+                        (how.flags, how.mode) = (flags as u64, mode.into());
+                        let size = size_of_val(&how);
+                        check(libc::syscall(libc::SYS_openat2, libc::AT_FDCWD, path, &raw const how, size)).map(drop)
+                    }
+                }
+            }
             ["memory-program", flags, program] => {
                 let fd = check(libc::syscall(
                     libc::SYS_memfd_create,

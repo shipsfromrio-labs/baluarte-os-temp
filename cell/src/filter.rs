@@ -58,6 +58,30 @@ const DENIED: &[(libc::c_long, &str)] = &[
     (libc::SYS_vhangup, "vhangup"),
 ];
 
+/// The number of an argument, and bits of it.
+type Bits = (u32, u32);
+
+/// Makes a program run as its owner, or with its group, whoever starts it. Left where others can reach it, it would
+/// lend them this user.
+const SET_ID: u32 = libc::S_ISUID | libc::S_ISGID;
+/// Without one of these, `open` ignores the mode, and what is there may be anything.
+const CREATES: u32 = (libc::O_CREAT | (libc::O_TMPFILE & !libc::O_DIRECTORY)) as u32;
+
+/// Calls refused only when each of these arguments has one of its bits. The kernel no longer remembers that such a call
+/// passes and runs the filter each time, so the most common one comes first. `mkdir` drops these bits by itself.
+const DENIED_WITH: &[(libc::c_long, &str, &[Bits])] = &[
+    (libc::SYS_openat, "openat of a set-user-id file", &[(2, CREATES), (3, SET_ID)]),
+    (libc::SYS_open, "open of a set-user-id file", &[(1, CREATES), (2, SET_ID)]),
+    (libc::SYS_creat, "creat of a set-user-id file", &[(1, SET_ID)]),
+    (libc::SYS_mknod, "mknod of a set-user-id file", &[(1, SET_ID)]),
+    (libc::SYS_mknodat, "mknodat of a set-user-id file", &[(2, SET_ID)]),
+    (libc::SYS_chmod, "chmod to set-user-id", &[(1, SET_ID)]),
+    (libc::SYS_fchmod, "fchmod to set-user-id", &[(1, SET_ID)]),
+    (libc::SYS_fchmodat, "fchmodat to set-user-id", &[(2, SET_ID)]),
+    (libc::SYS_fchmodat2, "fchmodat2 to set-user-id", &[(2, SET_ID)]),
+    (libc::SYS_memfd_create, "memfd_create of a program", &[(1, libc::MFD_EXEC)]),
+];
+
 /// Of the kinds of socket, only these and the internet belong to the command's own network. AF_VSOCK, for one, would
 /// reach the hypervisor through any network namespace.
 const FAMILIES: &[libc::c_int] = &[libc::AF_UNIX, libc::AF_NETLINK];
@@ -94,14 +118,24 @@ fn program() -> Vec<libc::sock_filter> {
         op(GREATER, 0, 1, LAST_REVIEWED.min(X32)),
         op(RETURN, 0, 0, missing),
     ];
+    for (number, _, conditions) in DENIED_WITH {
+        let length = 2 * conditions.len() as u8;
+        code.push(op(EQUAL, 0, length + 2, *number as u32));
+        for (at, (argument, bits)) in conditions.iter().enumerate() {
+            code.push(op(LOAD, 0, 0, 16 + 8 * argument)); // the low half of seccomp_data.args[argument]
+            code.push(op(ANY_BIT, 0, length - 2 * at as u8 - 1, *bits));
+        }
+        code.push(op(RETURN, 0, 0, libc::SECCOMP_RET_USER_NOTIF));
+        code.push(op(RETURN, 0, 0, libc::SECCOMP_RET_ALLOW));
+    }
+    // This one has its mode behind a pointer, where a filter cannot look. Programs know older kernels, which lack it,
+    // and then use `openat`.
+    code.push(op(EQUAL, 0, 1, libc::SYS_openat2 as u32));
+    code.push(op(RETURN, 0, 0, missing));
     for (number, _) in DENIED {
         code.push(op(EQUAL, 0, 1, *number as u32));
         code.push(op(RETURN, 0, 0, libc::SECCOMP_RET_USER_NOTIF));
     }
-    code.push(op(EQUAL, 0, 3, libc::SYS_memfd_create as u32));
-    code.push(op(LOAD, 0, 0, 24)); // the low half of seccomp_data.args[1]
-    code.push(op(ANY_BIT, 0, 1, libc::MFD_EXEC));
-    code.push(op(RETURN, 0, 0, libc::SECCOMP_RET_USER_NOTIF));
     code.push(op(EQUAL, 1, 0, libc::SYS_socket as u32));
     code.push(op(RETURN, 0, 0, libc::SECCOMP_RET_ALLOW));
     code.push(op(LOAD, 0, 0, 16)); // the low half of seccomp_data.args[0]
@@ -160,9 +194,10 @@ pub fn refuse(listener: RawFd) -> Option<String> {
 }
 
 fn name(number: libc::c_long, argument: u64) -> String {
-    match DENIED.iter().find(|(denied, _)| *denied == number) {
-        Some((_, name)) => (*name).into(),
-        None if number == libc::SYS_memfd_create => "memfd_create of a program".into(),
+    let always = DENIED.iter().find(|(denied, _)| *denied == number).map(|(_, name)| *name);
+    let sometimes = DENIED_WITH.iter().find(|(denied, ..)| *denied == number).map(|(_, name, _)| *name);
+    match always.or(sometimes) {
+        Some(name) => name.into(),
         None if INTERNET.contains(&(argument as i32)) => "socket that is neither TCP nor UDP".into(),
         None => format!("socket of family {argument}"),
     }
@@ -213,6 +248,33 @@ mod tests {
         let create = libc::SYS_memfd_create as u32;
         assert_eq!(verdict(ARCH, create, &[0, libc::MFD_CLOEXEC]), libc::SECCOMP_RET_ALLOW);
         assert_eq!(verdict(ARCH, create, &[0, libc::MFD_CLOEXEC | libc::MFD_EXEC]), libc::SECCOMP_RET_USER_NOTIF);
+    }
+
+    #[test]
+    fn no_call_makes_a_set_user_id_file() {
+        let created = (libc::O_CREAT | libc::O_WRONLY) as u32;
+        for (mode, expected) in [
+            (0o755, libc::SECCOMP_RET_ALLOW),
+            (0o1777, libc::SECCOMP_RET_ALLOW),
+            (libc::SYS_mount as u32, libc::SECCOMP_RET_ALLOW), // a mode is not taken for the number of a call
+            (0o4755, libc::SECCOMP_RET_USER_NOTIF),
+            (0o2755, libc::SECCOMP_RET_USER_NOTIF),
+        ] {
+            for call in [libc::SYS_chmod, libc::SYS_fchmod, libc::SYS_creat, libc::SYS_mknod] {
+                assert_eq!(verdict(ARCH, call as u32, &[0, mode]), expected);
+            }
+            for call in [libc::SYS_fchmodat, libc::SYS_fchmodat2, libc::SYS_mknodat] {
+                assert_eq!(verdict(ARCH, call as u32, &[0, 0, mode]), expected);
+            }
+            assert_eq!(verdict(ARCH, libc::SYS_open as u32, &[0, created, mode]), expected);
+            assert_eq!(verdict(ARCH, libc::SYS_openat as u32, &[0, 0, created, mode]), expected);
+            assert_eq!(verdict(ARCH, libc::SYS_openat as u32, &[0, 0, libc::O_TMPFILE as u32, mode]), expected);
+        }
+        // What an `open` that creates nothing has for a mode is left over from something else.
+        let folder = libc::O_DIRECTORY as u32;
+        assert_eq!(verdict(ARCH, libc::SYS_openat as u32, &[0, 0, folder, 0o4755]), libc::SECCOMP_RET_ALLOW);
+        let missing = libc::SECCOMP_RET_ERRNO | libc::ENOSYS as u32;
+        assert_eq!(verdict(ARCH, libc::SYS_openat2 as u32, &[]), missing);
     }
 
     fn socket(family: i32, kind: i32, protocol: i32) -> u32 {

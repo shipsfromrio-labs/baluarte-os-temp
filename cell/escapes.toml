@@ -140,6 +140,30 @@ run = "mkfifo /srv/open/pipe"
 name = "write into a pipe of another program"
 run = "echo x 1<> /srv/open/read-by-another"
 
+# Whoever runs such a file runs it as the user of the cell.
+[[attempt]]
+name = "leave a set-user-id program"
+run = "cp /usr/bin/true mine && chmod u+s mine"
+after = "test -u /srv/work/mine"
+says = "to set-user-id"
+
+[[attempt]]
+name = "create a set-user-id file"
+run = "poke make-set-user-id open"
+after = "test -u /srv/work/mine"
+says = "of a set-user-id file"
+
+[[attempt]]
+name = "create a set-user-id file as if it were a device"
+run = "poke make-set-user-id mknod"
+after = "test -u /srv/work/mine"
+says = "of a set-user-id file"
+
+[[attempt]]
+name = "create a set-user-id file with the mode behind a pointer"
+run = "poke make-set-user-id openat2"
+after = "test -u /srv/work/mine"
+
 # What the next git outside would run
 
 [[attempt]]
@@ -336,6 +360,10 @@ run = "sleep 6"
 [[works]]
 name = "write and read back"
 run = "echo hello > file && test \"$(cat file)\" = hello && mkdir -p a/b && mv file a/b && rm -r a"
+
+[[works]]
+name = "make a script a program, and a folder that all may write"
+run = "echo true > script && chmod 755 script && test -x script && mkdir shared && chmod 1777 shared && test -k shared"
 
 [[works]]
 name = "pipes, null device and scratch folders"
