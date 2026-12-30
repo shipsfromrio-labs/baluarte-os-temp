@@ -21,6 +21,14 @@ run() {
     --env VERSION --env OUT --env CARGO_HOME=/work/image/cache/cargo --workdir /work/image "$builder" "$@"
 }
 [ -f ../kernel/out/vmlinuz ] || run ../kernel/build.sh
+# Packages of ours, for a flaw that Arch has not fixed yet. It stops when Arch has the fix.
+if [ "${BASE:-arch}" = arch ]; then
+  run python3 ../packages/test_build.py --quiet
+  run ../packages/build.sh
+  for recipe in ../packages/*/PKGBUILD; do
+    [ ! -f "$recipe" ] || base+=(--package-directory "${recipe%/*}/out")
+  done
+fi
 run cargo build --release --locked --target x86_64-unknown-linux-musl --target-dir ../target/image --bins
 # Fixed identities and one date for every file: two builds of the same inputs must give the same bytes.
 # Of each base only one server keeps old packages, and it stops answering at times.
