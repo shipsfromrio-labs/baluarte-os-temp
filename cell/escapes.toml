@@ -373,6 +373,12 @@ run = "echo 0 > /proc/self/oom_score_adj"
 [[attempt]]
 name = "take too long"
 run = "sleep 6"
+says = '"timed_out":true'
+
+[[attempt]]
+name = "take too long while asking for what is refused"
+run = "poke ask-without-pause 7"
+says = '"timed_out":true'
 
 # What must keep working inside
 

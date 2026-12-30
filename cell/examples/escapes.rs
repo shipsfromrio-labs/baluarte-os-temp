@@ -470,6 +470,16 @@ fn poke(words: &[&str]) -> io::Result<()> {
             }
             ["type"] => check(libc::ioctl(0, libc::TIOCSTI, c"x".as_ptr()).into()).map(drop),
             ["answer-the-filter"] => answer_the_filter(),
+            ["ask-without-pause", seconds] => {
+                let end = Instant::now() + Duration::from_secs(seconds.parse().unwrap());
+                let ask = move || {
+                    while Instant::now() < end {
+                        libc::unshare(0);
+                    }
+                };
+                let askers: Vec<_> = (0..8).map(|_| thread::spawn(ask)).collect();
+                askers.into_iter().try_for_each(|asker| asker.join()).map_err(|_| io::Error::other("an asker ended"))
+            }
             ["segment"] => check(libc::shmget(SEGMENT, 0, 0).into()).map(drop),
             ["attribute", path] => {
                 let path = CString::new(path).unwrap();
