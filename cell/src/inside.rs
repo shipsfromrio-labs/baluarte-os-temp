@@ -123,7 +123,8 @@ fn view(policy: &Policy) -> Step<()> {
     // 128 to all the programs of a user together, so what works elsewhere works here.
     fs::write("/proc/sys/user/max_inotify_instances", "128").explain("inotify instances")?;
     // Landlock does not see programs run from memory. The system makes memory files data unless the program
-    // asks otherwise, and the filter refuses that request.
+    // asks otherwise, and the filter refuses that request. So no memory file starts by itself. The dynamic loader can
+    // still map one, and an interpreter can run machine code from its own memory: the rest of the cell holds such code.
     let data_only = fs::read_to_string("/proc/sys/vm/memfd_noexec").explain("memory files")?;
     if data_only.trim() == "0" {
         return Err("the system must set vm.memfd_noexec to 1 or 2".into());
