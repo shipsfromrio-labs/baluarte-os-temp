@@ -5,12 +5,18 @@ groups in 2026. Debian's security team follows nearly every program we ship, so 
 by the authors' version: if Debian fixed a flaw with version 8.21 and the image has 8.20, the image has the flaw.
 An image of Debian's own packages is read by the whole version, so what Debian patched is known to be there.
 
+A newer version does not always have what an older one got. Debian often patches a version that the authors have left,
+and the authors mend an old series after a new one came out. So a fix that Debian got in an older version counts as
+ours only when our version came out after it. The day is that of Arch's first package of our version, less EARLY days,
+because a package comes some days after the authors' version. The others are listed for somebody to look at.
+
 For each flaw behind a fix it says for how many days the fix has been there, which is since the day that Debian's
 archive first had it, and ends with the longest. Few flaws in the tracker have a severity, so all of them count.
 
-A flaw that Debian patched or has not fixed can be checked by hand and recorded in exposure.toml, with the reason
-and a link. The record holds for one version of one package: with any other version the flaw is listed again. It
-never takes away a flaw behind a fix. One that Debian patched and Arch did not counts as behind Debian's fix.
+A flaw that Debian patched, fixed after our version came out, or has not fixed can be checked by hand and recorded in
+exposure.toml, with the reason and a link. The record holds for one version of one package: with any other version the
+flaw is listed again. It never takes away a flaw behind a fix. One that Debian fixed and the image has counts as behind
+Debian's fix.
 
 `files` is what image/list.sh prints. With it, a flaw does not count when the image left out the one file that has
 it, which exposure.toml names.
@@ -24,9 +30,12 @@ import lzma
 import re
 import sys
 import tomllib
+import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import UTC, date, datetime
+from contextlib import suppress
+from datetime import UTC, date, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from itertools import zip_longest
 from pathlib import Path
 
@@ -35,9 +44,14 @@ TRACKER = "https://security-tracker.debian.org/tracker/data/json"
 KERNELS = "https://www.kernel.org/releases.json"
 ARCHIVE = "https://snapshot.debian.org/mr/package"
 INDEX = "https://snapshot.debian.org/archive/debian/{day}T000000Z/dists/{release}/main/binary-amd64/Packages.xz"
+CHANGES = "https://metadata.ftp-master.debian.org/changelogs/main/{folder}/{source}/unstable_changelog"
+ARCH = "https://archive.archlinux.org/packages/{letter}/{package}/"
+# On 2026-12-30 no margin listed 54 flaws, 14 days 57, 30 days 87 and 90 days 165. Without the days it was 1,643.
+EARLY = timedelta(days=14)
 KINDS = {
     "behind": "A fixed version exists",
     "patched": "Debian patched this very version, so look whether Arch did",
+    "late": "Debian fixed an older version, but only after ours came out, so look whether ours has the fix",
     "open": "Debian has no fix, or has not decided",
 }
 VERDICTS = {
@@ -91,7 +105,7 @@ def older_package(a, b):
 
 
 def judge(version, flaws, from_debian=False):
-    """Sorts the flaws of one package into KINDS."""
+    """Sorts the flaws of one package into KINDS. In "late" is every fix in an older version, until `keep_late`."""
     found = {kind: [] for kind in KINDS}
     ours = upstream(version)
     for flaw, record in sorted(flaws.items()):
@@ -111,7 +125,74 @@ def judge(version, flaws, from_debian=False):
                 found["behind"].append(f"{flaw}, fixed in {upstream(fixed)}")
             elif upstream(fixed) == ours and not fixed.endswith("-1"):
                 found["patched"].append(f"{flaw}, {fixed}")
+            elif older(upstream(fixed), ours):
+                found["late"].append(f"{flaw}, {fixed}")
     return found
+
+
+def changes(text):
+    """The versions in a changelog of Debian, with the day of each and whether it went to unstable."""
+    entries, version = {}, None
+    for line in text.splitlines():
+        if entry := re.match(r"\S+ \(([^)]+)\) ([^;]*);", line):
+            version, unstable = entry[1], "unstable" in entry[2].split()
+        elif version and (signed := re.match(r" -- .*>  (.+)", line)):
+            # Some old entries have no real date. They count as entries that the changelog lacks.
+            with suppress(ValueError, TypeError):
+                entries.setdefault(version, (parsedate_to_datetime(signed[1].strip()).date(), unstable))
+            version = None
+    if not entries:
+        raise Unknown("a changelog of Debian has no versions")
+    return entries
+
+
+def fixed_by(fixed, entries):
+    """The day by which Debian had a fix.
+
+    A changelog can lack a version, for example when the next series began in experimental. The fix was then there by
+    the next version in unstable, which came later. One in experimental can be newer by number and older by day.
+    """
+    if fixed in entries:
+        return entries[fixed][0]
+    later = [day for version, (day, unstable) in entries.items() if unstable and not older_package(version, fixed)]
+    # With none, the fix is newer than the changelog, and so than everything in it.
+    return min(later, default=date.max)
+
+
+def came_out(package, version, index):
+    """The day of Arch's first package of the authors' version that is in `version`."""
+    days = []
+    link = re.compile(r'<a href="([^"]+)-[^-"]+\.pkg\.tar\.\w+">[^<]*</a>\s+(\d\d-\w{3}-\d{4})')
+    for name, day in link.findall(index):
+        name = urllib.parse.unquote(name)
+        if name.startswith(f"{package}-") and upstream(name.removeprefix(f"{package}-")) == upstream(version):
+            days.append(datetime.strptime(day, "%d-%b-%Y").date())
+    if not days:
+        raise Unknown(f"the archive of Arch does not have {package} {version}")
+    return min(days)
+
+
+def keep_late(findings, packages, names, ask, read):
+    """Takes out of "late" the fixes that are older than our version, which has them. `read` gets text, `ask` JSON."""
+    known = {}
+    for package, found in findings.items():
+        if not found["late"]:
+            continue
+        source = names["debian"].get(package, package)
+        if source not in known:
+            folder = source[:4] if source.startswith("lib") else source[0]
+            known[source] = changes(read(CHANGES.format(folder=folder, source=source)))
+        index = read(ARCH.format(letter=package[0], package=urllib.parse.quote(package)))
+        since = came_out(package, packages[package], index) - EARLY
+        young = {fixed for fixed in (text.split(", ")[1] for text in found["late"])
+                 if fixed_by(fixed, known[source]) >= since}  # fmt: skip
+        for fixed in sorted(young - known[source].keys()):
+            # The changelog only says by when, so the archive says the day. If it does not know it, the fix stays.
+            url = f"{ARCHIVE}/{source}/{urllib.parse.quote(fixed, safe='')}/srcfiles?fileinfo=1"
+            with suppress(urllib.error.HTTPError, Unknown):
+                if first_seen(ask(url)) < since:
+                    young.remove(fixed)
+        found["late"] = [text for text in found["late"] if text.split(", ")[1] in young]
 
 
 def debian_sources(packages, index):
@@ -181,7 +262,7 @@ def looked_at(findings, records, packages, from_debian=False):
         # A record is about Arch's package. Debian's can have the same version and other patches.
         if from_debian or packages.get(package) != version:
             continue
-        for kind in ("patched", "open"):
+        for kind in ("patched", "late", "open"):
             listed = findings.get(package, {}).get(kind, [])
             for text in [text for text in listed if text.split(",")[0] == flaw]:
                 listed.remove(text)
@@ -221,6 +302,10 @@ def fetch(url, read=json.load):
         return read(response)
 
 
+def read_text(url):
+    return fetch(url, lambda file: file.read().decode("utf-8", "replace"))
+
+
 def main(manifest, files=None, tracker=None):
     image = json.loads(manifest.read_text())
     packages = {item["name"]: item["version"] for item in image["packages"]}
@@ -234,6 +319,7 @@ def main(manifest, files=None, tracker=None):
             packages = debian_sources(packages, fetch(index, lambda file: lzma.decompress(file.read()).decode()))
         flaws = json.loads(tracker.read_text(encoding="utf-8")) if tracker else fetch(TRACKER)
         findings, unwatched = scan(packages, flaws, names, from_debian)
+        keep_late(findings, packages, names, fetch, read_text)
         checked = looked_at(findings, names.get("looked_at", []), packages, from_debian)
         gone = leave_out(findings, names["only_in"], files.read_text(encoding="utf-8").splitlines()) if files else []
         today = datetime.now(UTC).date()
