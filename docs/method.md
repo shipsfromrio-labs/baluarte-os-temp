@@ -38,8 +38,15 @@ it, each number below is one that nobody can check.
 | update, 300 power cuts | 52081063015 | an image from before the last changes | `ci` with 300 cuts |
 | containment | 52156656769 | an image from before the last changes | `ci` |
 | reproducible, exposure | 52282442255 | they change with the date | `packages` |
-| the five doors closed in 6d79960 | none | only tried on our machine | `ci`, and `experiment`, plan `2026-12-29-five-doors` |
-| the kernel in one piece, a246b25 | 52330260350 | it gave the idea | `experiment`, plan `2026-12-29-one-piece` |
 
 `compare` measures on eight machines, and `bench/together.py` counts each of them once. The rows of the scoreboard that
 have no `machines` are from before that, and their intervals are about one machine only.
+
+## What was measured this way
+
+Both runs are of 2026-12-30, on twelve machines, and none of them failed. The interval is of 95%.
+
+| Plan | Run | Answer |
+|---|---|---|
+| `2026-12-29-one-piece` | [52693188567](https://github.com/shipsfromrio-labs/baluarte-os-temp/actions/runs/52693188567) | A gain: the median sandboxed command, with every CPU busy, takes 5.8% less time (3.1 to 8.6). |
+| `2026-12-29-five-doors` | [52707891750](https://github.com/shipsfromrio-labs/baluarte-os-temp/actions/runs/52707891750) | It costs nothing by the margins of the plan: a build takes 0.3% more time (-0.1 to 0.7). |

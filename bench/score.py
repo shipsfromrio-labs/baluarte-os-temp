@@ -1,4 +1,4 @@
-"""Turns what together.py made of one public run of `compare` into rows of the scoreboard, so that nobody copies a number.
+"""Turns what together.py made of one public run of `compare` into rows of the scoreboard, so nobody copies a number.
 
 Usage: score.py <folder that together.py wrote> <address of the run> <date of the run>
 Prints the `[[result]]` tables for scoreboard.toml, and then the same as a table for people.

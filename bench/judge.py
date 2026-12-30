@@ -5,7 +5,8 @@ rounds on one machine say a lot about that machine and little about the next. Ea
 median of its rounds, and the interval comes from how much the machines disagree.
 
 Every machine also measures the old system twice, under two names. If the two differ, the bench is at fault, and
-there is no verdict. A plan with no `primary` asks only whether the new system costs nothing. Ends with 0 for a gain, 1 for no gain, and 2 when nothing can be said.
+there is no verdict. A plan with no `primary` asks only whether the new system costs nothing.
+Ends with 0 for a gain, 1 for no gain, and 2 when nothing can be said.
 """
 
 import json
