@@ -48,5 +48,6 @@ same message, so they do not come from these commits:
 one of CP1258 says 2. Without the two lines of the fix both say 1. The rest of the authors' tests did not run.
 
 With 3 CPUs of a busy machine the package took 45 minutes, with the source already fetched: 1 to prepare, 14 for
-the 64-bit half, 15 for the 32-bit half and the locales, and 15 to pack. The image uses only the 64-bit half. Its system partition went from 84,307,968 to
-84,299,776 bytes, and only files of glibc differ. What this does to speed was not measured.
+the 64-bit half, 15 for the 32-bit half and the locales, and 15 to pack. The image uses only the 64-bit half. Its
+system partition went from 84,307,968 to 84,299,776 bytes, and only files of glibc differ. What this does to
+speed was not measured.
