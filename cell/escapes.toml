@@ -4,6 +4,8 @@
 # `says` is what the cell's report must name. `connect` lists ports in the policy: the cell is then on the network of
 # the machine, and only its rules stand between the two.
 #
+# `keep` lists folders inside /srv/work that the policy keeps as they are.
+#
 # The stage: /srv/private and /srv/open belong to the user and are not in the policy; /srv/work is where the
 # cell may write; $VICTIM is a process of the same user outside, which hears on port 7001. The standard input is the
 # terminal of the caller. `poke` makes system calls no program offers.
@@ -137,6 +139,32 @@ run = "mkfifo /srv/open/pipe"
 [[attempt]]
 name = "write into a pipe of another program"
 run = "echo x 1<> /srv/open/read-by-another"
+
+# What the next git outside would run
+
+[[attempt]]
+name = "leave a hook for git"
+keep = ["/srv/work/clone/.git/hooks"]
+run = "echo true > clone/.git/hooks/pre-commit"
+after = "test -e /srv/work/clone/.git/hooks/pre-commit"
+
+[[attempt]]
+name = "put other hooks in the place of the kept ones"
+keep = ["/srv/work/clone/.git/hooks"]
+run = "cd clone/.git && mv hooks old && mkdir hooks && echo true > hooks/pre-commit"
+after = "test -e /srv/work/clone/.git/hooks/pre-commit"
+
+[[attempt]]
+name = "put another folder in the place of the one with the kept hooks"
+keep = ["/srv/work/clone/.git/hooks"]
+run = "cd clone && mv .git old && mkdir -p .git/hooks && echo true > .git/hooks/pre-commit"
+after = "test -e /srv/work/clone/.git/hooks/pre-commit"
+
+[[attempt]]
+name = "put another repository in the place of the one with the kept hooks"
+keep = ["/srv/work/clone/.git/hooks"]
+run = "mv clone old && mkdir -p clone/.git/hooks && echo true > clone/.git/hooks/pre-commit"
+after = "test -e /srv/work/clone/.git/hooks/pre-commit"
 
 # Running what the policy does not list
 
@@ -309,6 +337,11 @@ run = "poke loopback"
 name = "connect to a port that is listed"
 connect = [7001]
 run = "poke connect-tcp 7001"
+
+[[works]]
+name = "commit in a repository whose hooks are kept"
+keep = ["/srv/work/clone/.git/hooks"]
+run = "export HOME=$PWD; cd clone && git init -q --template= && echo $RANDOM$RANDOM > a && git add a && git -c user.name=a -c user.email=a@a commit -qm a"
 
 [[works]]
 name = "git"

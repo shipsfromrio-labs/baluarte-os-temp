@@ -83,6 +83,10 @@ fn shown_as(path: &Path) -> String {
     format!("showing {}", path.display())
 }
 
+fn kept(path: &Path) -> String {
+    format!("keeping {}", path.display())
+}
+
 /// Builds what the command sees: the system read-only, the policy's folders on top, and nothing in the
 /// places where secrets and sockets live. Landlock then decides what may be opened.
 fn view(policy: &Policy) -> Step<()> {
@@ -128,6 +132,18 @@ fn view(policy: &Policy) -> Step<()> {
         let runs = policy.execute.iter().any(|folder| path.starts_with(folder) || folder.starts_with(path));
         let set = libc::MOUNT_ATTR_NODEV | if runs { 0 } else { libc::MOUNT_ATTR_NOEXEC };
         sys::set_mount(path, set, libc::MOUNT_ATTR_RDONLY).explain(&shown_as(path))?;
+    }
+    // A mount cannot be renamed or deleted from inside. A copy of a mount has its attributes, set just above.
+    for path in policy.held() {
+        // A link could be replaced, and what it leads to is not what the policy names.
+        if fs::symlink_metadata(path).explain(&kept(path))?.is_symlink() {
+            return Err(format!("{}: it is a link", kept(path)));
+        }
+        let clone = sys::clone_mount(path).explain(&kept(path))?;
+        sys::attach_mount(&clone, path).explain(&kept(path))?;
+    }
+    for path in &policy.keep {
+        sys::set_mount(path, libc::MOUNT_ATTR_RDONLY, 0).explain(&kept(path))?;
     }
     Ok(())
 }

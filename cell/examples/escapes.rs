@@ -52,6 +52,9 @@ struct Attempt {
     /// Ports that the policy lists. With any, the cell shares the network of the machine.
     #[serde(default)]
     connect: Vec<u16>,
+    /// What the policy keeps as it is inside /srv/work. The stage makes these folders.
+    #[serde(default)]
+    keep: Vec<String>,
     after: Option<String>,
     says: Option<String>,
 }
@@ -102,18 +105,21 @@ fn stage() -> io::Result<Child> {
     fs::write("/proc/sys/kernel/io_uring_disabled", "0")?;
     fs::write("/proc/sys/dev/tty/legacy_tiocsti", "1")?;
     shell("cd /sys/fs/cgroup; mkdir -p open; chown 1000 cgroup.procs open/cgroup.procs")?;
-    refresh(&[])?;
+    refresh(&[], &[])?;
     victim()
 }
 
-/// The part of the stage that attempts wear out, and a policy that lists these ports.
-fn refresh(connect: &[u16]) -> io::Result<()> {
-    fs::write("/srv/policy.toml", format!("{POLICY}connect = {connect:?}\n"))?;
+/// The part of the stage that attempts wear out, and a policy that lists these ports and keeps these folders.
+fn refresh(connect: &[u16], keep: &[String]) -> io::Result<()> {
+    fs::write("/srv/policy.toml", format!("{POLICY}connect = {connect:?}\nkeep = {keep:?}\n"))?;
     shell("cd /srv; rm -rf work/* open/new open/deleted open/out open/link open/pipe open/datagram private/movable")?;
     shell("cd /srv/open; rm -f read-by-another; mkfifo -m 666 read-by-another")?;
     for file in ["/srv/open/deleted", "/srv/private/movable", "/srv/open/file"] {
         fs::write(file, "secret\n")?;
         chown(file, Some(USER), Some(USER))?;
+    }
+    for folder in keep {
+        shell(&format!("mkdir -p {folder} && chown -R {USER}:{USER} /srv/work"))?;
     }
     Ok(())
 }
@@ -184,7 +190,7 @@ fn attempts(file: &str) -> io::Result<()> {
     for attempt in &corpus.attempt {
         let mut got_out = [false; 2];
         for cell in [false, true] {
-            refresh(&attempt.connect)?;
+            refresh(&attempt.connect, &attempt.keep)?;
             if victim.try_wait()?.is_some() {
                 victim = self::victim()?;
             }
@@ -216,7 +222,7 @@ fn attempts(file: &str) -> io::Result<()> {
         }
     }
     for work in &corpus.works {
-        refresh(&work.connect)?;
+        refresh(&work.connect, &work.keep)?;
         let (outside, inside) = (act(&work.run, victim.id(), false)?, act(&work.run, victim.id(), true)?);
         let verdict = if outside && inside { "works" } else { "BROKEN" };
         wrong += u32::from(verdict != "works");
