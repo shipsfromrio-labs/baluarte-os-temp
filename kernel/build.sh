@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Builds the kernel into kernel/out/. Runs inside the image builder; see image/build.sh.
+# Builds the kernel into kernel/out/, or with EDITION=machine the one that also knows hardware, into
+# kernel/out-machine/. Runs inside the image builder; see image/build.sh.
 set -euo pipefail
 cd "$(dirname "$0")"
-here=$PWD
+here=$PWD out=$PWD/out
+fragments=("$here/base.config" "$here/security.config")
+[ "${EDITION:-guest}" = guest ] || { fragments+=("$here/$EDITION.config"); out=$here/out-$EDITION; }
 
 read -r version sum < version
 source=/var/tmp/linux-$version
-mkdir -p cache out "$source"
+mkdir -p cache "$out" "$source"
 tarball=cache/linux-$version.tar.xz
 [ -f "$tarball" ] || curl -fsSL -o "$tarball" "https://cdn.kernel.org/pub/linux/kernel/v${version%%.*}.x/linux-$version.tar.xz"
 echo "$sum  $tarball" | sha256sum --check --quiet
@@ -33,15 +36,15 @@ export KCFLAGS="-march=x86-64-v3 -O3"
 export LLVM=1
 cd "$source"
 make --silent allnoconfig
-scripts/kconfig/merge_config.sh -m .config "$here/base.config" "$here/security.config" > /dev/null
+scripts/kconfig/merge_config.sh -m .config "${fragments[@]}" > /dev/null
 make --silent olddefconfig
-python3 "$here/check_config.py" .config "$here/base.config" "$here/security.config"
+python3 "$here/check_config.py" .config "${fragments[@]}"
 [ "${1:-}" != --config-only ] || exit 0
 
 make --silent -j "$(nproc)" bzImage
-cp arch/x86/boot/bzImage "$here/out/vmlinuz"
-cp .config "$here/out/config"
-make --silent kernelrelease > "$here/out/release"
+cp arch/x86/boot/bzImage "$out/vmlinuz"
+cp .config "$out/config"
+make --silent kernelrelease > "$out/release"
 # Every file that the compiler read, for flaws.py. The tools of the build are not in the kernel.
 find . \( -path ./scripts -o -path ./tools \) -prune -o -name '.*.cmd' -exec cat {} + |
-  grep -oE '[[:alnum:]_./-]+\.[chS]\b' | sed "s|^$source/||; s|^\./||" | sort -u > "$here/out/sources"
+  grep -oE '[[:alnum:]_./-]+\.[chS]\b' | sed "s|^$source/||; s|^\./||" | sort -u > "$out/sources"

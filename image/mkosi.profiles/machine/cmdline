@@ -1,0 +1,4 @@
+# What the kernel of this edition is told, besides what image/assemble.sh tells every edition. One line for each word.
+# Programs write to the last console: the screen, where there is one.
+console=ttyS0
+console=tty0

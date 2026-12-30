@@ -3,6 +3,8 @@ __pycache__/
 /image/out/
 /image/cache/
 /kernel/out/
+/kernel/out-machine/
 /kernel/cache/
 /packages/cache/
 /packages/*/out/
+/image/out-machine/
