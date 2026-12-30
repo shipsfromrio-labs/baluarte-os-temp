@@ -39,6 +39,12 @@ LEFT_OUT = re.findall(r"^ +/usr/lib/(lib\S+)$", (HERE / "mkosi.conf").read_text(
 BROKEN = """echo without: $(find /usr/bin /usr/lib -type f \\( -perm /111 -o -name '*.so*' \\) \
   -exec ldd {} + 2> /dev/null | sed -n 's/^\\s*\\(.*\\) => not found$/\\1/p' | sort -u)
 """
+# A login asks for the modules that these files name, and one that is not there is an error in the journal at best. A
+# "-" before the line says that the module may be missing.
+MODULES = """echo modules without: $(grep -ohE '^[^-#].*[^a-z0-9_]pam_[a-z0-9_]+[.]so' /etc/pam.d/* /usr/lib/pam.d/* \
+  | grep -oE 'pam_[a-z0-9_]+[.]so' | sort -u | while read -r name; do
+  [ -n "$(find /usr/lib -path "*/security/$name")" ] || echo "$name"; done)
+"""
 # Other libraries are opened only when a program comes to need them, so ldd says nothing about them, no package has to
 # ask for them, and what is missing shows on the day that somebody needs it. The programs name them in notes of JSON
 # (https://uapi-group.org/specifications/specs/elf_dlopen_metadata/), each with a zero before and after it. grep reads
@@ -95,10 +101,10 @@ def absent(here, notes):
     return found
 
 
-rest = compare.SURFACE + BROKEN + OPENED + LOCKED + CALLS + READ + CRASHES
+rest = compare.SURFACE + BROKEN + MODULES + OPENED + LOCKED + CALLS + READ + CRASHES
 result = vm.boot(sys.argv[1], START + SHARE + rest + "uname -r; systemctl --failed --no-legend --plain")
-lines = result.output.split("\n", 13)
-waited, *used, ports, setuid, modules, broken, here, notes, locked, calls, has, crashes, result.output = lines
+lines = result.output.split("\n", 14)
+waited, *used, ports, setuid, modules, broken, logins, here, notes, locked, calls, has, crashes, result.output = lines
 lacks = absent(set(here.split()), notes)
 unexplained = {feature: program for feature, program in lacks.items() if feature not in WITHOUT}
 shares = [int(time) / SECONDS / 1e9 for time in used]
@@ -108,7 +114,7 @@ missed = [name for name in broken.split()[1:] if any(fnmatch(name, pattern) for 
 print(f"{result.state}: ready in {result.ready_ms:.0f} ms, {result.ready_cpu_ms:.0f} ms of CPU")
 print(f"systemd got ready in {int(waited) / 1000:.0f} ms")
 print(f"one process got {shares[0]:.2f} of a CPU against eight, and {shares[1]:.2f} against eight that start commands")
-print(*surface, broken, f"left out and needed: {missed}", sep="\n")
+print(*surface, broken, logins, f"left out and needed: {missed}", sep="\n")
 print(f"{notes.count('soname')} notes on libraries to open; not here: {lacks}; without a reason: {unexplained}")
 print(f"a service with limits says: {locked}")
 print(f"the kernel says of its calls: {calls}")
@@ -119,7 +125,7 @@ bad = result.state != "running" or int(waited) > 300_000 or shares[0] < 0.8 or s
 # The kernel starts quietly, so whatever systemd says on the console went wrong.
 said = [line for line in result.console.splitlines() if "systemd" in line]
 print(*said, sep="\n")
-bad = bad or bool(missed) or not LEFT_OUT or bool(unexplained) or not notes.strip()
+bad = bad or logins != "modules without:" or bool(missed) or not LEFT_OUT or bool(unexplained) or not notes.strip()
 bad = bad or "Seccomp: 2" not in locked or "Operation not permitted" not in locked or not calls
 bad = bad or not SETTINGS or bool(undone) or crashes != "crashes kept 2, others started 0"
 sys.exit(bad or bool(said) or surface != ["ports 0", "setuid 0", "modules 0"])
