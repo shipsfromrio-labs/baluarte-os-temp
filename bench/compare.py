@@ -23,12 +23,15 @@ echo setuid $(ls -lR /usr | grep -Ec '^-(..[sS]|.....[sS])')
 echo modules $(ls -R /usr/lib/modules 2> /dev/null | grep -c '[.]ko')
 """
 # What the guest reports about itself once it has booted. The sleep lets the last services settle.
-INSIDE = r"""sleep 3
+INSIDE = (
+    r"""sleep 3
 while read -r name value unit; do echo "$name" "$value"; done < /proc/meminfo
 echo processes $(ls -d /proc/[0-9]* | wc -l)
 echo system_us $(systemctl show --property=FinishTimestampMonotonic --value)
 echo spawn $(bash -c 'i=0; while [ $i -lt SPAWNS ]; do /usr/bin/true; i=$((i+1)); done; times' | tr " \n" __)
-""" + SURFACE
+"""
+    + SURFACE
+)
 SPAWNS = 2000
 
 
@@ -109,21 +112,28 @@ def take_turns(options, measure):
     rounds = []
     ours, *rivals = images
     failures = {name: [] for name in rivals}
+
+    def save(**more):
+        if options.out:
+            with open(options.out, "w", encoding="utf-8") as file:
+                said = summary(rounds, list(images)) if rounds else []
+                json.dump({"rounds": rounds, "summary": said, "failures": failures, **more}, file, indent=1)
+
     for number in range(options.pairs):
-        order = random.sample(list(images), len(images))
-        # Ours has to start every time: when it does not, that is the result.
-        rounds.append(
-            {
-                name: measure(images[name]) if name == ours else patiently(measure, images[name], failures[name])
-                for name in order
-            }
-        )
+        turn = {}
+        for name in random.sample(list(images), len(images)):
+            try:
+                # Ours has to start every time: when it does not, that is the result.
+                turn[name] = measure(images[name]) if name == ours else patiently(measure, images[name], failures[name])
+            except (Exception, SystemExit):
+                # A system that gives up is a result too, and whoever reads the numbers has to see which one it was.
+                save(stopped=name)
+                raise
+        rounds.append(turn)
         print(number + 1, json.dumps(rounds[-1]), file=sys.stderr, flush=True)
         result = summary(rounds, list(images))
         # After every round, because one machine that does not come up ends the whole comparison.
-        if options.out:
-            with open(options.out, "w", encoding="utf-8") as file:
-                json.dump({"rounds": rounds, "summary": result, "failures": failures}, file, indent=1)
+        save()
     for name, reasons in failures.items():
         for reason in reasons:
             print(f"{name} did not start once: {reason}")
