@@ -47,13 +47,13 @@ def ordered(turn, names):
     return {name: turn[name] for name in names}
 
 
-def whole(folder, rounds):
-    """The two parts of one machine, or None when it did not do all of the work."""
-    try:
-        parts = [json.loads((folder / part).read_text(encoding="utf-8")) for part in PARTS]
-    except FileNotFoundError:
-        return None
-    return parts if all(len(part["rounds"]) >= rounds for part in parts) else None
+def read(folder):
+    """What the machine wrote of the two parts. One that ended early may have written only the first, or none."""
+    return [json.loads(path.read_text(encoding="utf-8")) for path in (folder / part for part in PARTS) if path.exists()]
+
+
+def whole(parts, rounds):
+    return len(parts) == len(PARTS) and all(len(part["rounds"]) >= rounds for part in parts)
 
 
 def measured(folder):
@@ -71,11 +71,16 @@ def main():
     source, rounds, target = Path(sys.argv[1]), int(sys.argv[2]), Path(sys.argv[3])
     machines = {}
     for folder in sorted(path for path in source.iterdir() if path.is_dir()):
-        parts = whole(folder, rounds)
-        if parts:
+        parts = read(folder)
+        gave_up = [part["stopped"] for part in parts if "stopped" in part]
+        # Only the rivals have a list of failures, because ours has to start every time. Without this, a machine on which
+        # it does not would only be one machine less.
+        if any(name not in parts[0]["failures"] for name in gave_up):
+            raise SystemExit(f"our own system gave up on {folder.name}. Find out why before anything else")
+        if whole(parts, rounds):
             machines[folder] = parts
         else:
-            print(f"left out, because it did not finish: {folder.name}")
+            print(f"left out, because it did not finish: {folder.name}", *(f"({name} gave up)" for name in gave_up))
     if len(machines) < FEWEST:
         raise SystemExit(f"{len(machines)} machines finished, and fewer than {FEWEST} say little about the next one")
     if len({measured(folder) for folder in machines}) > 1:

@@ -82,6 +82,22 @@ class Together(unittest.TestCase):
         self.assertIn("did not finish: machine-2", said)
         self.assertIn("7 machines", said)
 
+    def stop(self, name):
+        """One machine ends in the middle of its second part, because of `name`."""
+        self.write(machines(shift=200, between=50))
+        path = self.folder / "got/machine-2" / together.PARTS[1]
+        result = json.loads(path.read_text())
+        path.write_text(json.dumps(result | {"rounds": result["rounds"][:1], "stopped": name}))
+
+    def test_a_rival_that_gave_up_is_named(self):
+        self.stop("rival")
+        self.assertIn("did not finish: machine-2 (rival gave up)", self.run_it())
+
+    def test_a_machine_on_which_ours_gave_up_is_not_only_one_less(self):
+        self.stop("ours")
+        with self.assertRaisesRegex(SystemExit, "our own system gave up on machine-2"):
+            self.run_it()
+
     def test_a_few_machines_give_no_answer(self):
         self.write(machines(shift=200, between=50, count=4))
         with self.assertRaisesRegex(SystemExit, "4 machines"):

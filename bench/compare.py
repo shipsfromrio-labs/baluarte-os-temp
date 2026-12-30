@@ -22,13 +22,19 @@ SURFACE = r"""echo ports $(cat /proc/net/tcp /proc/net/tcp6 /proc/net/udp /proc/
 echo setuid $(ls -lR /usr | grep -Ec '^-(..[sS]|.....[sS])')
 echo modules $(ls -R /usr/lib/modules 2> /dev/null | grep -c '[.]ko')
 """
+# The time that the host kept from the guest, in ticks of 10 ms. Some kernels, ours among them, take it off the CPU time
+# of their programs, and others leave it in: when there is much of it, CPU times do not compare.
+STOLEN = "stolen() { read -r _ _ _ _ _ _ _ _ ticks _ < /proc/stat; echo $ticks; }\n"
 # What the guest reports about itself once it has booted. The sleep lets the last services settle.
 INSIDE = (
-    r"""sleep 3
+    STOLEN
+    + r"""sleep 3
 while read -r name value unit; do echo "$name" "$value"; done < /proc/meminfo
 echo processes $(ls -d /proc/[0-9]* | wc -l)
 echo system_us $(systemctl show --property=FinishTimestampMonotonic --value)
+before=$(stolen)
 echo spawn $(bash -c 'i=0; while [ $i -lt SPAWNS ]; do /usr/bin/true; i=$((i+1)); done; times' | tr " \n" __)
+echo stolen $(($(stolen) - before))
 """
     + SURFACE
 )
@@ -57,6 +63,7 @@ def measure(image, memory):
         **{name: int(inside[name]) for name in ("ports", "setuid", "modules")},
         # What the shell pays to start one short process and to see it end.
         "spawn_cpu_us": seconds(inside["spawn"]) * 1e6 / SPAWNS,
+        "spawn_stolen_us": int(inside["stolen"]) * 10_000 / SPAWNS,
     }
 
 
@@ -139,7 +146,7 @@ def take_turns(options, measure):
             print(f"{name} did not start once: {reason}")
     for line in result:
         extra = f"  {line['low']:+9.0f} .. {line['high']:+9.0f}  {line['verdict']}" if "verdict" in line else ""
-        print(f"{line['metric']:<14}{line['name']:<16}{line['median']:>9.0f}{extra}")
+        print(f"{line['metric']:<18}{line['name']:<12}{line['median']:>9.0f}{extra}")
 
 
 def main():

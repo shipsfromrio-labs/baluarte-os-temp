@@ -69,18 +69,25 @@ jobs:
             sha256sum image/out/baluarte.raw
             wc -c image/out/update/* rivals/*.qcow2
           } | tee results/machine.txt
+      - name: Give every system the same kind of disk
+        run: |
+          # The rivals publish compressed disks, and QEMU would open each block when the guest asks for it. Ours is raw.
+          for rival in $RIVALS; do
+            qemu-img convert -O raw "rivals/$rival.qcow2" "rivals/$rival.raw"
+            rm "rivals/$rival.qcow2"
+          done
       - name: Take turns
         run: |
           set -o pipefail
           images=(ours=image/out/baluarte.raw)
-          for rival in $RIVALS; do images+=("$rival=rivals/$rival.qcow2:qcow2"); done
+          for rival in $RIVALS; do images+=("$rival=rivals/$rival.raw"); done
           python3 bench/compare.py --pairs "$PAIRS" --out results/compare.json "${images[@]}" | tee results/compare.txt
       - name: Work as agents do
         run: |
           set -o pipefail
           cargo build --release --locked --examples
           images=(ours=image/out/baluarte.raw)
-          for rival in $RIVALS; do images+=("$rival=rivals/$rival.qcow2:qcow2"); done
+          for rival in $RIVALS; do images+=("$rival=rivals/$rival.raw"); done
           python3 bench/work.py --pairs "$PAIRS" --out results/work.json "${images[@]}" | tee results/work.txt
       - name: Start from the memory of a booted machine
         if: always()

@@ -20,6 +20,7 @@ METRICS = {
     "modules": ("modules", "Files the kernel can load into itself"),
     "build": ("build_ms", "Build a fixed Rust project, ms"),
     "build-cpu": ("build_cpu_ms", "CPU time of that build, ms"),
+    "toolcall-half": ("toolcall_half_us", "Sandboxed command on busy CPUs, the middle one, µs"),
     "toolcall": ("toolcall_slow_us", "Sandboxed command on busy CPUs, slowest 1%, µs"),
 }
 SIZE = "Download, MB"
@@ -78,7 +79,7 @@ def markdown(result):
             text = f"{values['is']:,}"
             if "from" in values:
                 text += f" ({values['from']:+,} to {values['to']:+,}"
-                text += ", a tie)" if row["verdicts"][name] == "tie" else ")"
+                text += ", not told apart)" if row["verdicts"][name] == "tie" else ")"
             cells.append(text)
         lines.append(f"| {title} | {row['ours']:,} | " + " | ".join(cells) + " |")
     return "\n".join(lines)

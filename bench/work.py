@@ -48,9 +48,12 @@ directory = "/run/files/vendor"
 # The first build only brings the compiler into memory, which would time the disk of the host.
 # The libraries are only for what came with them: the programs of the system have their own.
 # In bash, because the shell of some of these systems is a smaller one.
-INSIDE = """bash <<'END-OF-SCRIPT'
+INSIDE = (
+    """bash <<'END-OF-SCRIPT'
 set -e
-mkdir -p /run/files /run/build
+"""
+    + compare.STOLEN
+    + """mkdir -p /run/files /run/build
 mount -o ro /dev/vdb /run/files
 mount -t tmpfs tmpfs /run/build
 export HOME=/run/build PATH=/run/files/toolchain/bin:$PATH
@@ -58,9 +61,11 @@ cp -r /run/files/project /run/build/
 cd /run/build/project
 build() { LD_LIBRARY_PATH=/run/files/libraries cargo build --release --offline --quiet --target-dir "../$1"; }
 build first
+before=$(stolen)
 start=${EPOCHREALTIME/./}
 bash -c "$(declare -f build); build second && times"
 echo wall $((${EPOCHREALTIME/./} - start))
+echo stolen $(($(stolen) - before))
 # In a service of its own, as the work of another agent would be.
 systemd-run --quiet /bin/bash -c "exec /run/files/busy load $((2 * $(nproc)))"
 sleep 1
@@ -69,6 +74,7 @@ LD_LIBRARY_PATH=/run/files/libraries /run/files/busy time 1000 /run/files/bwrap 
   --proc /proc --dev /dev --tmpfs /tmp -- /usr/bin/true
 END-OF-SCRIPT
 """
+)
 
 
 def run(*command, **options):
@@ -107,12 +113,13 @@ def make_disk(folder):
 def measure(image, disk):
     path, _, disk_format = image.partition(":")
     result = vm.boot(path, INSIDE, memory=4096, timeout=600, disk_format=disk_format or "raw", disks=[disk])
-    said = dict(re.findall(r"^(wall|half|slow) ([\d.]+)$", result.output, re.MULTILINE))
-    if len(said) < 3:
+    said = dict(re.findall(r"^(wall|stolen|half|slow) ([\d.]+)$", result.output, re.MULTILINE))
+    if len(said) < 4:
         raise SystemExit(f"{image} did not finish the work:\n{result.output}\n{result.console[-3000:]}")
     return {
         "build_ms": int(said["wall"]) / 1000,
         "build_cpu_ms": compare.seconds(result.output) * 1000,
+        "build_stolen_ms": int(said["stolen"]) * 10,
         "toolcall_half_us": float(said["half"]) * 1000,
         "toolcall_slow_us": float(said["slow"]) * 1000,
     }
