@@ -26,7 +26,9 @@ grep -q '^DEFINE_STATIC_CALL(calc_group_shares, calc_smp_shares);$' "$fair" ||
 
 # Nothing about the machine or the moment of the build may reach the result.
 export KBUILD_BUILD_USER=baluarte KBUILD_BUILD_HOST=baluarte KBUILD_BUILD_TIMESTAMP=1970-01-01 KBUILD_BUILD_VERSION=1
-export KCFLAGS=-march=x86-64-v3
+# AMD pays for its fix of SRSO at every return of a function, so the kernel is compiled in one piece and with more of its
+# functions inside their callers: fewer returns, and no protection off.
+export KCFLAGS="-march=x86-64-v3 -O3"
 # Only Clang can build the kernel with checked calls (CONFIG_CFI).
 export LLVM=1
 cd "$source"
