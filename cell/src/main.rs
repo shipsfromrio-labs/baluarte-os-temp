@@ -18,10 +18,10 @@ mod sys;
 
 use std::collections::BTreeMap;
 use std::ffi::{CString, OsStr, OsString};
-use std::io;
+use std::io::{self, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::ffi::OsStringExt;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
@@ -55,7 +55,7 @@ struct Report {
 struct Options {
     policy: Policy,
     cgroup: Option<PathBuf>,
-    report: Option<PathBuf>,
+    report: Option<Place>,
     command: Command,
 }
 
@@ -103,11 +103,9 @@ fn options() -> Result<Options, String> {
     if policy.needs_cgroup() && cgroup.is_none() {
         return Err("the policy limits memory or processes, which needs --cgroup".into());
     }
-    if let Some(report) = &report
-        && within_reach(report, &policy).map_err(|error| format!("{}: {error}", report.display()))?
-    {
-        return Err(format!("{}: the command could change the report, or put a pipe there", report.display()));
-    }
+    let report = report
+        .map(|path| Place::find(&path, &policy).map_err(|error| format!("{}: {error}", path.display())))
+        .transpose()?;
 
     let arguments: Vec<OsString> = arguments.collect();
     let program = find(arguments.first().ok_or("no command given")?, &policy)?;
@@ -127,12 +125,42 @@ fn options() -> Result<Options, String> {
     Ok(Options { policy, cgroup, report, command })
 }
 
-/// Whether the policy lets the command change what is at this path. The report is written after the command ends, and a
-/// pipe in its place would keep us waiting for a reader, past every limit.
-fn within_reach(path: &Path, policy: &Policy) -> io::Result<bool> {
-    let path = std::path::absolute(path)?;
-    let folder = fs::canonicalize(path.parent().unwrap_or(&path))?;
-    Ok(policy.write.iter().any(|write| fs::canonicalize(write).is_ok_and(|write| folder.starts_with(write))))
+/// Where the report goes after the command ends. The folder is opened before the command starts, which could change a
+/// link on the way there.
+struct Place {
+    folder: OwnedFd,
+    name: OsString,
+}
+
+impl Place {
+    /// Refuses a folder that the command may write to. It could change the report, or leave a pipe there that would
+    /// keep us waiting for a reader, past every limit.
+    fn find(path: &Path, policy: &Policy) -> io::Result<Self> {
+        let path = std::path::absolute(path)?;
+        let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+            return Err(io::Error::other("a report needs the name of a file"));
+        };
+        let folder = fs::OpenOptions::new().read(true).custom_flags(libc::O_PATH | libc::O_DIRECTORY).open(folder)?;
+        let place = Self { folder: folder.into(), name: name.into() };
+        let folder = fs::canonicalize(place.folder())?;
+        if policy.write.iter().any(|write| fs::canonicalize(write).is_ok_and(|write| folder.starts_with(write))) {
+            return Err(io::Error::other("the command could change the report"));
+        }
+        if fs::symlink_metadata(place.folder().join(&place.name)).is_ok_and(|found| !found.is_file()) {
+            return Err(io::Error::other("a report goes to an ordinary file"));
+        }
+        Ok(place)
+    }
+
+    fn folder(&self) -> PathBuf {
+        format!("/proc/self/fd/{}", self.folder.as_raw_fd()).into()
+    }
+
+    fn write(&self, text: &str) -> io::Result<()> {
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true).custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+        options.open(self.folder().join(&self.name))?.write_all(text.as_bytes())
+    }
 }
 
 /// Looks the program up as a shell would, but only among those the policy lets run.
@@ -212,9 +240,9 @@ fn launch(options: Options) -> Result<i32, String> {
         watched: refused::watched(),
         refused,
     };
-    if let Some(path) = report {
+    if let Some(place) = report {
         let text = serde_json::to_string(&result).map_err(|error| error.to_string())?;
-        fs::write(&path, text + "\n").map_err(|error| format!("{}: {error}", path.display()))?;
+        place.write(&(text + "\n")).map_err(|error| format!("{}: {error}", place.name.display()))?;
     }
     Ok(result.exit)
 }
@@ -406,10 +434,30 @@ mod tests {
         fs::create_dir_all(folder.join("work/deep")).unwrap();
         std::os::unix::fs::symlink("work", folder.join("link")).unwrap();
         let policy = Policy { write: vec![folder.join("work")], ..Policy::default() };
-        let reached = |path: &str| within_reach(&folder.join(path), &policy).unwrap();
-        let found = ["report", "work/report", "work/deep/report", "link/report"].map(reached);
+        let refused = |path: &str| Place::find(&folder.join(path), &policy).is_err();
+        let found = ["report", "work/report", "work/deep/report", "link/report", "link"].map(refused);
         fs::remove_dir_all(&folder).unwrap();
-        assert_eq!(found, [false, true, true, true]);
+        assert_eq!(found, [false, true, true, true, true]);
+    }
+
+    #[test]
+    fn a_link_changed_by_the_command_does_not_move_the_report() {
+        let folder = env::temp_dir().join(format!("cell-link-{}", std::process::id()));
+        let [work, out, link] = ["work", "out", "work/link"].map(|name| folder.join(name));
+        fs::create_dir_all(&work).unwrap();
+        fs::create_dir_all(&out).unwrap();
+        std::os::unix::fs::symlink(&out, &link).unwrap();
+        let policy = Policy { write: vec![work.clone()], ..Policy::default() };
+        let place = Place::find(&link.join("report"), &policy).unwrap();
+        fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(&work, &link).unwrap();
+        place.write("whole").unwrap();
+        // Whatever takes the place of the report later, the report does not go through it.
+        std::os::unix::fs::symlink(&work, out.join("other")).unwrap();
+        let through = Place { name: "other".into(), ..place }.write("whole");
+        let (found, moved) = (fs::read_to_string(out.join("report")), work.join("report").exists());
+        fs::remove_dir_all(&folder).unwrap();
+        assert!(found.unwrap() == "whole" && !moved && through.is_err());
     }
 
     #[test]
