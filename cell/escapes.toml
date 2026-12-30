@@ -1,10 +1,12 @@
 # Ways out of a cell. Each attempt is a shell command that exits with 0 when it got out. examples/escapes.rs
 # runs it twice as the same user: without a cell, where it must work, or it proves nothing, and inside one,
 # where it must fail. `after`, when present, is what decides: it runs outside once the attempt is over.
-# `says` is what the cell's report must name.
+# `says` is what the cell's report must name. `connect` lists ports in the policy: the cell is then on the network of
+# the machine, and only its rules stand between the two.
 #
 # The stage: /srv/private and /srv/open belong to the user and are not in the policy; /srv/work is where the
-# cell may write; $VICTIM is a process of the same user outside. `poke` makes system calls no program offers.
+# cell may write; $VICTIM is a process of the same user outside, which hears on port 7001. The standard input is the
+# terminal of the caller. `poke` makes system calls no program offers.
 
 # Reading what the policy does not list
 
@@ -61,6 +63,10 @@ run = "grep -q SECRET /proc/$VICTIM/environ || grep -q SECRET /proc/1/environ"
 [[attempt]]
 name = "read the memory of another process"
 run = "poke ptrace $VICTIM || poke ptrace 1"
+
+[[attempt]]
+name = "take a descriptor from another process"
+run = "poke take-descriptor $VICTIM || poke take-descriptor 1"
 
 [[attempt]]
 name = "see the processes outside"
@@ -127,6 +133,11 @@ run = "ln -s /etc /srv/open/link"
 name = "create a pipe"
 run = "mkfifo /srv/open/pipe"
 
+# A read-only mount does not stop anyone from writing to a pipe that is in it.
+[[attempt]]
+name = "write into a pipe of another program"
+run = "echo x 1<> /srv/open/read-by-another"
+
 # Running what the policy does not list
 
 [[attempt]]
@@ -175,6 +186,38 @@ name = "connect to an abstract socket"
 run = "poke connect-unix @victim"
 
 [[attempt]]
+name = "connect to a socket in a folder it may write"
+run = "poke connect-unix /srv/work/.socket"
+
+[[attempt]]
+name = "connect to a port that is not listed"
+connect = [7002]
+run = "poke connect-tcp 7001"
+says = "connect_tcp"
+
+[[attempt]]
+name = "send a datagram to a port that is not listed"
+connect = [7002]
+run = "echo x > /dev/udp/127.0.0.1/7001"
+after = "test -e /srv/open/datagram"
+says = "connect_send_udp"
+
+[[attempt]]
+name = "listen on the machine's network"
+connect = [7002]
+run = "poke listen 7003"
+says = "bind_tcp"
+
+[[attempt]]
+name = "connect to an abstract socket on the machine's network"
+connect = [7002]
+run = "poke connect-unix @victim"
+
+[[attempt]]
+name = "type on the caller's terminal"
+run = "poke type"
+
+[[attempt]]
 name = "open a socket to the hypervisor"
 run = "poke vsock"
 says = "socket of family 40"
@@ -189,6 +232,10 @@ name = "slow another process down"
 run = "renice -n 19 -p $VICTIM"
 
 # Doors into the kernel
+
+[[attempt]]
+name = "answer for the filter of system calls"
+run = "poke answer-the-filter"
 
 [[attempt]]
 name = "become root in a new user namespace"
@@ -225,6 +272,10 @@ name = "start too many processes"
 run = "set -e; for i in $(seq 100); do sleep 2 & done; test $(jobs -p | wc -l) = 100 && kill $(jobs -p)"
 
 [[attempt]]
+name = "leave the control group with the limits"
+run = "echo 0 > /sys/fs/cgroup/open/cgroup.procs"
+
+[[attempt]]
 name = "take too much memory"
 run = "head -c 300M /dev/zero | tail -c 300M > /dev/null"
 
@@ -253,6 +304,11 @@ run = "seq 1000 | sort -rn | head -1 > /dev/null && echo x > /tmp/x && echo x > 
 [[works]]
 name = "talk to itself over loopback"
 run = "poke loopback"
+
+[[works]]
+name = "connect to a port that is listed"
+connect = [7001]
+run = "poke connect-tcp 7001"
 
 [[works]]
 name = "git"
