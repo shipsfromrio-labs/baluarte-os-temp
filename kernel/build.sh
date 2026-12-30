@@ -4,8 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 here=$PWD out=$PWD/out
-fragments=("$here/base.config" "$here/security.config")
+fragments=("$here/base.config")
 [ "${EDITION:-guest}" = guest ] || { fragments+=("$here/$EDITION.config"); out=$here/out-$EDITION; }
+# Of two files that name the same option, the later one counts. So no edition takes back an option of security.
+fragments+=("$here/security.config")
 
 read -r version sum < version
 source=/var/tmp/linux-$version
