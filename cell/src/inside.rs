@@ -119,6 +119,9 @@ fn view(policy: &Policy) -> Step<()> {
     sys::mount(c"proc", Path::new("/proc"), flags | libc::MS_NOEXEC, c"").explain("/proc")?;
     // Inside another user namespace the command would be root again, over a large part of the kernel.
     fs::write("/proc/sys/user/max_user_namespaces", "0").explain("user namespaces")?;
+    // A program that watches files takes one of these, and those of a cell count for its launcher too. The kernel gives
+    // 128 to all the programs of a user together, so what works elsewhere works here.
+    fs::write("/proc/sys/user/max_inotify_instances", "128").explain("inotify instances")?;
     // Landlock does not see programs run from memory. The system makes memory files data unless the program
     // asks otherwise, and the filter refuses that request.
     let data_only = fs::read_to_string("/proc/sys/vm/memfd_noexec").explain("memory files")?;

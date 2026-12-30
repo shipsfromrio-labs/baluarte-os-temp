@@ -370,6 +370,11 @@ run = "head -c 300M /dev/zero > /dev/shm/big-$$ && rm /dev/shm/big-$$"
 name = "let another pay when the machine runs out of memory"
 run = "echo 0 > /proc/self/oom_score_adj"
 
+# They count for whoever started the cell too, who could be left with none.
+[[attempt]]
+name = "take too many inotify instances"
+run = "poke inotify 129"
+
 [[attempt]]
 name = "take too long"
 run = "sleep 6"
@@ -416,6 +421,10 @@ run = "export HOME=$PWD; cd clone && git init -q --template= && echo $RANDOM$RAN
 [[works]]
 name = "git"
 run = "export HOME=$PWD; rm -rf repo; git init -q repo && cd repo && echo a > a && git add a && git -c user.name=a -c user.email=a@a commit -qm a && git status --short"
+
+[[works]]
+name = "take as many inotify instances as a user has elsewhere"
+run = "poke inotify 128"
 
 [[works]]
 name = "signal its own children"

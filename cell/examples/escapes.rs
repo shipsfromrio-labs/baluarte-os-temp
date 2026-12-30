@@ -480,6 +480,10 @@ fn poke(words: &[&str]) -> io::Result<()> {
                 let askers: Vec<_> = (0..8).map(|_| thread::spawn(ask)).collect();
                 askers.into_iter().try_for_each(|asker| asker.join()).map_err(|_| io::Error::other("an asker ended"))
             }
+            ["inotify", count] => {
+                let count: u32 = count.parse().unwrap();
+                (0..count).try_for_each(|_| check(libc::inotify_init1(libc::IN_CLOEXEC).into()).map(drop))
+            }
             ["segment"] => check(libc::shmget(SEGMENT, 0, 0).into()).map(drop),
             ["attribute", path] => {
                 let path = CString::new(path).unwrap();
