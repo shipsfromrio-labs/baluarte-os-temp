@@ -59,7 +59,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ needs.plan.outputs[matrix.system] }}
-      - run: image/build.sh
+      - run: BUILD_CPUS=$(nproc) image/build.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-${{ matrix.system }}
@@ -146,6 +146,6 @@ jobs:
           # No gain is an answer, and not a failure of the run. A void experiment is one.
           code=0
           python3 bench/judge.py "bench/plans/$PLAN.toml" got > verdict.txt || code=$?
-          { echo '```'; cat verdict.txt; echo '```'; grep -h 'Model name' got/*/machine.txt | sort | uniq -c; } |
-            tee -a "$GITHUB_STEP_SUMMARY"
+          { echo '```'; cat verdict.txt; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          find got -name machine.txt -exec grep -h 'Model name' {} + | sort | uniq -c | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$code" -le 1 ]
