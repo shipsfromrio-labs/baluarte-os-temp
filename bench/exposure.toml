@@ -19,9 +19,12 @@ nothing_listed = [
 CVE-2017-10140 = "/usr/lib/libdb-5.3.so"
 CVE-2025-69720 = "/usr/bin/infocmp"
 CVE-2026-107161 = "/usr/lib/sasl2/libdigestmd5.so.3.0.0"
+CVE-2026-115456 = "/usr/lib/libstdc++.so.6"
+CVE-2026-125709 = "/usr/lib/libstdc++.so.6"
 CVE-2026-18739 = "/usr/lib/libpopt.so.0.0.2"
 CVE-2026-18839 = "/usr/lib/libpopt.so.0.0.2"
 CVE-2026-42250 = "/usr/bin/bzip2recover"
+CVE-2026-95619 = "/usr/lib/libstdc++.so.6"
 
 [debian]
 dbus-broker-units = "dbus-broker"
