@@ -1,19 +1,33 @@
+import contextlib
+import io
+import json
+import tempfile
 import tomllib
 import unittest
 import urllib.error
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
+from unittest import mock
 
 import exposure
 
-NAMES = {"debian": {"xz": "xz-utils"}, "nothing_listed": ["tzdata"], "not_shipped": ["perl"]}
+NAMES = {"debian": {"xz": "xz-utils"}, "arch": {"libgcc": "gcc", "libstdc++": "gcc"}, "nothing_listed": ["tzdata"],
+         "not_shipped": ["perl"]}  # fmt: skip
+NOTHING = {kind: [] for kind in exposure.KINDS}
 TOML = Path(__file__).with_name("exposure.toml")
 PADDING = {f"package{number}": {} for number in range(1000)}
 
 
 def flaw(status, fixed=None, **more):
     return {"releases": {"sid": {"status": status, "fixed_version": fixed, **more}}}
+
+
+def packaging(commits=(), diff="", **more):
+    """What Arch's packaging answers about the changes after a package."""
+    listed = [{"committed_date": f"{day}T10:17:01.000+00:00", "message": message} for day, message in commits]
+    file = {"diff": diff, "collapsed": False, "too_large": False}
+    return {"commits": listed, "diffs": [file | more], "compare_timeout": False}
 
 
 class Exposure(unittest.TestCase):
@@ -37,15 +51,13 @@ class Exposure(unittest.TestCase):
     def test_an_old_package_is_caught_under_its_debian_name(self):
         tracker = PADDING | {"xz-utils": {"CVE-1": flaw("resolved", "5.8.6-1"), "CVE-2": flaw("resolved", "5.8.5-1")}}
         findings, unwatched = exposure.scan({"xz": "5.8.5-1", "tzdata": "2026f-1", "perl": "5.44.0-1"}, tracker, NAMES)
-        self.assertEqual(findings["xz"], {"behind": ["CVE-1, fixed in 5.8.6"], "patched": [], "late": [], "open": []})
+        self.assertEqual(findings["xz"], NOTHING | {"behind": ["CVE-1, fixed in 5.8.6"]})
         self.assertEqual(unwatched, [])
 
     def test_a_patch_in_debian_and_a_flaw_without_a_fix_are_told_apart(self):
         flaws = {"CVE-1": flaw("resolved", "1.7-3"), "CVE-2": flaw("open"), "CVE-3": flaw("resolved", "0"),
                  "CVE-4": flaw("open", urgency="unimportant")}  # fmt: skip
-        self.assertEqual(
-            exposure.judge("1.7-1", flaws), {"behind": [], "patched": ["CVE-1, 1.7-3"], "late": [], "open": ["CVE-2"]}
-        )
+        self.assertEqual(exposure.judge("1.7-1", flaws), NOTHING | {"patched": ["CVE-1, 1.7-3"], "open": ["CVE-2"]})
 
     def test_the_version_of_a_debian_package_is_read_whole(self):
         ordered = ["9.0-1", "1:1.0-1", "1:1.0-2", "1:1.0-2+b1", "1:1.0+dfsg-1", "1:1.0.1-1"]
@@ -56,7 +68,7 @@ class Exposure(unittest.TestCase):
         flaws = {"CVE-1": flaw("resolved", "1.7-3"), "CVE-2": flaw("resolved", "1.7-2"), "CVE-3": flaw("open")}
         self.assertEqual(
             exposure.judge("1.7-2", flaws, from_debian=True),
-            {"behind": ["CVE-1, fixed in 1.7-3"], "patched": [], "late": [], "open": ["CVE-3"]},
+            NOTHING | {"behind": ["CVE-1, fixed in 1.7-3"], "open": ["CVE-3"]},
         )
 
     def test_a_debian_package_is_found_under_its_source(self):
@@ -108,11 +120,11 @@ Version: 5.3-2
         # 2.42-7 came after our version, 2.42-6 in the days before it, and nobody knows when 2.42-5 came. The version
         # in experimental, newer by number and older by day, must not hide them.
         late = ["CVE-1, 2.43-9", "CVE-3, 2.42-7", "CVE-4, 2.42-6", "CVE-5, 2.42-5"]
-        self.assertEqual(findings["libc"], {"behind": [], "patched": [], "late": late, "open": []})
+        self.assertEqual(findings["libc"], NOTHING | {"late": late})
         record = {"flaw": "CVE-1", "package": "libc", "version": "2.44+r95-1", "verdict": "present", "why": "w",
                   "link": "https://example.org"}  # fmt: skip
         exposure.looked_at(findings, [record], packages)
-        self.assertEqual(findings["libc"], {"behind": late[:1], "patched": [], "late": late[1:], "open": []})
+        self.assertEqual(findings["libc"], NOTHING | {"behind": late[:1], "late": late[1:]})
         for texts in [("", index), (changelog, "")]:
             findings, _ = exposure.scan(packages, tracker, NAMES)
             with self.assertRaises(exposure.Unknown):
@@ -124,6 +136,88 @@ Version: 5.3-2
         with self.assertRaises(exposure.Unknown):
             exposure.judge("1.0-1", {"CVE-1": flaw("a new word")})
         self.assertEqual(exposure.scan({"new": "1-1"}, PADDING, NAMES)[1], ["new"])
+
+    def test_a_flaw_that_only_arch_names_is_listed_from_its_day(self):
+        commits = [("2026-12-10", "consistent style"), ("2026-12-20", "drop CVE-2026-3, which 1.2 has"),
+                   ("2026-12-30", "apply CVE-2026-1"), ("2026-12-24", "CVE-2026-1: first try")]  # fmt: skip
+        diff = "@@ -1,3 +1,3 @@\n   # CVE-2026-4\n-  # CVE-2026-3\n+  # CVE-2026-1\n+  # CVE-2026-2"
+        self.assertEqual(
+            exposure.named_since(packaging(commits, diff)),
+            {"CVE-2026-1": date(2026, 12, 24), "CVE-2026-2": date(2026, 12, 10)},
+        )
+        self.assertEqual(exposure.named_since(packaging()), {})
+
+    def test_arch_is_asked_about_every_package_by_its_recipe(self):
+        packages = {"libgcc": "16.2.1+r23-1", "libstdc++": "16.2.1+r23-1", "tzdata": "1:2026f-1", "perl": "5.44.0-1",
+                    "glibc": "2.44+r108+gcea36da5af2b-0.1"}  # fmt: skip
+        ours = (TOML.parent.parent / "packages/glibc/base").read_text().strip().replace("+", "%2B")
+        asked = []
+
+        def ask(url):
+            asked.append(url.split("packages%2F")[1])
+            return packaging([("2026-12-28", "CVE-2026-1")] if "tzdata" in url else [])
+
+        findings = {}
+        days = exposure.add_later(findings, packages, NAMES, date(2026, 12, 30), ask)
+        self.assertEqual(days, {("tzdata", "CVE-2026-1"): 2})
+        self.assertEqual(findings, {"tzdata": NOTHING | {"later": ["CVE-2026-1"]}})
+        tags = [("gcc", "16.2.1%2Br23-1"), ("tzdata", "1-2026f-1"), ("glibc", ours)]
+        self.assertEqual(asked, [f"{name}/repository/compare?from={tag}&to=main" for name, tag in tags])
+
+    def test_a_part_of_an_answer_from_arch_is_no_answer(self):
+        def refuse(url):
+            raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+
+        many = packaging([("2026-12-30", "x")] * 100)
+        cut = [packaging(collapsed=True), packaging(too_large=True), packaging() | {"compare_timeout": True}, many]
+        for ask in [refuse, *(lambda url, answer=answer: answer for answer in cut)]:
+            with self.assertRaisesRegex(exposure.Unknown, "tzdata 1-1"):
+                exposure.add_later({}, {"tzdata": "1-1"}, NAMES, date(2026, 12, 30), ask)
+
+    def test_the_two_sources_add_up(self):
+        kernel = (TOML.parent.parent / "kernel/version").read_text().split()[0]
+        tracker = PADDING | {"libssh2": {"CVE-2026-1": flaw("resolved", "1.12-1"), "CVE-2026-2": flaw("open")}}
+
+        def run(debian, arch, distribution="arch", **more):
+            """The exit code and the text, when Debian and Arch have had their fixes for so many days."""
+            first, named = (datetime.now(UTC).date() - timedelta(days=days) for days in (debian, arch))
+
+            def fetch(url, read=None):
+                if url == exposure.KERNELS:
+                    return {"releases": [{"version": kernel, "iseol": False}]}
+                if url.startswith(exposure.ARCHIVE):
+                    return {"fileinfo": {"0": [{"first_seen": f"{first:%Y%m%d}T000000Z", "name": "a.dsc"}]}}
+                if url.endswith("Packages.xz"):
+                    return "Package: libssh2\nVersion: 1.11.1-8\n"
+                return packaging([(named, "CVE-2026-1 CVE-2026-2")], **more)
+
+            with tempfile.TemporaryDirectory() as folder, mock.patch.object(exposure, "fetch", fetch):
+                manifest, known = Path(folder, "manifest"), Path(folder, "tracker")
+                config = {"distribution": distribution, "release": "sid"}
+                packages = [{"name": "libssh2", "version": "1.11.1-8"}]
+                manifest.write_text(json.dumps({"config": config, "packages": packages}))
+                known.write_text(json.dumps(tracker))
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    return exposure.main(manifest, tracker=known), out.getvalue()
+
+        for debian, arch in [(3, 9), (9, 3)]:
+            code, text = run(debian, arch)
+            self.assertEqual(code, 1)
+            self.assertIn(f"CVE-2026-1, fixed in 1.12, {debian} days ago", text)
+            self.assertIn(f"CVE-2026-2, {arch} days ago", text)
+            self.assertIn("; 2 flaws behind a fix\nexposure 9\n", text)
+        self.assertIn("; 1 flaws behind a fix\nexposure 3\n", run(3, 9, "debian")[1])
+        code, text = run(3, 9, too_large=True)
+        self.assertEqual((code, text.count("exposure")), (3, 0))
+
+    def test_a_flaw_that_arch_names_leaves_with_its_file_or_by_a_record(self):
+        findings = {"a": {"later": ["CVE-1", "CVE-2"]}}
+        gone = exposure.leave_out(findings, {"CVE-1": "/usr/bin/a"}, ["f:644:0:0 00 ./usr/lib/os-release"])
+        self.assertEqual((findings, len(gone)), ({"a": {"later": ["CVE-2"]}}, 1))
+        record = {"flaw": "CVE-2", "package": "a", "version": "1-1", "why": "w", "link": "https://example.org"}
+        for verdict, left in [("present", ["CVE-2"]), ("included", [])]:
+            exposure.looked_at(findings, [record | {"verdict": verdict}], {"a": "1-1"})
+            self.assertEqual(findings, {"a": {"later": left}})
 
     def test_a_flaw_leaves_only_with_its_program(self):
         text, programs = "CVE-1, fixed in 2", {"CVE-1": "/usr/bin/a"}

@@ -1,4 +1,5 @@
-# For bench/exposure.py: how Arch's package names map to Debian's source packages, where they differ.
+# For bench/exposure.py: how Arch's package names map to Debian's source packages and to Arch's recipes, where they
+# differ.
 
 # Packages whose programs image/mkosi.conf takes out again.
 not_shipped = ["perl", "perl-error", "perl-mailtools", "perl-timedate"]
@@ -25,6 +26,21 @@ CVE-2026-18739 = "/usr/lib/libpopt.so.0.0.2"
 CVE-2026-18839 = "/usr/lib/libpopt.so.0.0.2"
 CVE-2026-42250 = "/usr/bin/bzip2recover"
 CVE-2026-95619 = "/usr/lib/libstdc++.so.6"
+
+# The names of the packages in Arch's packaging, where one recipe makes more than one package.
+[arch]
+ca-certificates-mozilla = "nss"
+ca-certificates-utils = "ca-certificates"
+dbus-broker-units = "dbus-broker"
+dbus-units = "dbus-broker"
+device-mapper = "lvm2"
+libelf = "elfutils"
+libgcc = "gcc"
+libldap = "openldap"
+libp11-kit = "p11-kit"
+"libstdc++" = "gcc"
+systemd-libs = "systemd"
+util-linux-libs = "util-linux"
 
 [debian]
 dbus-broker-units = "dbus-broker"

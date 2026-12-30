@@ -18,11 +18,18 @@ exposure.toml, with the reason and a link. The record holds for one version of o
 flaw is listed again. It never takes away a flaw behind a fix. One that Debian fixed and the image has counts as behind
 Debian's fix.
 
+Debian does not know every flaw, so for an image from Arch the repositories of Arch's recipes are asked too. A flaw
+that a commit after our package names, in its message or in the lines it adds, counts as well. The wait starts on the
+day of the message that first names it, and with none, on that of the first commit after our package. It does not count
+when those commits also took the name out of the recipe, because then ours had the fix, nor when a record says that ours
+does not have the flaw. The two sources only add up: what one says is behind a fix counts, whatever the other says, and
+the longest wait is the longest of both. What neither names is not seen.
+
 `files` is what image/list.sh prints. With it, a flaw does not count when the image left out the one file that has
 it, which exposure.toml names.
 
-Exit code: 0 when nothing is behind a fix, 1 when something is, 3 when the answer is not known, because the
-tracker could not be read or nobody watches a package of the image.
+Exit code: 0 when nothing is behind a fix, 1 when something is, 3 when the answer is not known, because one
+of the two could not be read or nobody watches a package of the image.
 """
 
 import json
@@ -46,14 +53,18 @@ ARCHIVE = "https://snapshot.debian.org/mr/package"
 INDEX = "https://snapshot.debian.org/archive/debian/{day}T000000Z/dists/{release}/main/binary-amd64/Packages.xz"
 CHANGES = "https://metadata.ftp-master.debian.org/changelogs/main/{folder}/{source}/unstable_changelog"
 ARCH = "https://archive.archlinux.org/packages/{letter}/{package}/"
+PACKAGING = "https://gitlab.archlinux.org/api/v4/projects/archlinux%2Fpackaging%2Fpackages%2F{name}/repository/compare"
+FLAW = re.compile(r"CVE-\d+-\d+")
 # On 2026-12-30 no margin listed 54 flaws, 14 days 57, 30 days 87 and 90 days 165. Without the days it was 1,643.
 EARLY = timedelta(days=14)
 KINDS = {
     "behind": "A fixed version exists",
+    "later": "Arch's packaging names it after our package",
     "patched": "Debian patched this very version, so look whether Arch did",
     "late": "Debian fixed an older version, but only after ours came out, so look whether ours has the fix",
     "open": "Debian has no fix, or has not decided",
 }
+COUNTED = ("behind", "later")
 VERDICTS = {
     "patched": "Arch patched it",
     "included": "the authors' version has the fix",
@@ -195,6 +206,45 @@ def keep_late(findings, packages, names, ask, read):
         found["late"] = [text for text in found["late"] if text.split(", ")[1] in young]
 
 
+def named_since(answer):
+    """The flaws that Arch's packaging names in what changed after our package, with the day of each."""
+    commits, files = answer["commits"], answer["diffs"]
+    # GitLab can stop at 100 commits, and does not say so.
+    cut = len(commits) >= 100 or answer["compare_timeout"]
+    if cut or any(file["collapsed"] or file["too_large"] for file in files):
+        raise Unknown("the answer is not whole")
+    lines = [line for file in files for line in file["diff"].splitlines()]
+    new, old = ({flaw for line in lines if line[:1] == sign for flaw in FLAW.findall(line)} for sign in "+-")
+    dated = [(datetime.fromisoformat(commit["committed_date"]).astimezone(UTC).date(), commit["message"])
+             for commit in commits]  # fmt: skip
+    days = {flaw: min(day for day, _ in dated) for flaw in new}
+    for day, message in sorted(dated, reverse=True):
+        days |= dict.fromkeys(FLAW.findall(message), day)
+    return {flaw: day for flaw, day in days.items() if flaw not in old}
+
+
+def add_later(findings, packages, names, today, ask):
+    """Puts what Arch's packaging names after our packages in "later", and returns the days as `waits` does."""
+    known, days = {}, {}
+    for package, version in packages.items():
+        if package in names["not_shipped"]:
+            continue
+        name = names["arch"].get(package, package)
+        # A package of our own came from one of Arch's, and Arch does not have ours.
+        base = HERE.parent / "packages" / name / "base"
+        tag = (base.read_text().strip() if base.exists() else version).replace(":", "-")
+        if (name, tag) not in known:
+            try:
+                url = f"{PACKAGING.format(name=name)}?from={urllib.parse.quote(tag)}&to=main"
+                known[name, tag] = named_since(ask(url))
+            except (OSError, Unknown) as error:
+                raise Unknown(f"Arch's packaging, asked about {name} {tag}: {error}") from error
+        for flaw, day in sorted(known[name, tag].items()):
+            findings.setdefault(package, {kind: [] for kind in KINDS})["later"].append(flaw)
+            days[package, flaw] = (today - day).days
+    return days
+
+
 def debian_sources(packages, index):
     """The source packages of an image from Debian, with their versions, from the archive's index of that day."""
     known = {}
@@ -243,11 +293,12 @@ def leave_out(findings, places, files):
         raise Unknown("the list of files is not that of an image")
     gone = []
     for found in findings.values():
-        for text in list(found["behind"]):
-            place = places.get(text.split(",")[0])
-            if place and place not in there:
-                found["behind"].remove(text)
-                gone.append(f"{text}: {place} is not in the image")
+        for kind in COUNTED:
+            for text in list(found.get(kind, [])):
+                place = places.get(text.split(",")[0])
+                if place and place not in there:
+                    found[kind].remove(text)
+                    gone.append(f"{text}: {place} is not in the image")
     return gone
 
 
@@ -262,7 +313,8 @@ def looked_at(findings, records, packages, from_debian=False):
         # A record is about Arch's package. Debian's can have the same version and other patches.
         if from_debian or packages.get(package) != version:
             continue
-        for kind in ("patched", "late", "open"):
+        # What is in "later" counts already.
+        for kind in ("patched", "late", "open", *(["later"] if verdict != "present" else [])):
             listed = findings.get(package, {}).get(kind, [])
             for text in [text for text in listed if text.split(",")[0] == flaw]:
                 listed.remove(text)
@@ -320,11 +372,13 @@ def main(manifest, files=None, tracker=None):
         flaws = json.loads(tracker.read_text(encoding="utf-8")) if tracker else fetch(TRACKER)
         findings, unwatched = scan(packages, flaws, names, from_debian)
         keep_late(findings, packages, names, fetch, read_text)
+        watched, today = len(findings), datetime.now(UTC).date()
+        since = {} if from_debian else add_later(findings, packages, names, today, fetch)
         checked = looked_at(findings, names.get("looked_at", []), packages, from_debian)
         gone = leave_out(findings, names["only_in"], files.read_text(encoding="utf-8").splitlines()) if files else []
-        today = datetime.now(UTC).date()
         late = kernel_behind(kernel, fetch(KERNELS), today)
         days = waits(findings, flaws, names, today, fetch)
+        days |= {(package, flaw): since[package, flaw] for package in findings for flaw in findings[package]["later"]}
     except (OSError, ValueError, KeyError, Unknown) as error:
         print(f"UNKNOWN: {type(error).__name__}: {error}")
         return 3
@@ -333,12 +387,12 @@ def main(manifest, files=None, tracker=None):
         print(f"\n{title}:")
         for package, found in findings.items():
             for flaw in found[kind]:
-                ago = f", {days[package, flaw]} days ago" if kind == "behind" else ""
+                ago = f", {days[package, flaw]} days ago" if kind in COUNTED else ""
                 print(f"  {package} {packages[package]}: {flaw}{ago}")
     print("\nLeft out with the file that has them:", *gone, sep="\n  ")
     print("\nChecked by hand in this version:", *checked, sep="\n  ")
-    behind = sum(len(found["behind"]) for found in findings.values())
-    print(f"\n{len(findings)} of {len(packages)} packages have a history in the tracker; {behind} flaws behind a fix")
+    behind = len({(package, text.split(",")[0]) for package, text in days})
+    print(f"\n{watched} of {len(packages)} packages have a history in the tracker; {behind} flaws behind a fix")
     if unwatched:
         print("UNKNOWN: nobody watches " + ", ".join(unwatched))
         return 3
