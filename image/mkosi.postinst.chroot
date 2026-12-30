@@ -24,3 +24,7 @@ systemctl mask systemd-hwdb-update.service systemd-journal-catalog-update.servic
 # The slots carry their own boot loader, nobody logs in, and nobody collects core dumps.
 systemctl mask systemd-boot-update.service systemd-update-utmp.service systemd-coredumpd.service \
   systemd-coredump-register.service systemd-networkd-persistent-storage.service
+# image/mkosi.conf leaves out the module that records who logged in last. Only Arch has this file.
+if [ -f /etc/pam.d/system-login ]; then
+  sed -i '/pam_lastlog2\.so/d' /etc/pam.d/system-login
+fi
