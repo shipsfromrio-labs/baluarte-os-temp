@@ -1,0 +1,9 @@
+# The first of two steps of every boot. systemd reads /etc before anything is mounted, and there is no initrd that could
+# mount it earlier. So baluarte-state-generator makes this the target of the boot, state-ready.service lets systemd read
+# /etc again, and only then the usual target starts.
+[Unit]
+Description=State in place
+DefaultDependencies=no
+Wants=state.service state-ready.service
+After=state.service state-ready.service
+AllowIsolate=yes

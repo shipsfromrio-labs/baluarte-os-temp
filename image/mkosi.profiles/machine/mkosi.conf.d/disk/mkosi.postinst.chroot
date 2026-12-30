@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+# What belongs to people lives with the state. The root file system only has the names that lead there.
+rm -rf /home /root /srv
+ln -s var/home /home
+ln -s var/roothome /root
+ln -s var/srv /srv
+# The identity of the machine is the name of its partition of state: see baluarte-state-generator. A copy of it in /etc
+# would only be one more place to be wrong.
+systemctl mask systemd-machine-id-commit.service

@@ -1,0 +1,17 @@
+#!/usr/bin/bash
+# First step of a boot: state.target instead of the usual one, and the identity of this machine.
+#
+# systemd takes the identity from /etc/machine-id, which is empty in the image, and makes one up for this boot. The
+# journal, the network and D-Bus want one that stays, and ask before any disk is mounted. So the partition of state has
+# the identity for its UUID: the kernel knows that as soon as it knows the disk, encrypted or not. A machine that starts
+# for the first time keeps what systemd made up, and /usr/lib/baluarte/state makes the partition with it.
+set -u
+# This runs again whenever systemd reads its files again. By then the state is there.
+! mountpoint --quiet /var || exit 0
+ln -s /usr/lib/systemd/system/state.target "$2/default.target"
+
+. /usr/lib/baluarte/disks
+if disk=$(boot_disk) && part=$(state_on "$disk") && id=$(machine_id "$part"); then
+  # /etc/machine-id is this same file, mounted there.
+  echo "$id" > /run/machine-id
+fi
