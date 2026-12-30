@@ -22,7 +22,8 @@ after Arch's:
 | `cea36da` | CVE-2026-146837: `catopen` refuses a `LANG` that names a path |
 
 The release `0.1` sorts after Arch's r95 and before any package that Arch makes of this commit or a later one.
-Then `packages/build.sh` stops, and this folder goes. It does not notice a fix that Arch would patch into r95.
+Then `packages/build.sh` stops, and this folder goes. It also stops when Arch has any other package than the one named
+in `base`, because Arch can patch a fix into r95: then somebody has to look.
 
 ## What ran, on 2026-12-30
 

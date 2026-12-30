@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Builds our own packages, each into the folder out/ of its recipe. Runs inside the image builder; see image/build.sh.
 # A recipe here is Arch's, on a commit of the authors that fixes a flaw Arch still has: docs/adr/0001-base.md. It ends
-# when Arch has that version or a newer one, and then this stops. --check looks only at that.
+# when Arch has that version or a newer one, and then this stops. It also stops when Arch has any other package than the
+# one in the file `base`, which the recipe came from: Arch can patch a fix into an old version. --check looks only at
+# that.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -13,6 +15,12 @@ for recipe in */PKGBUILD; do
   base=$(pacman -Sddp --print-format %v "$name")
   if [ "$(vercmp "$base" "$ours")" -ge 0 ]; then
     echo "Arch has $name $base, and ours is $ours: remove packages/$name, which is no longer needed" >&2
+    exit 1
+  fi
+  from=$(cat "$name/base")
+  if [ "$base" != "$from" ]; then
+    echo "Arch has $name $base, and ours came from $from: look whether it has the fixes. If it has them all, remove" \
+      "packages/$name. If not, write $base in packages/$name/base" >&2
     exit 1
   fi
   [ "${1:-}" != --check ] || continue
