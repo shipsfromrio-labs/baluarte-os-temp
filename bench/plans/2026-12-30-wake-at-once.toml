@@ -1,0 +1,25 @@
+# Written before the run, and not changed after it. A new question is a new file.
+question = "Do sandboxed commands start sooner on busy CPUs when whoever wakes up may interrupt at once, and does it cost nothing else?"
+old = "dbd71a96cb220508d66cfa860c24fe7f32a8fe31"
+new = "c8515b9695059a989855837df0b435f2d4cb002a"
+
+# As many as in 2026-12-29-one-piece: they find a true gain of 5% nine times in ten, and one of 3% every second time.
+machines = 12
+machines_needed = 10
+rounds = 15
+
+# Two things hold a command back in Linux 7.3. The one that runs keeps its turn, and a CPU that only computes is not
+# told that somebody waits. Each was tried alone, and neither helped: the other one was still there. This changes both.
+primary = "toolcall_half_us"
+least_gain = 0.03
+
+# How much worse each of these may be, at the bad end of its interval. More changes of program can cost a build.
+[no_worse]
+build_ms = 0.01
+build_cpu_ms = 0.01
+toolcall_slow_us = 0.05
+
+[then]
+gain = "run the isolation, update and power cut tests on the new system, and ask the owner to merge"
+no_gain = "close the branch, and keep the numbers"
+void = "say why, repair the bench, and measure all machines again"
