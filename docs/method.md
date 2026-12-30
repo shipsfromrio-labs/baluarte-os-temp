@@ -32,7 +32,7 @@ it, each number below is one that nobody can check.
 
 | What | Old run | What was weak | How it is repeated |
 |---|---|---|---|
-| boot, memory, spawn, build, toolcall against rivals | 52282111840 | one machine, 10 rounds | `compare`, on several machines |
+| boot, memory, spawn, build, toolcall against rivals | 52282111840 | one machine, 10 rounds | `compare`, on eight machines |
 | ports, setuid, modules, surface, size | 52282111840 | nothing: they are counts | once, on any machine |
 | worktree | 52282111840 | one machine, 20 rounds | several machines |
 | update, 300 power cuts | 52081063015 | an image from before the last changes | `ci` with 300 cuts |
@@ -41,5 +41,5 @@ it, each number below is one that nobody can check.
 | the five doors closed in 6d79960 | none | only tried on our machine | `ci`, and a plan for their cost |
 | the kernel in one piece, a246b25 | 52330260350 | it gave the idea | `experiment`, plan `2026-12-29-one-piece` |
 
-`compare` still draws its interval from the rounds of one machine. Before the rivals are measured again, it has to
-learn to put machines together the way the judge does.
+`compare` measures on eight machines, and `bench/together.py` counts each of them once. The rows of the scoreboard that
+have no `machines` are from before that, and their intervals are about one machine only.

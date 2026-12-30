@@ -1,6 +1,6 @@
-"""Turns the artifact of one public run of `compare` into rows of the scoreboard, so that nobody copies a number.
+"""Turns what together.py made of one public run of `compare` into rows of the scoreboard, so that nobody copies a number.
 
-Usage: score.py <folder of the artifact> <address of the run> <date of the run>
+Usage: score.py <folder that together.py wrote> <address of the run> <date of the run>
 Prints the `[[result]]` tables for scoreboard.toml, and then the same as a table for people.
 """
 
@@ -52,13 +52,13 @@ def rows(compare, rivals, machine):
     return result
 
 
-def table(row, run, date, rounds):
+def table(row, run, date, rounds, machines=1):
     def inline(values):
         return "{ " + ", ".join(f"{key} = {value}" for key, value in values.items()) + " }"
 
     lines = ["[[result]]", f'metric = "{row["metric"]}"', f"date = {date}", f'run = "{run}"']
     if row["metric"] != "size":
-        lines.append(f"rounds = {rounds}")
+        lines += [f"machines = {machines}", f"rounds = {rounds}"]
     lines.append(f"ours = {row['ours']}")
     lines += [f"rivals.{name} = {inline(values)}" for name, values in row["rivals"].items()]
     return "\n".join(lines)
@@ -93,7 +93,7 @@ def main():
     names = dict.fromkeys(line["name"] for line in compare["summary"])
     rivals = {name: json.loads((folder / f"{name}.json").read_text(encoding="utf-8")) for name in list(names)[1:]}
     result = rows(compare, rivals, (folder / "machine.txt").read_text(encoding="utf-8"))
-    print("\n\n".join(table(row, run, date, len(compare["rounds"])) for row in result))
+    print("\n\n".join(table(row, run, date, len(compare["rounds"]), compare["machines"]) for row in result))
     print()
     print(markdown(result))
 
