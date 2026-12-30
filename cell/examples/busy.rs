@@ -2,6 +2,7 @@
 //!
 //! ```text
 //! busy load PROCESSES          keeps that many processes counting, until somebody ends it
+//! busy starts                  starts `busy exit`, waits for it, sleeps 1 ms, and so on until somebody ends it
 //! busy time CALLS COMMAND...   runs the command one time after another and prints the median and the slowest 1%
 //! busy exit                    only ends: a short program for `time` to start
 //! ```
@@ -9,16 +10,18 @@
 use std::hint::spin_loop;
 use std::io;
 use std::process::Command;
-use std::time::Instant;
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 fn main() -> io::Result<()> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
     match &words[..] {
         ["load", processes] => load(processes.parse().map_err(io::Error::other)?),
+        ["starts"] => starts(),
         ["time", calls, command, rest @ ..] => time(calls.parse().map_err(io::Error::other)?, command, rest),
         ["exit"] => Ok(()),
-        _ => Err(io::Error::other("usage: busy load PROCESSES | busy time CALLS COMMAND... | busy exit")),
+        _ => Err(io::Error::other("usage: busy load PROCESSES | busy starts | busy time CALLS COMMAND... | busy exit")),
     }
 }
 
@@ -31,6 +34,14 @@ fn load(processes: u32) -> io::Result<()> {
     }
     loop {
         spin_loop();
+    }
+}
+
+fn starts() -> io::Result<()> {
+    let itself = std::env::current_exe()?;
+    loop {
+        Command::new(&itself).arg("exit").status()?;
+        sleep(Duration::from_millis(1));
     }
 }
 

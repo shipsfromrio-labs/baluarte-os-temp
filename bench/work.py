@@ -1,7 +1,7 @@
 """Does what agents do inside several images, in turns, and says which differences are real.
 
 Three things: build a Rust project, start a short program, and start a sandboxed command while other work takes every
-CPU.
+CPU. The other work is of three kinds, one after another. Our kernel was tuned with the first, and not with the others.
 
 Usage: work.py [--pairs 10] [--out file] name=image[:qcow2] name=image[:qcow2] ...
 
@@ -69,12 +69,34 @@ echo wall $((${EPOCHREALTIME/./} - start))
 echo stolen $(($(stolen) - before))
 # The same program on every system, started by itself, before our load. compare.py starts the system's own.
 echo spawn $(LD_LIBRARY_PATH=/run/files/libraries /run/files/busy time 1000 /run/files/busy exit)
+loads=$((2 * $(nproc)))
+load() { systemd-run --quiet --unit="busy-$1" /bin/bash -c "$2"; }
+sandboxed() {
+  sleep 1
+  LD_LIBRARY_PATH=/run/files/libraries /run/files/busy time "$1" /run/files/bwrap --unshare-all --uid 1000 --gid 1000 \
+    --die-with-parent --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+    --proc /proc --dev /dev --tmpfs /tmp -- /usr/bin/true
+}
+# A load that died early would have left the command alone, and one that lives on would be there for the next.
+end() {
+  [ "$(grep -lsx busy /proc/[0-9]*/comm | wc -l)" -ge "$loads" ] || { echo "a load died"; exit 1; }
+  systemctl stop "busy-*.service"
+  while grep -qsx busy /proc/[0-9]*/comm; do sleep 0.1; done
+}
 # In a service of its own, as the work of another agent would be.
-systemd-run --quiet /bin/bash -c "exec /run/files/busy load $((2 * $(nproc)))"
-sleep 1
-LD_LIBRARY_PATH=/run/files/libraries /run/files/busy time 1000 /run/files/bwrap --unshare-all --uid 1000 --gid 1000 --die-with-parent \
-  --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
-  --proc /proc --dev /dev --tmpfs /tmp -- /usr/bin/true
+load one "exec /run/files/busy load $loads"
+sandboxed 1000
+end
+# The same work, of as many agents as there are programs.
+for ((n = 0; n < loads; n++)); do load "$n" "exec /run/files/busy load 1"; done
+echo crowd $(sandboxed 300)
+end
+# One agent whose programs are short, and wait in between.
+load starts "for ((n = 0; n < $loads; n++)); do /run/files/busy starts & done; wait"
+echo starts $(sandboxed 300)
+end
+# Only a script that came this far says so.
+echo loads $loads
 END-OF-SCRIPT
 """
 )
@@ -116,8 +138,9 @@ def make_disk(folder):
 def measure(image, disk):
     path, _, disk_format = image.partition(":")
     result = vm.boot(path, INSIDE, memory=4096, timeout=600, disk_format=disk_format or "raw", disks=[disk])
-    said = dict(re.findall(r"^(wall|stolen|spawn half|half|slow) ([\d.]+)", result.output, re.MULTILINE))
-    if len(said) < 5:
+    names = "wall|stolen|spawn half|half|slow|crowd half|starts half|loads"
+    said = dict(re.findall(rf"^({names}) ([\d.]+)", result.output, re.MULTILINE))
+    if len(said) < 8:
         raise SystemExit(f"{image} did not finish the work:\n{result.output}\n{result.console[-3000:]}")
     return {
         "build_ms": int(said["wall"]) / 1000,
@@ -127,6 +150,9 @@ def measure(image, disk):
         "spawn_same_wall_us": float(said["spawn half"]) * 1000,
         "toolcall_half_us": float(said["half"]) * 1000,
         "toolcall_slow_us": float(said["slow"]) * 1000,
+        # Only the middle one: the slowest 1% of 300 are three.
+        "toolcall_crowd_half_us": float(said["crowd half"]) * 1000,
+        "toolcall_starts_half_us": float(said["starts half"]) * 1000,
     }
 
 
