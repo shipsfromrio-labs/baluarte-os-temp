@@ -248,6 +248,9 @@ fn supervise(socket: &OwnedFd, process: &OwnedFd, deadline: Option<Instant>) -> 
         let wait = deadline.map_or(-1, |deadline| {
             deadline.saturating_duration_since(Instant::now()).as_micros().div_ceil(1000).min(i32::MAX as u128) as i32
         });
+        // Looked at every time, and not only when nothing happens: refused calls can arrive without a pause. And looked
+        // at before the wait, so that a command that ended in time has its message read.
+        let late = deadline.is_some_and(|deadline| Instant::now() >= deadline);
         // SAFETY: `entries` outlives the call and its length is right.
         let ready = unsafe { libc::poll(entries.as_mut_ptr(), entries.len() as libc::nfds_t, wait) };
         if ready < 0 {
@@ -283,9 +286,7 @@ fn supervise(socket: &OwnedFd, process: &OwnedFd, deadline: Option<Instant>) -> 
             }
         } else if entries[2].revents != 0 {
             return Ok(seen);
-        }
-        // Looked at every time, and not only when nothing happened: refused calls can arrive without a pause.
-        if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+        } else if late {
             seen.timed_out = true;
             seen.exit = TIMED_OUT;
             return Ok(seen);
@@ -360,5 +361,35 @@ impl Group {
             eprintln!("cell: {}: {error}", self.folder.display());
         }
         usage
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What the launcher sees of a command that sent these messages, with this much time from now on. The descriptor
+    /// for refused calls always has something to read, as when they arrive without a pause.
+    fn watch(messages: &[&str], limit: Duration) -> Seen {
+        let (socket, theirs) = sys::message_pair().unwrap();
+        let busy: OwnedFd = fs::File::open("/dev/zero").unwrap().into();
+        for message in messages {
+            sys::send(&theirs, message.as_bytes(), (*message == "started").then_some(&busy)).unwrap();
+        }
+        let (process, _alive) = pipe().unwrap();
+        supervise(&socket, &process, Some(Instant::now() + limit)).unwrap()
+    }
+
+    #[test]
+    fn time_runs_out_while_refused_calls_keep_arriving() {
+        let (done, wait) = std::sync::mpsc::channel();
+        std::thread::spawn(move || done.send(watch(&["started"], Duration::from_millis(50)).timed_out));
+        assert!(wait.recv_timeout(Duration::from_secs(10)).expect("the time never ran out"));
+    }
+
+    #[test]
+    fn a_command_that_ended_is_not_late() {
+        let seen = watch(&["started", "exit 3"], Duration::ZERO);
+        assert!(!seen.timed_out && seen.exit == 3);
     }
 }
