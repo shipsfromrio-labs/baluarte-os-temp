@@ -103,6 +103,11 @@ fn options() -> Result<Options, String> {
     if policy.needs_cgroup() && cgroup.is_none() {
         return Err("the policy limits memory or processes, which needs --cgroup".into());
     }
+    if let Some(report) = &report
+        && within_reach(report, &policy).map_err(|error| format!("{}: {error}", report.display()))?
+    {
+        return Err(format!("{}: the command could change the report, or put a pipe there", report.display()));
+    }
 
     let arguments: Vec<OsString> = arguments.collect();
     let program = find(arguments.first().ok_or("no command given")?, &policy)?;
@@ -120,6 +125,14 @@ fn options() -> Result<Options, String> {
         arguments: arguments.into_iter().map(text).collect(),
     };
     Ok(Options { policy, cgroup, report, command })
+}
+
+/// Whether the policy lets the command change what is at this path. The report is written after the command ends, and a
+/// pipe in its place would keep us waiting for a reader, past every limit.
+fn within_reach(path: &Path, policy: &Policy) -> io::Result<bool> {
+    let path = std::path::absolute(path)?;
+    let folder = fs::canonicalize(path.parent().unwrap_or(&path))?;
+    Ok(policy.write.iter().any(|write| fs::canonicalize(write).is_ok_and(|write| folder.starts_with(write))))
 }
 
 /// Looks the program up as a shell would, but only among those the policy lets run.
@@ -385,6 +398,18 @@ mod tests {
         let (done, wait) = std::sync::mpsc::channel();
         std::thread::spawn(move || done.send(watch(&["started"], Duration::from_millis(50)).timed_out));
         assert!(wait.recv_timeout(Duration::from_secs(10)).expect("the time never ran out"));
+    }
+
+    #[test]
+    fn a_report_stays_out_of_the_reach_of_the_command() {
+        let folder = env::temp_dir().join(format!("cell-{}", std::process::id()));
+        fs::create_dir_all(folder.join("work/deep")).unwrap();
+        std::os::unix::fs::symlink("work", folder.join("link")).unwrap();
+        let policy = Policy { write: vec![folder.join("work")], ..Policy::default() };
+        let reached = |path: &str| within_reach(&folder.join(path), &policy).unwrap();
+        let found = ["report", "work/report", "work/deep/report", "link/report"].map(reached);
+        fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(found, [false, true, true, true]);
     }
 
     #[test]
