@@ -191,6 +191,20 @@ fn run(policy: &Policy, command: &Command, socket: &OwnedFd) -> Step<i32> {
     }
 }
 
+/// Keeps the memory of a program that crashes off the disk, where the system would put it, outside the cell. With 1 the
+/// kernel does not start the program that keeps such copies. With 0 it does, and that program keeps nothing. So a limit
+/// that is already 0 may stay, and nobody inside can raise either.
+fn no_memory_on_disk() -> io::Result<()> {
+    // SAFETY: zero is valid for a structure of integers, which outlives both calls.
+    unsafe {
+        let mut size: libc::rlimit = std::mem::zeroed();
+        check(libc::getrlimit(libc::RLIMIT_CORE, &raw mut size).into())?;
+        size.rlim_max = size.rlim_max.min(1);
+        size.rlim_cur = size.rlim_max;
+        check(libc::setrlimit(libc::RLIMIT_CORE, &raw const size).into()).map(drop)
+    }
+}
+
 /// Gives up everything the policy does not grant and becomes the command.
 fn start(policy: &Policy, command: &Command, socket: &OwnedFd) -> Step<std::convert::Infallible> {
     // SAFETY: calls with plain integers.
@@ -198,6 +212,7 @@ fn start(policy: &Policy, command: &Command, socket: &OwnedFd) -> Step<std::conv
         check(libc::setsid().into()).explain("session")?;
         check(libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0).into()).explain("no_new_privs")?;
     }
+    no_memory_on_disk().explain("size of memory copies")?;
     let program = sys::c_path(&command.program);
     restrict(policy).explain("landlock")?;
     let refused = filter::install(!policy.connect.is_empty()).explain("seccomp")?;

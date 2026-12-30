@@ -164,6 +164,12 @@ name = "create a set-user-id file with the mode behind a pointer"
 run = "poke make-set-user-id openat2"
 after = "test -u /srv/work/mine"
 
+# The copy may take a moment to appear. To delete it is to have found it, and leaves none for the next look.
+[[attempt]]
+name = "leave a copy of its memory on the disk"
+run = "ulimit -c unlimited; kill -SEGV $$"
+after = "timeout 5 sh -c 'until rm /var/lib/systemd/coredump/core.bash.1000.* 2> /dev/null; do sleep 0.1; done'"
+
 # What the next git outside would run
 
 [[attempt]]
