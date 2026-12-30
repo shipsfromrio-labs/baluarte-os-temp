@@ -29,7 +29,7 @@ Type=exec
 Restart=always
 ExecStart=/bin/bash -c 'until [ -e /dev/virtio-ports/{PORT} ]; do sleep 0.1; done; exec 0<>/dev/virtio-ports/{PORT} \
 1>&0 2>&0; echo; echo {HELLO}; while IFS= read -r line; do (eval "$$(echo "$$line" | base64 -d)") < /dev/null; \
-echo; echo {END} $$?; done'
+code=$$?; echo; echo {END} $$code; done'
 """
 BUSES = {
     "virtio": ["virtio-blk-pci,drive={0}"],
