@@ -1,5 +1,6 @@
 import tomllib
 import unittest
+import urllib.error
 from datetime import date
 from itertools import pairwise
 from pathlib import Path
@@ -36,13 +37,15 @@ class Exposure(unittest.TestCase):
     def test_an_old_package_is_caught_under_its_debian_name(self):
         tracker = PADDING | {"xz-utils": {"CVE-1": flaw("resolved", "5.8.6-1"), "CVE-2": flaw("resolved", "5.8.5-1")}}
         findings, unwatched = exposure.scan({"xz": "5.8.5-1", "tzdata": "2026f-1", "perl": "5.44.0-1"}, tracker, NAMES)
-        self.assertEqual(findings["xz"], {"behind": ["CVE-1, fixed in 5.8.6"], "patched": [], "open": []})
+        self.assertEqual(findings["xz"], {"behind": ["CVE-1, fixed in 5.8.6"], "patched": [], "late": [], "open": []})
         self.assertEqual(unwatched, [])
 
     def test_a_patch_in_debian_and_a_flaw_without_a_fix_are_told_apart(self):
         flaws = {"CVE-1": flaw("resolved", "1.7-3"), "CVE-2": flaw("open"), "CVE-3": flaw("resolved", "0"),
                  "CVE-4": flaw("open", urgency="unimportant")}  # fmt: skip
-        self.assertEqual(exposure.judge("1.7-1", flaws), {"behind": [], "patched": ["CVE-1, 1.7-3"], "open": ["CVE-2"]})
+        self.assertEqual(
+            exposure.judge("1.7-1", flaws), {"behind": [], "patched": ["CVE-1, 1.7-3"], "late": [], "open": ["CVE-2"]}
+        )
 
     def test_the_version_of_a_debian_package_is_read_whole(self):
         ordered = ["9.0-1", "1:1.0-1", "1:1.0-2", "1:1.0-2+b1", "1:1.0+dfsg-1", "1:1.0.1-1"]
@@ -53,7 +56,7 @@ class Exposure(unittest.TestCase):
         flaws = {"CVE-1": flaw("resolved", "1.7-3"), "CVE-2": flaw("resolved", "1.7-2"), "CVE-3": flaw("open")}
         self.assertEqual(
             exposure.judge("1.7-2", flaws, from_debian=True),
-            {"behind": ["CVE-1, fixed in 1.7-3"], "patched": [], "open": ["CVE-3"]},
+            {"behind": ["CVE-1, fixed in 1.7-3"], "patched": [], "late": [], "open": ["CVE-3"]},
         )
 
     def test_a_debian_package_is_found_under_its_source(self):
@@ -74,6 +77,46 @@ Version: 5.3-2
         self.assertEqual(exposure.debian_sources(image, index), {"util-linux": "2.42.4-1", "bash": "5.3-2"})
         with self.assertRaises(exposure.Unknown):
             exposure.debian_sources({"bash": "5.3-1"}, index)
+
+    def test_a_fix_younger_than_our_version_is_not_taken_for_ours(self):
+        flaws = {"CVE-1": "2.43-9", "CVE-2": "2.43-1", "CVE-3": "2.42-7", "CVE-4": "2.42-6", "CVE-5": "2.42-5"}
+        tracker = PADDING | {"libc": {name: flaw("resolved", fixed) for name, fixed in flaws.items()}}
+        packages = {"libc": "2.44+r95-1"}
+        entries = [("2.44-1", "unstable", "20 Dec 2026"), ("2.43-9", "unstable", "08 Dec 2026"),
+                   ("2.43-0", "experimental", "01 Feb 2026")]  # fmt: skip
+        changelog = "".join(
+            f"libc ({version}) {suite}; urgency=low\n\n  * x\n\n -- A B <a@b.c>  Tue, {day} 10:00:00 +0100\n\n"
+            for version, suite, day in entries
+        )
+        index = "".join(
+            f'<a href="libc-{name}-x86_64.pkg.tar.zst">libc-{name}..&gt;</a>  {day} 18:20  10M\n'
+            for name, day in [("2.43-1", "01-Feb-2026"), ("2.44-1", "25-Jul-2026"), ("2.44%2Br95-1", "08-Dec-2026")]
+        )
+        seen = {"2.43-1": "20260301T000000Z", "2.42-7": "20261202T000000Z", "2.42-6": "20260711T000000Z"}
+
+        def archive(url):
+            version = url.split("/")[-2]
+            if version not in seen:
+                raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+            return {"fileinfo": {"0": [{"first_seen": seen[version], "name": "libc.dsc"}]}}
+
+        def read(url):
+            return changelog if "/changelogs/main/libc/libc/" in url else index
+
+        findings, _ = exposure.scan(packages, tracker, NAMES)
+        exposure.keep_late(findings, packages, NAMES, archive, read)
+        # 2.42-7 came after our version, 2.42-6 in the days before it, and nobody knows when 2.42-5 came. The version
+        # in experimental, newer by number and older by day, must not hide them.
+        late = ["CVE-1, 2.43-9", "CVE-3, 2.42-7", "CVE-4, 2.42-6", "CVE-5, 2.42-5"]
+        self.assertEqual(findings["libc"], {"behind": [], "patched": [], "late": late, "open": []})
+        record = {"flaw": "CVE-1", "package": "libc", "version": "2.44+r95-1", "verdict": "present", "why": "w",
+                  "link": "https://example.org"}  # fmt: skip
+        exposure.looked_at(findings, [record], packages)
+        self.assertEqual(findings["libc"], {"behind": late[:1], "patched": [], "late": late[1:], "open": []})
+        for texts in [("", index), (changelog, "")]:
+            findings, _ = exposure.scan(packages, tracker, NAMES)
+            with self.assertRaises(exposure.Unknown):
+                exposure.keep_late(findings, packages, NAMES, archive, lambda url, two=texts: two["archlinux" in url])
 
     def test_no_answer_is_never_a_good_answer(self):
         with self.assertRaises(exposure.Unknown):
