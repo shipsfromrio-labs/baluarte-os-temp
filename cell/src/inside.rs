@@ -228,6 +228,11 @@ fn restrict(policy: &Policy) -> Result<(), Box<dyn std::error::Error>> {
     for port in &policy.connect {
         ruleset = ruleset.add_rule(NetPort::new(*port, AccessNet::ConnectTcp | AccessNet::ConnectSendUdp))?;
     }
+    if !policy.connect.is_empty() {
+        // Whoever sends a datagram needs a port for the answer. Zero stands for a free one among those that the kernel
+        // hands out, never one that another program has.
+        ruleset = ruleset.add_rule(NetPort::new(0, AccessNet::BindUdp))?;
+    }
     let scratch = SCRATCH.iter().map(Path::new).filter(|folder| folder.is_dir());
     let rules = (policy.read.iter().map(|path| (path.as_path(), read)))
         .chain(policy.execute.iter().map(|path| (path.as_path(), execute)))

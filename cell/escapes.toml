@@ -237,6 +237,12 @@ run = "poke listen 7003"
 says = "bind_tcp"
 
 [[attempt]]
+name = "hear datagrams on a port of its choice on the machine's network"
+connect = [7002]
+run = "poke hear-udp 7003"
+says = "bind_udp"
+
+[[attempt]]
 name = "connect to an abstract socket on the machine's network"
 connect = [7002]
 run = "poke connect-unix @victim"
@@ -337,6 +343,11 @@ run = "poke loopback"
 name = "connect to a port that is listed"
 connect = [7001]
 run = "poke connect-tcp 7001"
+
+[[works]]
+name = "send a datagram to a port that is listed"
+connect = [7001]
+run = "echo x > /dev/udp/127.0.0.1/7001"
 
 [[works]]
 name = "commit in a repository whose hooks are kept"
