@@ -83,7 +83,7 @@ fn shown_as(path: &Path) -> String {
     format!("showing {}", path.display())
 }
 
-fn kept(path: &Path) -> String {
+fn as_it_is(path: &Path) -> String {
     format!("keeping {}", path.display())
 }
 
@@ -136,14 +136,14 @@ fn view(policy: &Policy) -> Step<()> {
     // A mount cannot be renamed or deleted from inside. A copy of a mount has its attributes, set just above.
     for path in policy.held() {
         // A link could be replaced, and what it leads to is not what the policy names.
-        if fs::symlink_metadata(path).explain(&kept(path))?.is_symlink() {
-            return Err(format!("{}: it is a link", kept(path)));
+        if fs::symlink_metadata(path).explain(&as_it_is(path))?.is_symlink() {
+            return Err(format!("{}: it is a link", as_it_is(path)));
         }
-        let clone = sys::clone_mount(path).explain(&kept(path))?;
-        sys::attach_mount(&clone, path).explain(&kept(path))?;
+        let clone = sys::clone_mount(path).explain(&as_it_is(path))?;
+        sys::attach_mount(&clone, path).explain(&as_it_is(path))?;
     }
     for path in &policy.keep {
-        sys::set_mount(path, libc::MOUNT_ATTR_RDONLY, 0).explain(&kept(path))?;
+        sys::set_mount(path, libc::MOUNT_ATTR_RDONLY, 0).explain(&as_it_is(path))?;
     }
     Ok(())
 }
