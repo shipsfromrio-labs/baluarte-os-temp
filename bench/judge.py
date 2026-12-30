@@ -5,7 +5,7 @@ rounds on one machine say a lot about that machine and little about the next. Ea
 median of its rounds, and the interval comes from how much the machines disagree.
 
 Every machine also measures the old system twice, under two names. If the two differ, the bench is at fault, and
-there is no verdict. Ends with 0 for a gain, 1 for no gain, and 2 when nothing can be said.
+there is no verdict. A plan with no `primary` asks only whether the new system costs nothing. Ends with 0 for a gain, 1 for no gain, and 2 when nothing can be said.
 """
 
 import json
@@ -46,15 +46,19 @@ def judge(plan, machines):
     whole = {name: rounds for name, rounds in machines.items() if len(rounds) >= plan["rounds"]}
     if len(whole) < plan["machines_needed"]:
         raise Void(f"{len(whole)} machines finished, and the plan needs {plan['machines_needed']}")
-    metrics = [plan["primary"], *plan["no_worse"]]
+    primary = plan.get("primary")
+    metrics = [*([primary] if primary else []), *plan["no_worse"]]
     for metric in metrics:
         _, low, high = interval(differences(whole, metric, "same"), T99)
         if not low <= 0 <= high:
             raise Void(f"the old system differs from itself in {metric}: {low:+.1%} to {high:+.1%}")
     table = {metric: interval(differences(whole, metric, "new")) for metric in metrics}
-    mean, _, high = table[plan["primary"]]
+    good = True
+    if primary:
+        mean, _, high = table[primary]
+        good = high < 0 and mean <= -plan["least_gain"]
     worse = [metric for metric, margin in plan["no_worse"].items() if table[metric][2] >= margin]
-    return high < 0 and mean <= -plan["least_gain"] and not worse, table, worse
+    return good and not worse, table, worse
 
 
 def read(folder):
@@ -78,11 +82,12 @@ def main():
         print(f"void: {reason}\n{plan['then']['void']}")
         return 2
     for metric, (mean, low, high) in table.items():
-        limit = "" if metric == plan["primary"] else f"  may be {plan['no_worse'][metric]:.0%} worse"
+        limit = "" if metric == plan.get("primary") else f"  may be {plan['no_worse'][metric]:.0%} worse"
         print(f"{metric:<18}{mean:+7.1%}  {low:+7.1%} .. {high:+7.1%}{limit}")
     for metric in worse:
         print(f"{metric} is not shown to hold")
-    print(f"gain: {plan['then']['gain']}" if good else f"no gain: {plan['then']['no_gain']}")
+    yes, no = ("gain", "no gain") if "primary" in plan else ("costs nothing", "not shown to cost nothing")
+    print(f"{yes}: {plan['then']['gain']}" if good else f"{no}: {plan['then']['no_gain']}")
     return 0 if good else 1
 
 

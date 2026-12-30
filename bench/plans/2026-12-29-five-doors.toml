@@ -1,0 +1,22 @@
+# Written before the run, and not changed after it. A new question is a new file.
+question = "Do the five doors closed in 6d79960 cost an agent any time?"
+old = "706210f2f0a0624013360938dfe1dcc1a7244092"
+new = "6d7996066cf0f85f4f5d648e2d58b054cb608c2a"
+
+# As in the plan of the kernel in one piece. Machines disagreed by 0.6% on the build and by 4.2% on the command, so
+# the margins are what twelve machines can tell: smaller ones would always end without an answer.
+machines = 12
+machines_needed = 10
+rounds = 7
+
+# There is no `primary`: nobody expects a gain from a lock.
+[no_worse]
+build_ms = 0.01
+build_cpu_ms = 0.01
+toolcall_half_us = 0.05
+toolcall_slow_us = 0.05
+
+[then]
+gain = "write in the scoreboard's notes that the locks cost less than these margins"
+no_gain = "name the metric, and measure each door alone to find the one that costs"
+void = "say why, repair the bench, and measure all machines again"

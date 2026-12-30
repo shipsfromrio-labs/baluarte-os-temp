@@ -59,6 +59,12 @@ class Judge(unittest.TestCase):
         self.assertFalse(good)
         self.assertEqual(worse, ["build"])
 
+    def test_a_plan_can_ask_only_whether_it_costs_nothing(self):
+        plan = {name: value for name, value in PLAN.items() if name not in ("primary", "least_gain")}
+        self.assertTrue(judge.judge(plan, machines(seed=2))[0])
+        good, _, worse = judge.judge(plan, machines(build=1.03, seed=2))
+        self.assertEqual((good, worse), (False, ["build"]))
+
     def test_many_rounds_on_few_machines_say_nothing(self):
         with self.assertRaisesRegex(judge.Void, "3 machines"):
             judge.judge(PLAN, machines(half=0.9, count=3, rounds=100))

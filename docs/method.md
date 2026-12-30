@@ -38,7 +38,7 @@ it, each number below is one that nobody can check.
 | update, 300 power cuts | 52081063015 | an image from before the last changes | `ci` with 300 cuts |
 | containment | 52156656769 | an image from before the last changes | `ci` |
 | reproducible, exposure | 52282442255 | they change with the date | `packages` |
-| the five doors closed in 6d79960 | none | only tried on our machine | `ci`, and a plan for their cost |
+| the five doors closed in 6d79960 | none | only tried on our machine | `ci`, and `experiment`, plan `2026-12-29-five-doors` |
 | the kernel in one piece, a246b25 | 52330260350 | it gave the idea | `experiment`, plan `2026-12-29-one-piece` |
 
 `compare` measures on eight machines, and `bench/together.py` counts each of them once. The rows of the scoreboard that
