@@ -3,6 +3,7 @@
 //! ```text
 //! busy load PROCESSES          keeps that many processes counting, until somebody ends it
 //! busy time CALLS COMMAND...   runs the command one time after another and prints the median and the slowest 1%
+//! busy exit                    only ends: a short program for `time` to start
 //! ```
 
 use std::hint::spin_loop;
@@ -16,7 +17,8 @@ fn main() -> io::Result<()> {
     match &words[..] {
         ["load", processes] => load(processes.parse().map_err(io::Error::other)?),
         ["time", calls, command, rest @ ..] => time(calls.parse().map_err(io::Error::other)?, command, rest),
-        _ => Err(io::Error::other("usage: busy load PROCESSES | busy time CALLS COMMAND...")),
+        ["exit"] => Ok(()),
+        _ => Err(io::Error::other("usage: busy load PROCESSES | busy time CALLS COMMAND... | busy exit")),
     }
 }
 

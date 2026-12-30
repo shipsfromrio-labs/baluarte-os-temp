@@ -33,6 +33,9 @@ Start one with the workflow `experiment` and the name of the plan. To judge the 
 - **toolcall** has two rows, the middle command and the slowest 1%. The kernel was tuned with this very load, one busy
   neighbour on two CPUs, and nobody has measured another one.
 - **spawn** starts each system's own `true` and `bash`, so it times those programs too.
+- `spawn_same_wall_us` starts the same small program on every system, a thousand times, and is the time by the clock of
+  the median one. The program is ours, and so is its launcher, but both load the C library of the system they run on. So
+  it compares the kernel and that library, and not the kernel alone. It is measured after the build and before the load.
 - **size** is the file we download from each rival, and Debian also publishes a smaller one.
 - The times of CPU come from each guest. `spawn_stolen_us` and `build_stolen_ms` say how much the host kept from it,
   which our kernel takes off and Debian's leaves in.

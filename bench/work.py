@@ -1,6 +1,7 @@
 """Does what agents do inside several images, in turns, and says which differences are real.
 
-Two things: build a Rust project, and start a sandboxed command while other work takes every CPU.
+Three things: build a Rust project, start a short program, and start a sandboxed command while other work takes every
+CPU.
 
 Usage: work.py [--pairs 10] [--out file] name=image[:qcow2] name=image[:qcow2] ...
 
@@ -9,7 +10,7 @@ Build first: cargo build --release --examples
 Every system gets the same programs, sources and libraries, from this host and on a disk it cannot write, and
 builds in memory. So what differs is what the system adds: its kernel, and what else it runs. The project is a
 library, which asks for no linker, and no system has to bring one. The sandbox is bubblewrap, for the same reason:
-it runs on all of them.
+it runs on all of them. The C library is the exception: each program here runs with the one of the system.
 """
 
 import re
@@ -66,6 +67,8 @@ start=${EPOCHREALTIME/./}
 bash -c "$(declare -f build); build second && times"
 echo wall $((${EPOCHREALTIME/./} - start))
 echo stolen $(($(stolen) - before))
+# The same program on every system, started by itself, while nothing else runs. compare.py starts the system's own.
+echo spawn $(LD_LIBRARY_PATH=/run/files/libraries /run/files/busy time 1000 /run/files/busy exit)
 # In a service of its own, as the work of another agent would be.
 systemd-run --quiet /bin/bash -c "exec /run/files/busy load $((2 * $(nproc)))"
 sleep 1
@@ -113,13 +116,15 @@ def make_disk(folder):
 def measure(image, disk):
     path, _, disk_format = image.partition(":")
     result = vm.boot(path, INSIDE, memory=4096, timeout=600, disk_format=disk_format or "raw", disks=[disk])
-    said = dict(re.findall(r"^(wall|stolen|half|slow) ([\d.]+)$", result.output, re.MULTILINE))
-    if len(said) < 4:
+    said = dict(re.findall(r"^(wall|stolen|spawn half|half|slow) ([\d.]+)", result.output, re.MULTILINE))
+    if len(said) < 5:
         raise SystemExit(f"{image} did not finish the work:\n{result.output}\n{result.console[-3000:]}")
     return {
         "build_ms": int(said["wall"]) / 1000,
         "build_cpu_ms": compare.seconds(result.output) * 1000,
         "build_stolen_ms": int(said["stolen"]) * 10,
+        # By the clock, which counts what the host stole on every system alike. CPU time does not.
+        "spawn_same_wall_us": float(said["spawn half"]) * 1000,
         "toolcall_half_us": float(said["half"]) * 1000,
         "toolcall_slow_us": float(said["slow"]) * 1000,
     }
