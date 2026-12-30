@@ -441,6 +441,10 @@ fn poke(words: &[&str]) -> io::Result<()> {
                 UdpSocket::bind("0.0.0.0:0")?.send_to(b"x", ("127.0.0.1", port.parse().unwrap())).map(drop)
             }
             ["listen", port] => TcpListener::bind(("0.0.0.0", port.parse().unwrap())).map(drop),
+            ["listen-anywhere"] => {
+                let socket = check(libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0).into())? as i32;
+                check(libc::listen(socket, 1).into()).map(drop)
+            }
             ["hear-udp", port] => UdpSocket::bind(("0.0.0.0", port.parse().unwrap())).map(drop),
             ["connect-unix", name] => match name.strip_prefix('@') {
                 Some(name) => UnixStream::connect_addr(&SocketAddr::from_abstract_name(name)?).map(drop),

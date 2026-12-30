@@ -274,6 +274,12 @@ run = "poke listen 7003"
 says = "bind_tcp"
 
 [[attempt]]
+name = "listen on the machine's network without asking for a port"
+connect = [7002]
+run = "poke listen-anywhere"
+says = "listen"
+
+[[attempt]]
 name = "hear datagrams on a port of its choice on the machine's network"
 connect = [7002]
 run = "poke hear-udp 7003"

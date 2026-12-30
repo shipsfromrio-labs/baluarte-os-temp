@@ -197,7 +197,7 @@ fn start(policy: &Policy, command: &Command, socket: &OwnedFd) -> Step<std::conv
     }
     let program = sys::c_path(&command.program);
     restrict(policy).explain("landlock")?;
-    let refused = filter::install().explain("seccomp")?;
+    let refused = filter::install(!policy.connect.is_empty()).explain("seccomp")?;
     sys::send(socket, b"started", Some(&refused)).explain("report")?;
     let pointers = |list: &[CString]| -> Vec<*const libc::c_char> {
         list.iter().map(|text| text.as_ptr()).chain([ptr::null()]).collect()

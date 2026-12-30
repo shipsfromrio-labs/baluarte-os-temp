@@ -82,6 +82,11 @@ const DENIED_WITH: &[(libc::c_long, &str, &[Bits])] = &[
     (libc::SYS_memfd_create, "memfd_create of a program", &[(1, libc::MFD_EXEC)]),
 ];
 
+/// Refused only on the machine's network, which a cell is on when its policy lists ports. A socket that listens without
+/// a port gets a free one, and Landlock sees only those that ask for one. The filter cannot tell what kind of socket it
+/// is, so local ones do not listen there either.
+const LISTEN: (libc::c_long, &str) = (libc::SYS_listen, "listen");
+
 /// Of the kinds of socket, only these and the internet belong to the command's own network. AF_VSOCK, for one, would
 /// reach the hypervisor through any network namespace.
 const FAMILIES: &[libc::c_int] = &[libc::AF_UNIX, libc::AF_NETLINK];
@@ -107,7 +112,7 @@ const GREATER: u16 = (libc::BPF_JMP | libc::BPF_JGT | libc::BPF_K) as u16;
 const ANY_BIT: u16 = (libc::BPF_JMP | libc::BPF_JSET | libc::BPF_K) as u16;
 const KEEP: u16 = (libc::BPF_ALU | libc::BPF_AND | libc::BPF_K) as u16;
 
-fn program() -> Vec<libc::sock_filter> {
+fn program(machine_network: bool) -> Vec<libc::sock_filter> {
     let op = |code, jt, jf, k| libc::sock_filter { code, jt, jf, k };
     let missing = libc::SECCOMP_RET_ERRNO | libc::ENOSYS as u32;
     let mut code = vec![
@@ -132,7 +137,7 @@ fn program() -> Vec<libc::sock_filter> {
     // and then use `openat`.
     code.push(op(EQUAL, 0, 1, libc::SYS_openat2 as u32));
     code.push(op(RETURN, 0, 0, missing));
-    for (number, _) in DENIED {
+    for (number, _) in DENIED.iter().chain(machine_network.then_some(&LISTEN)) {
         code.push(op(EQUAL, 0, 1, *number as u32));
         code.push(op(RETURN, 0, 0, libc::SECCOMP_RET_USER_NOTIF));
     }
@@ -162,8 +167,8 @@ fn program() -> Vec<libc::sock_filter> {
 }
 
 /// Applies the filter to this process and returns the descriptor where refused calls show up.
-pub fn install() -> io::Result<OwnedFd> {
-    let mut code = program();
+pub fn install(machine_network: bool) -> io::Result<OwnedFd> {
+    let mut code = program(machine_network);
     let filter = libc::sock_fprog { len: code.len() as u16, filter: code.as_mut_ptr() };
     // SAFETY: `filter` points to `code`, which outlives the call; the kernel copies it.
     let fd = check(unsafe {
@@ -194,7 +199,7 @@ pub fn refuse(listener: RawFd) -> Option<String> {
 }
 
 fn name(number: libc::c_long, argument: u64) -> String {
-    let always = DENIED.iter().find(|(denied, _)| *denied == number).map(|(_, name)| *name);
+    let always = DENIED.iter().chain([&LISTEN]).find(|(denied, _)| *denied == number).map(|(_, name)| *name);
     let sometimes = DENIED_WITH.iter().find(|(denied, ..)| *denied == number).map(|(_, name, _)| *name);
     match always.or(sometimes) {
         Some(name) => name.into(),
@@ -209,7 +214,10 @@ mod tests {
 
     /// Runs the program as the kernel would, for the few instructions it uses.
     fn verdict(arch: u32, number: u32, arguments: &[u32]) -> u32 {
-        let code = program();
+        run(&program(false), arch, number, arguments)
+    }
+
+    fn run(code: &[libc::sock_filter], arch: u32, number: u32, arguments: &[u32]) -> u32 {
         let (mut at, mut value) = (0, 0);
         loop {
             let op = code[at];
@@ -233,6 +241,12 @@ mod tests {
         for (number, _) in DENIED {
             assert_eq!(verdict(ARCH, *number as u32, &[]), libc::SECCOMP_RET_USER_NOTIF);
         }
+    }
+
+    #[test]
+    fn nobody_listens_on_the_network_of_the_machine() {
+        let listen = |machine_network| run(&program(machine_network), ARCH, libc::SYS_listen as u32, &[]);
+        assert_eq!([listen(false), listen(true)], [libc::SECCOMP_RET_ALLOW, libc::SECCOMP_RET_USER_NOTIF]);
     }
 
     #[test]
