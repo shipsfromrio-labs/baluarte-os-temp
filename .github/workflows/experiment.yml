@@ -3,11 +3,8 @@
 name: experiment
 
 on:
-  workflow_dispatch:
-    inputs:
-      plan:
-        description: Name of a file of bench/plans, without .toml
-        required: true
+  push:
+    branches: [scratch/rehearsal]
 
 permissions: {}
 
@@ -32,7 +29,7 @@ jobs:
           persist-credentials: false
       - id: read
         env:
-          PLAN: ${{ inputs.plan }}
+          PLAN: rehearsal
         run: |
           python3 - << 'END' | tee -a "$GITHUB_OUTPUT"
           import json, os, pathlib, re, tomllib
@@ -141,7 +138,7 @@ jobs:
           pattern: machine-*
       - name: Decide by the plan
         env:
-          PLAN: ${{ inputs.plan }}
+          PLAN: rehearsal
         run: |
           # No gain is an answer, and not a failure of the run. A void experiment is one.
           code=0

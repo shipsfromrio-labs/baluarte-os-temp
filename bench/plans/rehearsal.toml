@@ -1,0 +1,19 @@
+# Only shows that the workflow works. One machine says nothing, so the judge has to call it void.
+question = "Does the workflow run from one end to the other?"
+old = "6d7996066cf0f85f4f5d648e2d58b054cb608c2a"
+new = "a246b259c201feeb05fa0f06f823b4fce0f1dc56"
+machines = 1
+machines_needed = 10
+rounds = 1
+primary = "toolcall_half_us"
+least_gain = 0.03
+
+[no_worse]
+build_ms = 0.01
+build_cpu_ms = 0.01
+toolcall_slow_us = 0.05
+
+[then]
+gain = "nothing"
+no_gain = "nothing"
+void = "expected"
