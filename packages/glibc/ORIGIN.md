@@ -23,3 +23,30 @@ after Arch's:
 
 The release `0.1` sorts after Arch's r95 and before any package that Arch makes of this commit or a later one.
 Then `packages/build.sh` stops, and this folder goes. It does not notice a fix that Arch would patch into r95.
+
+## What ran, on 2026-12-30
+
+`packages/build.sh` does not run the authors' tests. By hand, the tests of the folders that the 13 commits touch ran
+on this commit and then on Arch's, in the same container, as root:
+
+| Folder | Ours | r95 |
+| --- | --- | --- |
+| `catgets` | 12 passed | 11 passed |
+| `intl` | 18 passed | 17 passed |
+| `resolv` | 59 passed, 4 failed | 58 passed, 4 failed |
+| `posix`, with `regex` | 186 passed, 4 failed | 184 passed, 4 failed |
+
+The five more that pass are the tests that came with the fixes. The eight that fail are the same on both, with the
+same message, so they do not come from these commits:
+
+- `bug-ga2`, `tst-vfork3`, `tst-wordexp-tilde`, `tst-getaddrinfo-eai-again`, `tst-leaks2` and `tst-resolv-no-search`
+  did not start: they mount a system of their own, and the container did not let them. They say nothing either way.
+- `tst-spawn-cgroup` does not find the control groups that it expects in a container.
+- `tst-resolv-ai_idn-latin1` fails with the converters of the build folder, and passes with those of the package.
+
+`nptl/tst-sem20` passed too. A locale of CP1255 made with this package says that its longest character has 3 bytes, and
+one of CP1258 says 2. Without the two lines of the fix both say 1. The rest of the authors' tests did not run.
+
+With 3 CPUs of a busy machine the package took 45 minutes: 1 to fetch, 14 for the 64-bit half, 15 for the 32-bit half
+and the locales, and 16 to pack. The image uses only the first half. Its system partition went from 84,307,968 to
+84,299,776 bytes, and only files of glibc differ. What this does to speed was not measured.
