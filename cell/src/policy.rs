@@ -12,7 +12,8 @@ pub struct Policy {
     /// Files and folders that may be read and changed.
     pub write: Vec<PathBuf>,
     /// Files and folders inside `write` that stay as they are. What a program outside will run or obey belongs here,
-    /// such as the hooks and the configuration of a git repository. Each must exist.
+    /// such as the `.git` of a repository: all of it, since other files there can name other hooks. Each must exist,
+    /// and holds until somebody outside replaces it.
     pub keep: Vec<PathBuf>,
     /// Files and folders that may be read and whose programs may run.
     pub execute: Vec<PathBuf>,

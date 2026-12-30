@@ -5,6 +5,7 @@ use std::ffi::CString;
 use std::fs;
 use std::io;
 use std::os::fd::{AsRawFd, OwnedFd};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::ptr;
 
@@ -135,8 +136,9 @@ fn view(policy: &Policy) -> Step<()> {
     }
     // A mount cannot be renamed or deleted from inside. A copy of a mount has its attributes, set just above.
     for path in policy.held() {
-        // A link could be replaced, and what it leads to is not what the policy names.
-        if fs::symlink_metadata(path).explain(&as_it_is(path))?.is_symlink() {
+        // A link leads to what the policy does not name, and another name of the same file could still be written to.
+        let found = fs::symlink_metadata(path).explain(&as_it_is(path))?;
+        if found.is_symlink() || (found.is_file() && found.nlink() > 1) {
             return Err(format!("{}: it is a link", as_it_is(path)));
         }
         let clone = sys::clone_mount(path).explain(&as_it_is(path))?;
