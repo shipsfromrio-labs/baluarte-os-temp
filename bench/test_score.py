@@ -8,6 +8,10 @@ MEDIANS = {
     "ready_cpu_ms": (3000, 9000),
     "memory_mib": (200, 300),
     "spawn_cpu_us": (750, 760),
+    "spawn_stolen_us": (15, 25),
+    "build_stolen_ms": (30, 50),
+    "toolcall_half_us": (4000, 4300),
+    "toolcall_slow_us": (7000, 7700),
 }
 MACHINE = (
     " 8000000 image/out/update/a.efi\n100000000 image/out/update/b.raw\n400000000 rivals/other.qcow2\n508000000 total\n"
@@ -39,7 +43,10 @@ class Score(unittest.TestCase):
     def test_the_tables_are_valid_and_carry_the_run(self):
         text = "\n\n".join(score.table(row, "https://example.org/1", "2026-12-26", 10) for row in self.rows)
         results = tomllib.loads(text)["result"]
-        self.assertEqual([result["metric"] for result in results], ["boot", "boot-cpu", "memory", "spawn", "size"])
+        ours = {result["metric"]: result["ours"] for result in results}
+        self.assertEqual(list(ours)[:4], ["boot", "boot-cpu", "memory", "spawn"])
+        self.assertEqual((ours["spawn-stolen"], ours["build-stolen"]), (15, 30))
+        self.assertEqual((ours["toolcall-half"], ours["toolcall"]), (4000, 7000))
         self.assertEqual(results[0]["rivals"]["other"], {"is": 9000, "from": 90, "to": 6000})
         self.assertTrue(all(result["run"] == "https://example.org/1" for result in results))
 

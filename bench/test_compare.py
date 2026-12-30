@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import random
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -69,12 +70,23 @@ class Compare(unittest.TestCase):
             self.compare_with("a")
 
     def test_the_first_command_and_the_end_of_the_boot_are_two_numbers(self):
-        said = "MemAvailable 1048576\nprocesses 9\nsystem_us 5\nspawn 0m0.1s_\nstolen 0\nports 0\nsetuid 0\nmodules 0\n"
+        said = "MemAvailable 1048576\nprocesses 9\nsystem_us 5\nspawn 0m0.1s_\nstolen 3\nports 0\nsetuid 0\nmodules 0\n"
         booted = vm.Result(ready_ms=9000, ready_cpu_ms=1, first_command_ms=2000, first_command_waits=3, output=said)
         with mock.patch("vm.boot", return_value=booted):
             numbers = compare.measure("image", 1024)
         self.assertEqual((numbers["ready_ms"], numbers["first_command_ms"]), (9000, 2000))
         self.assertEqual(numbers["first_command_waits"], 3)
+        # Three ticks are 30 ms, for 2000 processes.
+        self.assertEqual(numbers["spawn_stolen_us"], 15)
+
+    def test_the_stolen_time_is_the_eighth_number_of_the_first_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            stat = Path(folder, "stat")
+            # user nice system idle iowait irq softirq steal guest guest_nice
+            stat.write_text("cpu  11 12 13 14 15 16 17 18 19 20\ncpu0 1 2 3 4 5 6 7 8 9 10\n", newline="\n")
+            script = compare.STOLEN.replace("/proc/stat", stat.as_posix()) + "stolen"
+            said = subprocess.run(["sh", "-c", script], check=True, text=True, stdout=subprocess.PIPE).stdout
+        self.assertEqual(said, "18\n")
 
     def test_the_times_of_every_shell_are_read(self):
         self.assertAlmostEqual(compare.seconds("0m0.012s_0m0.034s_1m0.500s_0m0.100s_"), 60.646)

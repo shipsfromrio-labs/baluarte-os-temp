@@ -28,12 +28,13 @@ Start one with the workflow `experiment` and the name of the plan. To judge the 
 ## What the comparison with the rivals does not say
 
 - **boot** ends when the system says that it has finished starting, with the image as it is published. Ours sets up no
-  network and the rivals do. How much of the distance that explains was not measured.
+  network and the rivals do. Our kernel starts with `quiet`, and Debian's writes its log to the serial port. How much of
+  the distance the two explain was not measured.
 - `first_command_ms` ends when the host sees the first line of a shell that systemd starts in the guest without waiting
   for the network or for another service. It is the same line on every system, and says when a command can run and not
-  when the system is whole. The host looks every 5 ms. The shell looks for the port that it writes to every
-  0.1 s, so the line can be about that much late, on any of them. `first_command_waits` counts those pauses: with none,
-  the number holds no such delay, and with some, a distance below 100 ms says nothing.
+  when the system is whole. The host looks every 5 ms. The shell looks for the port that it writes to
+  every 0.1 s, so the line can be about that much late, on any of them. `first_command_waits` counts those pauses: with
+  none, the number holds no such delay, and with some, a distance below 100 ms says nothing.
 - **memory** is read three seconds after the end of the boot, and the scoreboard says one minute. To wait for the minute
   would take 57 seconds more for each start: 48 minutes more on each machine, with five systems and ten rounds.
 - **toolcall** has two rows, the middle command and the slowest 1%. The kernel was tuned with this very load, one busy
@@ -42,9 +43,11 @@ Start one with the workflow `experiment` and the name of the plan. To judge the 
 - `spawn_same_wall_us` starts the same small program on every system, a thousand times, and is the time by the clock of
   the median one. The program is ours, and so is its launcher, but both load the C library of the system they run on. So
   it compares the kernel and that library, and not the kernel alone. It is measured after the build and before the load.
-- **size** is the file we download from each rival, and Debian also publishes a smaller one.
+- **size** is the whole disk that we download from each rival, and for ours the files of an update, which are not a disk
+  that starts by itself. Debian also publishes a smaller one.
 - The times of CPU come from each guest. `spawn_stolen_us` and `build_stolen_ms` say how much the host kept from it,
-  which our kernel takes off and Debian's leaves in.
+  which our kernel takes off, as Flatcar's and CoreOS's do. Debian's and Ubuntu's leave it in, so on a host that steals
+  much their programs seem to cost more.
 - An interval that holds zero means that this run did not tell the two apart. It does not mean that they are the same.
 - A run compares many numbers and corrects for none of that. An interval that ends near zero is weak evidence.
 - CachyOS is on the scoreboard and not in the usual run, because its image has to be made first.

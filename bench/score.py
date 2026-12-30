@@ -15,11 +15,13 @@ METRICS = {
     "boot-cpu": ("ready_cpu_ms", "CPU time of the whole machine until then, ms"),
     "memory": ("memory_mib", "Memory in use, MiB"),
     "spawn": ("spawn_cpu_us", "CPU time to start and end a short process, µs"),
+    "spawn-stolen": ("spawn_stolen_us", "Time that the host stole meanwhile, for each process, µs"),
     "ports": ("ports", "Listening sockets, TCP and UDP"),
     "setuid": ("setuid", "Programs that run as somebody else"),
     "modules": ("modules", "Files the kernel can load into itself"),
     "build": ("build_ms", "Build a fixed Rust project, ms"),
     "build-cpu": ("build_cpu_ms", "CPU time of that build, ms"),
+    "build-stolen": ("build_stolen_ms", "Time that the host stole during that build, ms"),
     "toolcall-half": ("toolcall_half_us", "Sandboxed command on busy CPUs, the middle one, µs"),
     "toolcall": ("toolcall_slow_us", "Sandboxed command on busy CPUs, slowest 1%, µs"),
 }
