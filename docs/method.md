@@ -50,3 +50,7 @@ Both runs are of 2026-12-30, on twelve machines, and none of them failed. The in
 |---|---|---|
 | `2026-12-29-one-piece` | [52693188567](https://github.com/shipsfromrio-labs/baluarte-os-temp/actions/runs/52693188567) | A gain: the median sandboxed command, with every CPU busy, takes 5.8% less time (3.1 to 8.6). |
 | `2026-12-29-five-doors` | [52707891750](https://github.com/shipsfromrio-labs/baluarte-os-temp/actions/runs/52707891750) | It costs nothing by the margins of the plan: a build takes 0.3% more time (-0.1 to 0.7). |
+
+The gain is an average of what the runners happen to be. Each of the eight AMD machines gained, by 5.6% to 9.4%. The
+four of Intel were between 3.3% less and 1.3% more, which are too few to say anything. The plan did not ask about
+processors, so this gives an idea and is not a result.

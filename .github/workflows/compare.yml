@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       pairs:
-        description: Rounds on each machine. Each one boots every system once
+        description: Rounds on each machine. Each one boots every system once. A claim needs ten (RULES.md, rule 10)
         type: number
-        default: 3
+        default: 10
       machines:
         description: A name for each machine. With fewer than five there is no answer
         default: "[1, 2, 3, 4, 5, 6, 7, 8]"
