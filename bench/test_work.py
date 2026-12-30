@@ -54,7 +54,8 @@ class Work(unittest.TestCase):
                 (Path(folder) / str(number)).mkdir()
                 (Path(folder) / str(number) / "comm").write_text("busy\n", newline="\n")
             script = f"set -e; loads=2; systemctl() {{ {stop}\n}}\n{END}end; echo left *".replace("/proc", ".")
-            return subprocess.run([shutil.which("bash"), "-c", script], cwd=folder, capture_output=True, text=True)
+            command = [shutil.which("bash"), "-c", script]
+            return subprocess.run(command, cwd=folder, capture_output=True, text=True, timeout=30)
 
     def test_a_load_is_over_when_its_last_process_is(self):
         self.assertEqual(self.end(2, "rm -r 0; (sleep 0.5; rm -r 1) > /dev/null &\n").stdout, "left *\n")

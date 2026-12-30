@@ -42,13 +42,13 @@ Start one with the workflow `experiment` and the name of the plan. To judge the 
   would take 57 seconds more for each start: 48 minutes more on each machine, with five systems and ten rounds.
 - **toolcall** has two rows, the middle command and the slowest 1%. The kernel was tuned with this very load, one busy
   neighbour on two CPUs.
-- `toolcall_crowd_half_us` and `toolcall_starts_half_us` time the same command beside loads that the kernel was not tuned
-  with, and no run has measured them yet. In the first, each of the four programs that count is a service of its own. Our
-  system gives every service one share, so the command has one of five there, and not one of two. In the second, one
-  service runs four programs, and each starts a short one, waits for it, sleeps 1 ms and begins again. A system that
-  starts programs faster has more of them beside the command, and the CPUs are not always busy. Both rows hold the middle
-  of 300 commands and say nothing about the slowest. From the day that somebody tunes with these two, they stop being an
-  independent check.
+- `toolcall_crowd_half_us` and `toolcall_starts_half_us` time the same command beside loads that the kernel was not
+  tuned with, and no run has measured them yet. In the first, each of the four programs that count is a service of its
+  own. Our system gives every service one share, so the command has one of five there, and not one of two. In the
+  second, one service runs four programs, and each starts a short one, waits for it, sleeps 1 ms and begins again. A
+  system that starts programs faster has more of them beside the command, and the CPUs are not always busy. Both rows
+  hold the middle of 300 commands and say nothing about the slowest. From the day that somebody tunes with these two,
+  they stop being an independent check.
 - **spawn** starts each system's own `true` and `bash`, so it times those programs too.
 - `spawn_same_wall_us` starts the same small program on every system, a thousand times, and is the time by the clock of
   the median one. The program is ours, and so is its launcher, but both load the C library of the system they run on. So
