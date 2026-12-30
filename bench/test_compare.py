@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import compare
 import vm
@@ -66,6 +67,14 @@ class Compare(unittest.TestCase):
     def test_ours_has_to_start_every_time(self):
         with self.assertRaises(vm.BootFailed):
             self.compare_with("a")
+
+    def test_the_first_command_and_the_end_of_the_boot_are_two_numbers(self):
+        said = "MemAvailable 1048576\nprocesses 9\nsystem_us 5\nspawn 0m0.1s_\nstolen 0\nports 0\nsetuid 0\nmodules 0\n"
+        booted = vm.Result(ready_ms=9000, ready_cpu_ms=1, first_command_ms=2000, first_command_waits=3, output=said)
+        with mock.patch("vm.boot", return_value=booted):
+            numbers = compare.measure("image", 1024)
+        self.assertEqual((numbers["ready_ms"], numbers["first_command_ms"]), (9000, 2000))
+        self.assertEqual(numbers["first_command_waits"], 3)
 
     def test_the_times_of_every_shell_are_read(self):
         self.assertAlmostEqual(compare.seconds("0m0.012s_0m0.034s_1m0.500s_0m0.100s_"), 60.646)

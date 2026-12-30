@@ -29,7 +29,13 @@ Start one with the workflow `experiment` and the name of the plan. To judge the 
 
 - **boot** ends when the system says that it has finished starting, with the image as it is published. Ours sets up no
   network and the rivals do. How much of the distance that explains was not measured.
-- **memory** is read three seconds after that moment.
+- `first_command_ms` ends when the host sees the first line of a shell that systemd starts in the guest without waiting
+  for the network or for another service. It is the same line on every system, and says when a command can run and not
+  when the system is whole. The host looks every 5 ms. The shell looks for the port that it writes to every
+  0.1 s, so the line can be about that much late, on any of them. `first_command_waits` counts those pauses: with none,
+  the number holds no such delay, and with some, a distance below 100 ms says nothing.
+- **memory** is read three seconds after the end of the boot, and the scoreboard says one minute. To wait for the minute
+  would take 57 seconds more for each start: 48 minutes more on each machine, with five systems and ten rounds.
 - **toolcall** has two rows, the middle command and the slowest 1%. The kernel was tuned with this very load, one busy
   neighbour on two CPUs, and nobody has measured another one.
 - **spawn** starts each system's own `true` and `bash`, so it times those programs too.

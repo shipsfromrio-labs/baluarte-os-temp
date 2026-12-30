@@ -17,7 +17,7 @@ slow 6.880
 
 class Work(unittest.TestCase):
     def measure(self, said):
-        with mock.patch("vm.boot", return_value=vm.Result(1, 1, output=said)):
+        with mock.patch("vm.boot", return_value=vm.Result(1, 1, 1, 0, output=said)):
             return work.measure("image", "disk")
 
     def test_the_quiet_start_and_the_sandboxed_one_do_not_mix(self):

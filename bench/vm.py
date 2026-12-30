@@ -8,12 +8,14 @@ import base64
 import contextlib
 import os
 import random
+import re
 import shutil
 import signal
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,16 +28,17 @@ FIRMWARE = [
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
 HOST_CID = 2
 PORT = "org.baluarte.probe"
-END = "PROBE-END"
+START, END = "PROBE-START", "PROBE-END"
 
 # The command waits for the boot to end, and the boot does not wait for the command (Type=exec): with a
 # oneshot service, the time measured would include the command itself.
+# The first line does not wait, and says how often the loop slept before it could be written.
 PROBE = """[Unit]
 DefaultDependencies=no
 [Service]
 Type=exec
 StandardError=journal+console
-ExecStart=/bin/sh -c 'until [ -e /dev/virtio-ports/{port} ]; do sleep 0.1; done; {{ eval "$(echo {command} | base64 -d)"; echo {end}; }} > /dev/virtio-ports/{port} 2>&1'
+ExecStart=/bin/sh -c 'n=0; until [ -e /dev/virtio-ports/{port} ]; do sleep 0.1; n=$((n+1)); done; {{ echo {start} $$n; eval "$(echo {command} | base64 -d)"; echo {end}; }} > /dev/virtio-ports/{port} 2>&1'
 """
 WAIT = """until [ "$(systemctl show --property=FinishTimestampMonotonic --value)" != 0 ]; do sleep 0.2; done
 systemctl is-system-running
@@ -51,6 +54,9 @@ class Result:
     ready_ms: float
     # CPU time of the whole virtual machine up to that moment: far steadier than the clock on a busy host.
     ready_cpu_ms: float
+    # Until the first line that a shell in the guest wrote reached us, and how many times 0.1 s it had slept by then.
+    first_command_ms: float
+    first_command_waits: int
     state: str = ""
     output: str = ""
     console: str = field(default="", repr=False)
@@ -119,6 +125,20 @@ def wait_output(port, process, start, timeout):
     return output.split(END)[0]
 
 
+def first_write(port, moments):
+    """Notes when the guest first wrote to `port`. Ends without that when the file goes away."""
+    with contextlib.suppress(OSError):
+        while not port.stat().st_size:
+            time.sleep(0.005)
+        moments.append(time.monotonic())
+
+
+def without_marks(output):
+    """How often the probe slept before its first line, and what the command wrote, in every run of it."""
+    mark = re.compile(rf"{START} (\d+)\n")
+    return int(mark.search(output)[1]), mark.sub("", output)
+
+
 def written_disk(image, log):
     """A disk that keeps what the guest writes, and with `log` also records every write and flush in order."""
     disk = "disk"
@@ -175,7 +195,7 @@ def boot(
             "-device", f"virtserialport,chardev=probe,name={PORT}",
             *credential("vmm.notify_socket", f"vsock-stream:{HOST_CID}:{notify}"),
             *credential("systemd.extra-unit.baluarte-probe.service",
-                        PROBE.format(command=encoded, port=PORT, end=END)),
+                        PROBE.format(command=encoded, port=PORT, start=START, end=END)),
             *credential("systemd.unit-dropin.multi-user.target", "[Unit]\nWants=baluarte-probe.service\n"),
             *(second_disk(files, temp) if files else ()),
             *(word for number, disk in enumerate(disks) for word in (
@@ -184,14 +204,21 @@ def boot(
         ]  # fmt: skip
         start = time.monotonic()
         process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        moments = []
+        watcher = threading.Thread(target=first_write, args=(port, moments), daemon=True)
+        watcher.start()
         try:
             ready = wait_ready(listener, process, start, timeout)
             used = cpu_ms(process.pid)
             # The guest goes on reporting, and would wait for us at every line if nobody answered.
             listener.close()
             output = wait_output(port, process, start, timeout)
+            watcher.join()
+            waits, output = without_marks(output)
             state, _, output = output.partition("\n")
-            return Result((ready - start) * 1000, used, state, output, console.read_text(errors="replace"))
+            first = (moments[0] - start) * 1000
+            said = console.read_text(errors="replace")
+            return Result((ready - start) * 1000, used, first, waits, state, output, said)
         except BootFailed as error:
             detail = process.stderr.read() if process.poll() is not None else ""
             tail = console.read_text(errors="replace")[-3000:]

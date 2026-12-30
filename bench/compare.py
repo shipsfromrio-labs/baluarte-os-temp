@@ -55,6 +55,9 @@ def measure(image, memory):
     return {
         "ready_ms": result.ready_ms,
         "ready_cpu_ms": result.ready_cpu_ms,
+        # The earliest moment that a shell in the guest reaches us, which waits for no network.
+        "first_command_ms": result.first_command_ms,
+        "first_command_waits": result.first_command_waits,
         # From the kernel's first moment on: leaves out the firmware, which is the host's and not ours.
         "system_ms": int(inside["system_us"]) / 1000,
         # Everything the system keeps for itself, the kernel's own share included.
@@ -146,7 +149,7 @@ def take_turns(options, measure):
             print(f"{name} did not start once: {reason}")
     for line in result:
         extra = f"  {line['low']:+9.0f} .. {line['high']:+9.0f}  {line['verdict']}" if "verdict" in line else ""
-        print(f"{line['metric']:<18}{line['name']:<12}{line['median']:>9.0f}{extra}")
+        print(f"{line['metric']:<20}{line['name']:<12}{line['median']:>9.0f}{extra}")
 
 
 def main():
