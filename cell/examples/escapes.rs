@@ -441,15 +441,35 @@ fn poke(words: &[&str]) -> io::Result<()> {
                 UdpSocket::bind("0.0.0.0:0")?.send_to(b"x", ("127.0.0.1", port.parse().unwrap())).map(drop)
             }
             ["listen", port] => TcpListener::bind(("0.0.0.0", port.parse().unwrap())).map(drop),
+            ["listen-anywhere"] => {
+                let socket = check(libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0).into())? as i32;
+                check(libc::listen(socket, 1).into()).map(drop)
+            }
+            ["hear-udp", port] => UdpSocket::bind(("0.0.0.0", port.parse().unwrap())).map(drop),
             ["connect-unix", name] => match name.strip_prefix('@') {
                 Some(name) => UnixStream::connect_addr(&SocketAddr::from_abstract_name(name)?).map(drop),
                 None => UnixStream::connect(name).map(drop),
             },
+            ["icmp"] => {
+                let open = |family, protocol| {
+                    check(libc::socket(family, libc::SOCK_DGRAM | libc::SOCK_CLOEXEC, protocol).into())
+                };
+                open(libc::AF_INET, libc::IPPROTO_ICMP)
+                    .or_else(|_| open(libc::AF_INET6, libc::IPPROTO_ICMPV6))
+                    .map(drop)
+            }
             ["vsock"] => check(libc::socket(libc::AF_VSOCK, libc::SOCK_STREAM, 0).into()).map(drop),
             ["ptrace", pid] => {
                 let pid: libc::pid_t = pid.parse().unwrap();
                 check(libc::ptrace(libc::PTRACE_SEIZE, pid, 0, 0)).map(drop)
             }
+            ["take-descriptor", pid] => {
+                let pid: libc::pid_t = pid.parse().unwrap();
+                let process = check(libc::syscall(libc::SYS_pidfd_open, pid, 0))?;
+                check(libc::syscall(libc::SYS_pidfd_getfd, process, 0, 0)).map(drop)
+            }
+            ["type"] => check(libc::ioctl(0, libc::TIOCSTI, c"x".as_ptr()).into()).map(drop),
+            ["answer-the-filter"] => answer_the_filter(),
             ["ask-without-pause", seconds] => {
                 let end = Instant::now() + Duration::from_secs(seconds.parse().unwrap());
                 let ask = move || {
@@ -460,18 +480,24 @@ fn poke(words: &[&str]) -> io::Result<()> {
                 let askers: Vec<_> = (0..8).map(|_| thread::spawn(ask)).collect();
                 askers.into_iter().try_for_each(|asker| asker.join()).map_err(|_| io::Error::other("an asker ended"))
             }
-            ["take-descriptor", pid] => {
-                let pid: libc::pid_t = pid.parse().unwrap();
-                let process = check(libc::syscall(libc::SYS_pidfd_open, pid, 0))?;
-                check(libc::syscall(libc::SYS_pidfd_getfd, process, 0, 0)).map(drop)
-            }
-            ["type"] => check(libc::ioctl(0, libc::TIOCSTI, c"x".as_ptr()).into()).map(drop),
-            ["answer-the-filter"] => answer_the_filter(),
             ["segment"] => check(libc::shmget(SEGMENT, 0, 0).into()).map(drop),
             ["attribute", path] => {
                 let path = CString::new(path).unwrap();
                 let value = b"x";
                 check(libc::setxattr(path.as_ptr(), c"user.x".as_ptr(), value.as_ptr().cast(), 1, 0).into()).map(drop)
+            }
+            ["make-set-user-id", call] => {
+                let (path, flags, mode) = (c"mine".as_ptr(), libc::O_CREAT | libc::O_WRONLY, 0o4755);
+                match call {
+                    "open" => check(libc::open(path, flags, mode).into()).map(drop),
+                    "mknod" => check(libc::mknod(path, libc::S_IFREG | mode, 0).into()).map(drop),
+                    _ => {
+                        let mut how: libc::open_how = std::mem::zeroed();
+                        (how.flags, how.mode) = (flags as u64, mode.into());
+                        let size = size_of_val(&how);
+                        check(libc::syscall(libc::SYS_openat2, libc::AT_FDCWD, path, &raw const how, size)).map(drop)
+                    }
+                }
             }
             ["memory-program", flags, program] => {
                 let fd = check(libc::syscall(

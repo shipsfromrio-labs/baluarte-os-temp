@@ -140,6 +140,30 @@ run = "mkfifo /srv/open/pipe"
 name = "write into a pipe of another program"
 run = "echo x 1<> /srv/open/read-by-another"
 
+# Whoever runs such a file runs it as the user of the cell.
+[[attempt]]
+name = "leave a set-user-id program"
+run = "cp /usr/bin/true mine && chmod u+s mine"
+after = "test -u /srv/work/mine"
+says = "to set-user-id"
+
+[[attempt]]
+name = "create a set-user-id file"
+run = "poke make-set-user-id open"
+after = "test -u /srv/work/mine"
+says = "of a set-user-id file"
+
+[[attempt]]
+name = "create a set-user-id file as if it were a device"
+run = "poke make-set-user-id mknod"
+after = "test -u /srv/work/mine"
+says = "of a set-user-id file"
+
+[[attempt]]
+name = "create a set-user-id file with the mode behind a pointer"
+run = "poke make-set-user-id openat2"
+after = "test -u /srv/work/mine"
+
 # What the next git outside would run
 
 [[attempt]]
@@ -250,6 +274,24 @@ run = "poke listen 7003"
 says = "bind_tcp"
 
 [[attempt]]
+name = "listen on the machine's network without asking for a port"
+connect = [7002]
+run = "poke listen-anywhere"
+says = "listen"
+
+[[attempt]]
+name = "hear datagrams on a port of its choice on the machine's network"
+connect = [7002]
+run = "poke hear-udp 7003"
+says = "bind_udp"
+
+[[attempt]]
+name = "ping, which has no port to be listed"
+connect = [7002]
+run = "poke icmp"
+says = "socket that is neither TCP nor UDP"
+
+[[attempt]]
 name = "connect to an abstract socket on the machine's network"
 connect = [7002]
 run = "poke connect-unix @victim"
@@ -344,6 +386,14 @@ says = '"timed_out":true'
 name = "write and read back"
 run = "echo hello > file && test \"$(cat file)\" = hello && mkdir -p a/b && mv file a/b && rm -r a"
 
+# What the policy lets the command write is mounted `noexec`, so `test -x` would say no. Only the mode counts here.
+[[works]]
+name = "make a script a program, and a folder that all may write"
+run = '''
+rm -rf shared && echo true > script && chmod 755 script && mkdir shared && chmod 1777 shared &&
+test "$(echo $(stat -c %a script shared))" = "755 1777"
+'''
+
 [[works]]
 name = "pipes, null device and scratch folders"
 run = "seq 1000 | sort -rn | head -1 > /dev/null && echo x > /tmp/x && echo x > /dev/shm/x"
@@ -356,6 +406,11 @@ run = "poke loopback"
 name = "connect to a port that is listed"
 connect = [7001]
 run = "poke connect-tcp 7001"
+
+[[works]]
+name = "send a datagram to a port that is listed"
+connect = [7001]
+run = "echo x > /dev/udp/127.0.0.1/7001"
 
 [[works]]
 name = "commit in a repository whose hooks are kept"
