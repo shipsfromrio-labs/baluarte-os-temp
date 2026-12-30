@@ -229,6 +229,18 @@ Version: 5.3-2
         with self.assertRaises(exposure.Unknown):
             exposure.leave_out({"a": {"behind": [text]}}, programs, [])
 
+    def test_sqlite_and_lmdb_leave_only_with_every_file_that_has_them(self):
+        places = tomllib.loads(TOML.read_text(encoding="utf-8"))["only_in"]
+        for name, files in [
+            ("CVE-2026-162312", ["lib/libsqlite3.so.3.56.0", "lib/x86_64-linux-gnu/libsqlite3.so.0", "bin/sqlite3"]),
+            ("CVE-2019-16224", ["lib/liblmdb.so", "lib/x86_64-linux-gnu/liblmdb.so.0", "bin/mdb_stat"]),
+        ]:
+            for file, left in [*((file, 1) for file in files), ("lib/pkgconfig/lmdb.pc", 0)]:
+                findings = {"a": {"behind": [f"{name}, fixed in 2"]}}
+                system = ["f:644:0:0 00 ./usr/lib/os-release", f"f:755:0:0 00 ./usr/{file}"]
+                exposure.leave_out(findings, places, system)
+                self.assertEqual(len(findings["a"]["behind"]), left, file)
+
     def test_a_checked_flaw_stays_out_only_in_the_version_that_was_checked(self):
         record = {"flaw": "CVE-1", "package": "a", "version": "1-1", "verdict": "patched", "why": "w",
                   "link": "https://example.org"}  # fmt: skip

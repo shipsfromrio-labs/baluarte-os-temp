@@ -25,13 +25,14 @@ when those commits also took the name out of the recipe, because then ours had t
 does not have the flaw. The two sources only add up: what one says is behind a fix counts, whatever the other says, and
 the longest wait is the longest of both. What neither names is not seen.
 
-`files` is what image/list.sh prints. With it, a flaw does not count when the image left out the one file that has
-it, which exposure.toml names.
+`files` is what image/list.sh prints. With it, a flaw does not count when the image left out every file that has it,
+which exposure.toml names.
 
 Exit code: 0 when nothing is behind a fix, 1 when something is, 3 when the answer is not known, because one
 of the two could not be read or nobody watches a package of the image.
 """
 
+import fnmatch
 import json
 import lzma
 import re
@@ -287,7 +288,7 @@ def kernel_behind(version, releases, today):
 
 
 def leave_out(findings, places, files):
-    """Takes out the flaws whose only file is not in the image, and returns them."""
+    """Takes out the flaws that none of the image's files can have, and returns them."""
     there = {line.rsplit(" .", 1)[-1] for line in files}
     if "/usr/lib/os-release" not in there:
         raise Unknown("the list of files is not that of an image")
@@ -296,7 +297,7 @@ def leave_out(findings, places, files):
         for kind in COUNTED:
             for text in list(found.get(kind, [])):
                 place = places.get(text.split(",")[0])
-                if place and place not in there:
+                if place and not any(fnmatch.filter(there, pattern) for pattern in place.split()):
                     found[kind].remove(text)
                     gone.append(f"{text}: {place} is not in the image")
     return gone

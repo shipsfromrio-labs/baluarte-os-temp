@@ -15,13 +15,33 @@ nothing_listed = [
   "mawk", "nghttp3", "xxhash",
 ]
 
-# Flaws that are in one file only. When the image does not have the file, it does not have the flaw.
+# Flaws that are in these files only. When the image has none of them, it does not have the flaw. Names can be patterns,
+# with a space between them: a library changes its name with its version, and in Debian it is in another folder. The
+# tools of LMDB have the library inside.
 [only_in]
 CVE-2017-10140 = "/usr/lib/libdb-5.3.so"
+CVE-2019-16224 = "/usr/lib/*liblmdb.so* /usr/bin/mdb_*"
+CVE-2019-16225 = "/usr/lib/*liblmdb.so* /usr/bin/mdb_*"
+CVE-2019-16226 = "/usr/lib/*liblmdb.so* /usr/bin/mdb_*"
+CVE-2019-16227 = "/usr/lib/*liblmdb.so* /usr/bin/mdb_*"
+CVE-2019-16228 = "/usr/lib/*liblmdb.so* /usr/bin/mdb_*"
 CVE-2025-69720 = "/usr/bin/infocmp"
 CVE-2026-107161 = "/usr/lib/sasl2/libdigestmd5.so.3.0.0"
 CVE-2026-115456 = "/usr/lib/libstdc++.so.6"
 CVE-2026-125709 = "/usr/lib/libstdc++.so.6"
+CVE-2026-152923 = "/usr/lib/*libsqlite3.so* /usr/bin/sqlite3*"
+CVE-2026-154739 = "/usr/lib/*libsqlite3.so* /usr/bin/sqlite3*"
+CVE-2026-154740 = "/usr/lib/*libsqlite3.so* /usr/bin/sqlite3*"
+CVE-2026-154741 = "/usr/lib/*libsqlite3.so* /usr/bin/sqlite3*"
+CVE-2026-154742 = "/usr/lib/*libsqlite3.so* /usr/bin/sqlite3*"
+CVE-2026-161338 = "/usr/lib/*libsqlite3.so* /usr/bin/sqlite3*"
+CVE-2026-161339 = "/usr/lib/*libsqlite3.so* /usr/bin/sqlite3*"
+CVE-2026-162305 = "/usr/lib/*libsqlite3.so* /usr/bin/sqlite3*"
+CVE-2026-162306 = "/usr/lib/*libsqlite3.so* /usr/bin/sqlite3*"
+CVE-2026-162307 = "/usr/lib/*libsqlite3.so* /usr/bin/sqlite3*"
+CVE-2026-162312 = "/usr/lib/*libsqlite3.so* /usr/bin/sqlite3*"
+CVE-2026-162442 = "/usr/lib/*libsqlite3.so* /usr/bin/sqlite3*"
+CVE-2026-162672 = "/usr/lib/*libsqlite3.so* /usr/bin/sqlite3*"
 CVE-2026-18739 = "/usr/lib/libpopt.so.0.0.2"
 CVE-2026-18839 = "/usr/lib/libpopt.so.0.0.2"
 CVE-2026-42250 = "/usr/bin/bzip2recover"
