@@ -1,0 +1,26 @@
+# Written before the run, and not changed after it. A new question is a new file.
+question = "Does a build end sooner when work that has run for 10 ms gets longer turns, and do commands start as soon as before?"
+old = "266eceef8d9ca43a55ddc8c3b03d4e87e35b5925"
+new = "907849ac43ff0517d33225a096a60b887343222e"
+
+# In the first two runs of 2026-12-30 machines disagreed by up to 0.74% on the build and 5.4% on the slowest commands.
+# With that noise and no harm to the commands, 20 machines find a true gain of 1% 95 times in 100, and 12 only 76.
+machines = 20
+machines_needed = 17
+rounds = 15
+
+# A build has more threads than there are CPUs. With short turns they all advance together and all end late, and the
+# thread that the others wait for ends late too. New programs keep the short turn.
+primary = "build_ms"
+least_gain = 0.007
+
+# How much worse each of these may be, at the bad end of its interval. Longer turns can make a command wait.
+[no_worse]
+build_cpu_ms = 0.01
+toolcall_half_us = 0.05
+toolcall_slow_us = 0.05
+
+[then]
+gain = "run the isolation, update and power cut tests on the new system, compare with the rivals again, and ask the owner to merge"
+no_gain = "close the branch, and keep the numbers"
+void = "say why, repair the bench, and measure all machines again"
