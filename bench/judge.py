@@ -13,6 +13,7 @@ import math
 import statistics
 import sys
 import tomllib
+import traceback
 from pathlib import Path
 
 # Student's t for 1 to 30 degrees of freedom: the ends of the 95% and of the 99% interval.
@@ -70,12 +71,21 @@ def main():
     results = read(Path(sys.argv[2]))
     machines = {name: result["rounds"] for name, result in results.items()}
     print(plan["question"])
-    print(f"{len(machines)} of {plan['machines']} machines left results")
+    whole = [name for name, rounds in machines.items() if len(rounds) >= plan["rounds"]]
+    print(f"{len(whole)} of {plan['machines']} machines finished")
+    for name in sorted(machines.keys() - set(whole)):
+        print(f"{name} did {len(machines[name])} of {plan['rounds']} rounds, and does not count")
     # A system that needs a second try to start has a fault that no speed makes up for, so it is always shown.
     for machine, result in results.items():
         for name, reasons in result["failures"].items():
             for reason in reasons:
                 print(f"{machine}: {name} did not start once: {reason}")
+    yes, no = ("gain", "no gain") if "primary" in plan else ("costs nothing", "not shown to cost nothing")
+    # Without this, a machine on which the new system hangs would only be one machine less.
+    broken = [name for name, result in results.items() if result.get("stopped") == "new"]
+    if broken:
+        print(f"{no}: the new system gave up on {', '.join(broken)}. Find out why before anything else")
+        return 1
     try:
         good, table, worse = judge(plan, machines)
     except Void as reason:
@@ -86,10 +96,14 @@ def main():
         print(f"{metric:<18}{mean:+7.1%}  {low:+7.1%} .. {high:+7.1%}{limit}")
     for metric in worse:
         print(f"{metric} is not shown to hold")
-    yes, no = ("gain", "no gain") if "primary" in plan else ("costs nothing", "not shown to cost nothing")
     print(f"{yes}: {plan['then']['gain']}" if good else f"{no}: {plan['then']['no_gain']}")
     return 0 if good else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception:
+        # Python ends with 1 here, and 1 is an answer: no gain.
+        traceback.print_exc()
+        sys.exit(2)

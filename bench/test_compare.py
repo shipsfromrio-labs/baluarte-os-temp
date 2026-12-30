@@ -1,7 +1,10 @@
 import contextlib
 import io
+import json
 import random
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 
 import compare
@@ -32,7 +35,7 @@ class Compare(unittest.TestCase):
     def test_noise_alone_is_a_tie(self):
         self.assertEqual(verdict_of(rounds(shift=0, noise=300)), "tie")
 
-    def compare_with(self, *broken):
+    def compare_with(self, *broken, out=None):
         """Two systems in one round; each start of an image in `broken` takes one of its names off and fails."""
         broken = list(broken)
 
@@ -42,7 +45,7 @@ class Compare(unittest.TestCase):
                 raise vm.BootFailed("it never got ready\nand more")
             return {"boot": 1.0}
 
-        options = SimpleNamespace(images=["ours=a", "rival=b"], pairs=1, out=None)
+        options = SimpleNamespace(images=["ours=a", "rival=b"], pairs=1, out=out)
         with contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()):
             compare.take_turns(options, measure)
         return output.getvalue()
@@ -52,6 +55,13 @@ class Compare(unittest.TestCase):
         self.assertNotIn("did not start", self.compare_with())
         with self.assertRaises(vm.BootFailed):
             self.compare_with("b", "b", "b")
+
+    def test_the_numbers_say_which_system_gave_up(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(vm.BootFailed):
+                self.compare_with("b", "b", "b", out=f"{folder}/out.json")
+            result = json.loads(Path(folder, "out.json").read_text())
+        self.assertEqual((result["stopped"], len(result["failures"]["rival"])), ("rival", 3))
 
     def test_ours_has_to_start_every_time(self):
         with self.assertRaises(vm.BootFailed):

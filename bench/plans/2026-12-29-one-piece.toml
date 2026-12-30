@@ -3,11 +3,11 @@ question = "Does a kernel compiled in one piece with -O3 start sandboxed command
 old = "6d7996066cf0f85f4f5d648e2d58b054cb608c2a"
 new = "a246b259c201feeb05fa0f06f823b4fce0f1dc56"
 
-# Machines disagreed by 4.2% (one standard deviation) in run 52330260350. With that, ten of them find a true gain
-# of 5% about nine times in ten.
+# Drawn again and again from the six machines of run 52330260350, twelve machines with 15 rounds find a true gain of
+# 5% nine times in ten, one of 3% every second time, and one that is not there once in a hundred.
 machines = 12
 machines_needed = 10
-rounds = 7
+rounds = 15
 
 # That run gave -7.3% here and is what suggested the question, so it is not evidence for the answer. Neither are the
 # rounds on our own machine, whose noise is four times larger.

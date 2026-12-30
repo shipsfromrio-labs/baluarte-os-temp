@@ -1,4 +1,8 @@
+import json
 import random
+import subprocess
+import sys
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
@@ -79,6 +83,44 @@ class Judge(unittest.TestCase):
     def test_a_bench_that_favours_a_name_is_caught(self):
         with self.assertRaisesRegex(judge.Void, "differs from itself"):
             judge.judge(PLAN, machines(half=0.93, same=0.95))
+
+    def run_it(self, change=lambda results: None):
+        """The program itself, on a folder as the workflow leaves it."""
+        with tempfile.TemporaryDirectory() as folder:
+            plan = PLAN | {"question": "?", "then": {"gain": "a", "no_gain": "b", "void": "c"}}
+            lines = [f"{name} = {json.dumps(value)}" for name, value in plan.items() if not isinstance(value, dict)]
+            for name in ("no_worse", "then"):
+                lines += [f"[{name}]", *(f"{key} = {json.dumps(value)}" for key, value in plan[name].items())]
+            (Path(folder) / "plan.toml").write_text("\n".join(lines))
+            results = {name: {"rounds": rounds, "failures": {}} for name, rounds in machines(half=0.93).items()}
+            change(results)
+            for name, result in results.items():
+                (Path(folder) / "got" / name).mkdir(parents=True)
+                text = result if isinstance(result, str) else json.dumps(result)
+                (Path(folder) / "got" / name / "work.json").write_text(text)
+            command = [sys.executable, str(judge.__file__), f"{folder}/plan.toml", f"{folder}/got"]
+            done = subprocess.run(command, capture_output=True, text=True)
+            return done.returncode, done.stdout
+
+    def test_the_program_says_gain(self):
+        code, said = self.run_it()
+        self.assertEqual(code, 0)
+        self.assertIn("12 of 12 machines finished", said)
+
+    def test_a_new_system_that_gives_up_is_no_gain(self):
+        def change(results):
+            results["machine-3"] |= {"rounds": results["machine-3"]["rounds"][:2], "stopped": "new"}
+
+        code, said = self.run_it(change)
+        self.assertEqual(code, 1)
+        self.assertIn("11 of 12 machines finished", said)
+        self.assertIn("gave up on machine-3", said)
+
+    def test_a_broken_file_is_not_an_answer(self):
+        def change(results):
+            results["machine-3"] = '{"rounds": ['
+
+        self.assertEqual(self.run_it(change)[0], 2)
 
     def test_the_plans_are_whole(self):
         plans = sorted((Path(judge.__file__).parent / "plans").glob("*.toml"))

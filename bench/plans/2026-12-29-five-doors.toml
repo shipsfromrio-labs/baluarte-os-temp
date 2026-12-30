@@ -7,7 +7,7 @@ new = "6d7996066cf0f85f4f5d648e2d58b054cb608c2a"
 # the margins are what twelve machines can tell: smaller ones would always end without an answer.
 machines = 12
 machines_needed = 10
-rounds = 7
+rounds = 15
 
 # There is no `primary`: nobody expects a gain from a lock.
 [no_worse]

@@ -59,7 +59,9 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ needs.plan.outputs[matrix.system] }}
-      - run: BUILD_CPUS=$(nproc) image/build.sh
+      # The noise that the plans count on is of machines with 4 processors.
+      - run: test "$(nproc)" -ge 4
+      - run: image/build.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-${{ matrix.system }}
@@ -76,7 +78,7 @@ jobs:
       matrix:
         machine: ${{ fromJSON(needs.plan.outputs.machines) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions:
       contents: read
     env:
@@ -89,6 +91,7 @@ jobs:
         with:
           path: got
           pattern: image-*
+      - run: test "$(nproc)" -ge 4
       - name: Prepare virtual machines
         run: |
           # Rules and not a chmod: udev sets the mode again whenever it looks at a device, also after a chmod.
