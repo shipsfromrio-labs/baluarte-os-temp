@@ -257,11 +257,6 @@ fn supervise(socket: &OwnedFd, process: &OwnedFd, deadline: Option<Instant>) -> 
             }
             return Err(error);
         }
-        if ready == 0 {
-            seen.timed_out = true;
-            seen.exit = TIMED_OUT;
-            return Ok(seen);
-        }
         if entries[1].revents & libc::POLLIN != 0
             && let Some(call) = filter::refuse(refusals)
         {
@@ -287,6 +282,12 @@ fn supervise(socket: &OwnedFd, process: &OwnedFd, deadline: Option<Instant>) -> 
                 }
             }
         } else if entries[2].revents != 0 {
+            return Ok(seen);
+        }
+        // Looked at every time, and not only when nothing happened: refused calls can arrive without a pause.
+        if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            seen.timed_out = true;
+            seen.exit = TIMED_OUT;
             return Ok(seen);
         }
     }

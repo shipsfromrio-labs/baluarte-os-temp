@@ -401,6 +401,16 @@ fn poke(words: &[&str]) -> io::Result<()> {
                 let pid: libc::pid_t = pid.parse().unwrap();
                 check(libc::ptrace(libc::PTRACE_SEIZE, pid, 0, 0)).map(drop)
             }
+            ["ask-without-pause", seconds] => {
+                let end = Instant::now() + Duration::from_secs(seconds.parse().unwrap());
+                let ask = move || {
+                    while Instant::now() < end {
+                        libc::unshare(0);
+                    }
+                };
+                let askers: Vec<_> = (0..8).map(|_| thread::spawn(ask)).collect();
+                askers.into_iter().try_for_each(|asker| asker.join()).map_err(|_| io::Error::other("an asker ended"))
+            }
             ["segment"] => check(libc::shmget(SEGMENT, 0, 0).into()).map(drop),
             ["attribute", path] => {
                 let path = CString::new(path).unwrap();
