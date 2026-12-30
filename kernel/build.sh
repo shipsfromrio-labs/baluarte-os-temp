@@ -24,6 +24,12 @@ sed -i 's/^\(DEFINE_STATIC_CALL(calc_group_shares, \)calc_concur_shares);$/\1cal
 grep -q '^DEFINE_STATIC_CALL(calc_group_shares, calc_smp_shares);$' "$fair" ||
   { echo "$fair shares otherwise" >&2; exit 1; }
 
+# The program that runs is left alone until it has had its fair part, and no longer until the end of its turn: one that
+# wakes up with time to its credit comes sooner.
+features=$source/kernel/sched/features.h
+sed -i 's/^SCHED_FEAT(RUN_TO_PARITY, true)$/SCHED_FEAT(RUN_TO_PARITY, false)/' "$features"
+grep -q '^SCHED_FEAT(RUN_TO_PARITY, false)$' "$features" || { echo "$features protects turns otherwise" >&2; exit 1; }
+
 # Nothing about the machine or the moment of the build may reach the result.
 export KBUILD_BUILD_USER=baluarte KBUILD_BUILD_HOST=baluarte KBUILD_BUILD_TIMESTAMP=1970-01-01 KBUILD_BUILD_VERSION=1
 # AMD pays for its fix of SRSO at every return of a function, so the kernel is compiled in one piece and with more of its
