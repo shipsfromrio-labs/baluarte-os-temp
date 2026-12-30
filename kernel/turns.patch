@@ -1,0 +1,72 @@
+SPDX-License-Identifier: GPL-2.0
+
+Longer turns for work that has run for 10 ms, for Linux 7.3.11. Written for Baluarte and not sent to Linux yet.
+1. The slice of a task that asked for none grows four times, to 1.4 ms on 2 CPUs, after 10 ms of CPU time.
+2. The timer of a turn also looks at the earlier end that a shorter slice in the queue gives it.
+3. A program that asks for exactly the slice it has keeps it. The kernel saw no change there and forgot the request,
+   which did no harm while the slice never grew.
+
+--- a/kernel/sched/fair.c
++++ b/kernel/sched/fair.c
+@@ -1285,6 +1285,18 @@
+ static void clear_buddies(struct cfs_rq *cfs_rq, struct sched_entity *se);
+ 
+ /*
++ * The slice of a task that did not ask for one. What has run for 10 ms is a
++ * build and not a short command, and switches less with a slice four times
++ * longer. A new task has the short one, and goes before it.
++ */
++static inline u64 default_slice(struct sched_entity *se)
++{
++	bool old = se->sum_exec_runtime > 10 * NSEC_PER_MSEC;
++
++	return (u64)sysctl_sched_base_slice << (old ? 2 : 0);
++}
++
++/*
+  * XXX: strictly: vd_i += N*r_i/w_i such that: vd_i > ve_i
+  * this is probably good enough.
+  */
+@@ -1299,7 +1311,7 @@
+ 	 * sysctl_sched_base_slice.
+ 	 */
+ 	if (!se->custom_slice)
+-		se->slice = sysctl_sched_base_slice;
++		se->slice = default_slice(se);
+ 
+ 	/*
+ 	 * EEVDF: vd_i = ve_i + r_i / w_i
+@@ -6393,7 +6405,7 @@
+ 	s64 lag = 0;
+ 
+ 	if (!se->custom_slice)
+-		se->slice = sysctl_sched_base_slice;
++		se->slice = default_slice(se);
+ 	vslice = calc_delta_fair(se->slice, se);
+ 
+ 	if (flags & ENQUEUE_QUEUED)
+@@ -8024,6 +8036,12 @@
+ 			resched_curr(rq);
+ 		return;
+ 	}
++	/*
++	 * While a shorter slice waits, this turn ends before the deadline, and
++	 * without a timer nobody would notice until the next tick.
++	 */
++	if (protect_slice(se))
++		vdelta = min(vdelta, se->vprot - se->vruntime);
+ 	delta = (se->h_load.weight * vdelta) / NICE_0_LOAD;
+ 
+ 	/*
+--- a/kernel/sched/syscalls.c
++++ b/kernel/sched/syscalls.c
+@@ -590,7 +590,8 @@
+ 	if (unlikely(policy == p->policy)) {
+ 		if (fair_policy(policy) &&
+ 		    (attr->sched_nice != task_nice(p) ||
+-		     (attr->sched_runtime != p->se.slice)))
++		     (attr->sched_runtime != p->se.slice) ||
++		     (attr->sched_runtime && !p->se.custom_slice)))
+ 			goto change;
+ 		if (rt_policy(policy) && attr->sched_priority != p->rt_priority)
+ 			goto change;

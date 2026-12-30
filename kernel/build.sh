@@ -18,6 +18,10 @@ fair=$source/kernel/sched/fair.c
 sed -i 's/^\(\(static \)\?unsigned int \(normalized_\)\?sysctl_sched_base_slice\s*\)= 700000ULL;$/\1= 175000ULL;/' "$fair"
 [ "$(grep -c 'sysctl_sched_base_slice\s*= 175000ULL;$' "$fair")" = 2 ] || { echo "$fair has other slices" >&2; exit 1; }
 
+# What has run for 10 ms is a build and not a short command: its turns are four times longer, until a new program waits.
+# Linux has no setting for that, so turns.patch changes it. A part of it that does not fit ends the build.
+patch --directory="$source" --strip=1 --fuzz=0 --silent < "$here/turns.patch"
+
 # A service has one share, whatever it does with it. Linux 7 multiplies the share by the CPUs that the service keeps
 # busy: a build on two of them then weighs twice as much as the short command that waits for one.
 sed -i 's/^\(DEFINE_STATIC_CALL(calc_group_shares, \)calc_concur_shares);$/\1calc_smp_shares);/' "$fair"
