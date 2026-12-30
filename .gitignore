@@ -4,3 +4,5 @@ __pycache__/
 /image/cache/
 /kernel/out/
 /kernel/cache/
+/packages/cache/
+/packages/*/out/
