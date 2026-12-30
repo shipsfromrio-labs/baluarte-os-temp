@@ -24,6 +24,8 @@ METRICS = {
     "build-stolen": ("build_stolen_ms", "Time that the host stole during that build, ms"),
     "toolcall-half": ("toolcall_half_us", "Sandboxed command on busy CPUs, the middle one, µs"),
     "toolcall": ("toolcall_slow_us", "Sandboxed command on busy CPUs, slowest 1%, µs"),
+    "toolcall-crowd": ("toolcall_crowd_half_us", "The middle one, when each busy program is a service of its own, µs"),
+    "toolcall-starts": ("toolcall_starts_half_us", "The middle one, beside programs that start others and sleep, µs"),
 }
 SIZE = "Download, MB"
 

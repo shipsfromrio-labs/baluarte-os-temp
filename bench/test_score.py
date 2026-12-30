@@ -12,6 +12,8 @@ MEDIANS = {
     "build_stolen_ms": (30, 50),
     "toolcall_half_us": (4000, 4300),
     "toolcall_slow_us": (7000, 7700),
+    "toolcall_crowd_half_us": (9000, 4400),
+    "toolcall_starts_half_us": (3000, 3300),
 }
 MACHINE = (
     " 8000000 image/out/update/a.efi\n100000000 image/out/update/b.raw\n400000000 rivals/other.qcow2\n508000000 total\n"
@@ -47,6 +49,7 @@ class Score(unittest.TestCase):
         self.assertEqual(list(ours)[:4], ["boot", "boot-cpu", "memory", "spawn"])
         self.assertEqual((ours["spawn-stolen"], ours["build-stolen"]), (15, 30))
         self.assertEqual((ours["toolcall-half"], ours["toolcall"]), (4000, 7000))
+        self.assertEqual((ours["toolcall-crowd"], ours["toolcall-starts"]), (9000, 3000))
         self.assertEqual(results[0]["rivals"]["other"], {"is": 9000, "from": 90, "to": 6000})
         self.assertTrue(all(result["run"] == "https://example.org/1" for result in results))
 
