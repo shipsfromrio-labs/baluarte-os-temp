@@ -3,8 +3,9 @@
 Arch publishes packages, and rebuilders make them again from the same sources and compare. This asks them, one after
 the other, about the very versions in the image. Arch's own forgets a version on the day that Arch has a newer one, and
 the image keeps the versions of its snapshot. So the next one is asked about what the ones before do not know, and only
-about that: other bytes stay other bytes, whoever comes next. A version that nobody finished building counts as not
-reproduced.
+about that: other bytes stay other bytes, whoever comes next. That holds as long as the first one answers. When it does
+not, the next one is asked about everything, and what the first would have called other bytes may count as the same.
+A version that nobody finished building counts as not reproduced.
 
 Exit code: 0 with an answer, however bad, and 3 when no rebuilder gives one.
 """

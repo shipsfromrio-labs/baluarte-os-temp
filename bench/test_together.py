@@ -98,6 +98,15 @@ class Together(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "our own system gave up on machine-2"):
             self.run_it()
 
+    def test_ours_that_gave_up_before_the_second_part_ends_it_too(self):
+        self.write(machines(shift=200, between=50))
+        first, second = (self.folder / "got/machine-2" / part for part in together.PARTS)
+        result = json.loads(first.read_text())
+        first.write_text(json.dumps(result | {"rounds": result["rounds"][:1], "stopped": "ours"}))
+        second.unlink()
+        with self.assertRaisesRegex(SystemExit, "our own system gave up on machine-2"):
+            self.run_it()
+
     def test_a_few_machines_give_no_answer(self):
         self.write(machines(shift=200, between=50, count=4))
         with self.assertRaisesRegex(SystemExit, "4 machines"):
