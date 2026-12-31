@@ -32,8 +32,13 @@ for recipe in */PKGBUILD; do
   grep -q '^\[multilib\]' /etc/pacman.conf ||
     printf '[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
   needs=$(source "$recipe" && echo "${makedepends[@]}" "${makedepends_x86_64[@]}")
-  # shellcheck disable=SC2086
-  pacman -Sy --noconfirm --needed --disable-download-timeout $needs > /dev/null
+  # The only server with old packages stops answering at times.
+  for pause in 30 90 -; do
+    # shellcheck disable=SC2086
+    pacman -Sy --noconfirm --needed --disable-download-timeout $needs > /dev/null && break
+    [ "$pause" != - ] || exit 1
+    sleep "$pause"
+  done
 
   # makepkg refuses root. The place, the user and the date reach the package, so they are always the same.
   id maker > /dev/null 2>&1 || useradd --no-create-home --home-dir /var/tmp/maker maker
