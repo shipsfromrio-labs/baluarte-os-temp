@@ -182,8 +182,16 @@ do_up() {
 # Right before a box starts: what of outside it sees. systemd-nspawn ignores the folders of this file if its command
 # line names any, so all of them are here. It ignores Parameters= unless Boot= is there too.
 do_mounts() {
-  local folder
+  local folder disk
   check_box "${1-}"
+  # With an empty folder in the place of a disk that is not there, a database would start again from nothing.
+  while IFS= read -r folder; do
+    [[ $folder == /var/srv/* ]] || continue
+    disk=${folder#/var/srv/}
+    disk=${disk%%/*}
+    [ ! -e "/var/lib/baluarte/disk/$disk/key" ] || mountpoint --quiet "/var/srv/$disk" ||
+      die "box $1 waits for the disk $disk: baluarte disk list"
+  done < "$state/$1/shares"
   mkdir -p /run/systemd/nspawn /run/baluarte/hosts
   {
     printf '[Exec]\nBoot=no\nParameters=/run/hatch serve 10.213.%s.2\n[Files]\n' "$(< "$state/$1/number")"

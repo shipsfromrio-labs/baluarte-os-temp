@@ -75,7 +75,7 @@ whole() { [ "$(btrfs property get -t subvol "$1" ro 2> /dev/null)" = ro=true ]; 
 drop() { btrfs subvolume delete "$1" > /dev/null; }
 
 do_prepare() {
-  local path part='' disk erase='' why shown started
+  local disk erase='' why shown started
   [ $# -ge 1 ] || die "Which disk? See lsblk, and then: baluarte backup prepare DISK"
   need_state
   started=$(boot_disk)
@@ -83,45 +83,15 @@ do_prepare() {
   disk=${disk##*/}
   why=$(unfit "$disk" 1000000000)
   [ -z "$why" ] || die "$disk: $why"
-  if [ "${2:-}" = --erase ]; then
-    erase=${3#/dev/}
-  else
-    printf 'Everything on this disk will be gone:\n\n'
-    lsblk --output NAME,SIZE,FSTYPE,LABEL,PARTTYPENAME "/dev/$disk"
-    echo
-    read -rp "Type $disk to erase it: " erase
-  fi
-  [ "$erase" = "$disk" ] || die "That is not $disk. Nothing was changed."
+  [ "${2:-}" != --erase ] || erase=${3:-}
+  agree "$disk" "$erase"
 
   if [ ! -s $key ]; then
     (umask 077 && head -c 64 /dev/urandom > $key.new)
     sync $key.new
     mv $key.new $key
   fi
-  rm -rf $work
-  mkdir -p -m 700 $work/{definitions,empty}
-  state_image $work/image $work/empty
-  state_definition "$(systemd-id128 --uuid new)" key-file $work/image > $work/definitions/copies.conf
-  for path in "$blocks/$disk/$disk"*; do
-    [ ! -e "$path" ] || wipefs --quiet --all "/dev/${path##*/}"
-  done
-  wipefs --quiet --all "/dev/$disk"
-  systemd-repart --definitions=$work/definitions --key-file=$key --seed=random --empty=force --dry-run=no \
-    "/dev/$disk" > $work/log 2>&1 || { cat $work/log >&2; die "$disk could not be prepared."; }
-  # The kernel knows where the partition lies, and learns what it is called only when it reads the table itself. It does
-  # not while udev still looks at the disk.
-  for _ in {1..20}; do
-    udevadm settle --timeout=20
-    ! blockdev --rereadpt "/dev/$disk" 2> $work/log || break
-    sleep 0.5
-  done
-  udevadm settle --timeout=20
-  for path in $(partitions PARTNAME "$label"); do
-    [ "$(disk_of "$path")" != "$disk" ] || part=$path
-  done
-  [ -n "$part" ] || die "$disk could not be prepared: its partition did not come."
-  shown=$(systemd-cryptenroll --unlock-key-file=$key --recovery-key "/dev/$part" 2> $work/log) ||
-    { cat $work/log >&2; die "$disk has no key for other machines. Prepare it again."; }
+  encrypted_disk "$disk" $key $work
   echo "This key opens the copies on any other machine. Nobody will show it again. Write it down, and not only here:"
   printf '\nrecovery-key=%s\n\n' "$shown"
   do_now
@@ -174,6 +144,9 @@ do_now() {
   other=$(btrfs subvolume list -o /var | sed 's/^.* path //' |
     grep -v -e 'lib/baluarte/backup/snapshots/' -e '^restored-[^/]*$') || other=
   [ -z "$other" ] || printf 'Not in the copy, because it is a subvolume of its own: %s\n' "$other" >&2
+  for path in /var/lib/baluarte/disk/*/key; do
+    [ ! -e "$path" ] || echo "Not in the copy, because it is a disk of its own: /srv/$(basename "${path%/key}")" >&2
+  done
 
   btrfs subvolume snapshot -r /var "$snapshots/$stamp" > /dev/null
   until btrfs send --quiet ${parent:+-p "$snapshots/$parent"} "$snapshots/$stamp" | btrfs receive --quiet "$theirs"; do

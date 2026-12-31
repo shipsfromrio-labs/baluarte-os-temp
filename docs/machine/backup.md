@@ -48,7 +48,8 @@ disks.
   [box](programs.md): `baluarte box create backup --from docker.io/restic/restic`, with the folders that you share.
 - Whoever is root on this machine can also erase the copies on a disk that is plugged in. Unplug it: that is what helps
   against a program that encrypts your files for ransom.
-- Subvolumes of btrfs that you made yourself are left out, and `now` names them.
+- Another disk that you [added](disk.md#another-disk), and subvolumes of btrfs that you made yourself, are left out, and
+  `now` names them.
 - A copy has the logins and keys of the machine. After a restore, do not let both machines run.
 - It needs the files on a disk, and not in memory as on the stick.
 
