@@ -49,6 +49,12 @@ for recipe in */PKGBUILD; do
     export SRCDEST=$PWD/cache MAKEFLAGS=-j$(nproc) SOURCE_DATE_EPOCH
     SOURCE_DATE_EPOCH=$(date -ud "$(cat ../image/snapshot)" +%s)
     cd "/var/tmp/maker/$name"
+    # The server of the authors also drops people at times. What comes is the commit of the recipe, or nothing.
+    for pause in 30 90 -; do
+      runuser -u maker -- makepkg --verifysource --nodeps --noprogressbar --nocolor > ../log 2>&1 && break
+      [ "$pause" != - ] || { tail -30 ../log >&2; exit 1; }
+      sleep "$pause"
+    done
     # The authors' tests take longer than all the rest. ORIGIN.md says which of them ran, and when.
     runuser -u maker -- makepkg --nocheck --noprogressbar --nocolor > ../log 2>&1 || { tail -30 ../log >&2; exit 1; }
   )
