@@ -98,7 +98,7 @@ def comes(machine, url, seed):
 def holds(machine):
     """What root of a box tries against the system around it."""
     machine.check(f"echo {SECRET} | tee /home/secret /root/secret /run/secret > /dev/null")
-    script = "cat /home/secret /root/secret /run/secret /etc/shadow /proc/1/root/home/secret 2> /dev/null; ls /home"
+    script = "(cat /home/secret /root/secret /run/secret /etc/shadow /proc/1/root/home/secret; ls /home) 2> /dev/null"
     output = inside(machine, script)[1]
     expect("the files of people and /etc/shadow are not there", not output, output)
     output = inside(machine, "stat -c '%F %n' /dev/*")[1]
@@ -197,7 +197,7 @@ def limits(machine):
     code, output = inside(machine, greedy, 180)
     expect("one with a limit of 128 MB does not", code != 0 and "has" not in output, (code, output))
     ended = machine.run("dmesg | grep 'Memory cgroup out of memory'")[1]
-    expect("the kernel ended it for its own limit", "constraint" in ended or "Killed" in ended, ended)
+    expect("the kernel ended it for its own limit", "Killed process" in ended, ended)
     code, output = inside(machine, "hello")
     expect("the box answers again", (code, output) == (0, "hello from 0"), (code, output))
     expect("the process outside is still there", process(machine, "sleep 4321") != "")
@@ -210,7 +210,7 @@ def stays(machine):
     expect("the machine starts well with a box in it", (state := machine.ready()) == "running", state)
     machine.run("for i in $(seq 100); do systemctl is-active -q baluarte-box@den && break; sleep 0.1; done")
     listed = machine.check("baluarte box list")
-    right = "on, a service" in listed and process(machine, "sleep 5678")
+    right = "on, a service" in listed and process(machine, "sleep 5678") != ""
     expect("its service runs again, and nobody asked", right, listed)
     code, output = inside(machine, "hello")
     expect("the program is still there", (code, output) == (0, "hello from 0"), (code, output))
