@@ -197,7 +197,7 @@ def from_the_host(image, folder, key, other, public):
         # sshd has counted these failures, and turns the address away for some seconds.
         time.sleep(20)
 
-        offered = machine.check("sshd -T | grep -E '^(kexalgorithms|macs|hostkey) '")
+        offered = machine.check("sshd -T | grep -Ei '^(kexalgorithms|macs|hostkey) '")
         weak = re.findall(r"nistp\d+|sha1|diffie\S*|umac-64\S*", offered)
         keys = machine.check("ls /etc/ssh/ | grep '^ssh_host_.*key$'")
         good = not weak and keys == "ssh_host_ed25519_key" and "x25519" in offered
