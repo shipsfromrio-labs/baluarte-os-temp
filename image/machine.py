@@ -5,6 +5,7 @@ gets, stays on for as many commands as the test has, and survives a restart of t
 """
 
 import base64
+import codecs
 import contextlib
 import re
 import signal
@@ -12,6 +13,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -55,25 +57,40 @@ def connect(path, process, timeout=20):
 
 
 class Line:
-    """What one serial line said so far, and a way to answer."""
+    """What one serial line said so far, and a way to answer.
+
+    Each line is read all the time. QEMU sends byte by byte, a socket that nobody reads is full after some 280 of them,
+    and then the system in the machine stops at its next word to the console.
+    """
 
     def __init__(self, link):
-        self.link, self.text, self.seen = link, "", 0
+        self.link, self.text, self.seen, self.off = link, "", 0, False
+        self.news = threading.Condition()
+        link.settimeout(None)
+        threading.Thread(target=self.listen, daemon=True).start()
 
-    def read(self):
-        with contextlib.suppress(TimeoutError):
-            if not (part := self.link.recv(65536)):
-                raise BootFailed("the machine is off")
-            self.text += part.decode(errors="replace").replace("\r", "")
+    def listen(self):
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        with contextlib.suppress(OSError):
+            while part := self.link.recv(65536):
+                with self.news:
+                    self.text += decoder.decode(part).replace("\r", "")
+                    self.news.notify_all()
+        with self.news:
+            self.off = True
+            self.news.notify_all()
 
     def wait(self, pattern, timeout=120):
         """Waits for `pattern` in what was not waited for yet, and returns the match."""
-        end = time.monotonic() + timeout
-        while not (match := re.compile(pattern, re.MULTILINE).search(self.text, self.seen)):
-            if time.monotonic() > end:
-                raise BootFailed(f"{pattern!r} did not come. The last lines:\n{self.text[-3000:]}")
-            self.read()
-        self.seen = match.end()
+        end, wanted = time.monotonic() + timeout, re.compile(pattern, re.MULTILINE)
+        with self.news:
+            while not (match := wanted.search(self.text, self.seen)):
+                if self.off:
+                    raise BootFailed(f"the machine is off, and {pattern!r} did not come:\n{self.text[-3000:]}")
+                if (left := end - time.monotonic()) <= 0:
+                    raise BootFailed(f"{pattern!r} did not come. The last lines:\n{self.text[-3000:]}")
+                self.news.wait(left)
+            self.seen = match.end()
         return match
 
     def send(self, text):
@@ -156,8 +173,6 @@ class Machine:
         try:
             self.shell.wait(f"^{HELLO}$", timeout)
         except BootFailed as error:
-            with contextlib.suppress(BootFailed):
-                self.console.read()
             raise BootFailed(f"{error}\nThe console:\n{self.console.text[-3000:]}") from None
         return self.run("systemctl is-system-running --wait", timeout)[1].strip()
 
