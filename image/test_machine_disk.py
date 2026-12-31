@@ -238,7 +238,9 @@ def sealed(image, folder):
             # Compressed, the text would not be found either way.
             machine.check(f"mkdir /home/plain && btrfs property set /home/plain compression none && "
                           f"for i in $(seq 1000); do echo {SECRET}; done > /home/plain/kept && sync")  # fmt: skip
-            expect("it opens by itself", restart(machine) == "running" and machine.run("cat /home/plain/kept")[0] == 0)
+            state, failed = restart(machine), machine.run("systemctl --failed --no-legend --plain")[1]
+            expect("no service fails", state == "running", f"{state} {failed}")
+            expect("it opens by itself", machine.run("cat /home/plain/kept")[0] == 0)
             stop(machine)
         expect("the disk " + ("hides" if chip else "shows") + " the text", holds(disk, SECRET) != bool(chip))
 

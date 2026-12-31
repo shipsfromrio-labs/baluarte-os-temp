@@ -129,13 +129,13 @@ do_up() {
 }
 
 # Right before a box starts: what of outside it sees. systemd-nspawn ignores the folders of this file if its command
-# line names any, so all of them are here.
+# line names any, so all of them are here. It ignores Parameters= unless Boot= is there too.
 do_mounts() {
   local folder
   check_box "${1-}"
   mkdir -p /run/systemd/nspawn
   {
-    printf '[Exec]\nParameters=/run/hatch serve 10.213.%s.2\n[Files]\n' "$(< "$state/$1/number")"
+    printf '[Exec]\nBoot=no\nParameters=/run/hatch serve 10.213.%s.2\n[Files]\n' "$(< "$state/$1/number")"
     printf 'BindReadOnly=%s\n' "$library/hatch:/run/hatch" "$state/$1:/run/box"
     while IFS= read -r folder; do
       if sound "$folder"; then
