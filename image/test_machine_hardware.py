@@ -4,6 +4,7 @@ Usage: test_machine_hardware.py <image>
 """
 
 import hashlib
+import json
 import re
 import shutil
 import subprocess
@@ -58,6 +59,19 @@ def picture(machine, folder):
     return file.read_bytes()
 
 
+def health(machine, bus):
+    """The disk says that it is well. Only the NVMe one of QEMU can be told to fail."""
+    name = {"nvme": "/dev/nvme0", "sata": "/dev/sda"}[bus]
+    status = json.loads(machine.check("baluarte status --json").splitlines()[-1])
+    seen = [(disk["name"], disk["failing"]) for disk in status["disks"] or []]
+    expect("health of the disk", seen == [(name, False)], status["disks"])
+    if bus == "nvme":
+        # The spare room of the disk ran out.
+        machine.ask("qom-set", path="/machine/peripheral/nvme-disk0", property="smart_critical_warning", value=1)
+        advice = json.loads(machine.check("baluarte status --json").splitlines()[-1])["advice"]
+        expect("a failing disk comes first", advice.startswith(f"The disk {name} "), advice)
+
+
 def look(machine, folder):
     """The state of the machine, its clock, screen, keyboards and spare memory."""
     clock = int(machine.check("date +%s")) - time.time()
@@ -100,6 +114,8 @@ def start(image, folder, bus, path, card, driver):
         expect("address", machine.run(ADDRESS)[0] == 0, "10.0.2.15")
         if bus == "nvme":
             look(machine, folder)
+        if bus in ("nvme", "sata"):
+            health(machine, bus)
 
 
 def others(image, folder):
