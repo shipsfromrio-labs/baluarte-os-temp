@@ -1,7 +1,7 @@
 # Networks
 
 A machine asks for an address on every network card, over IPv4 and IPv6, and has a [firewall](watch.md) that lets in
-SSH and nothing else until you open a port. This page is for everything beyond that.
+SSH and nothing else until you open a port. This page is for everything beyond that, but for [Wi-Fi](wifi.md).
 
 ## A private network (VPN)
 
@@ -69,5 +69,4 @@ Id=20
 
 ## What does not work yet
 
-- Wi-Fi: [hardware.md](hardware.md).
 - Bonds of several cards, and a bridge that a virtual machine or a box shares with your cable.

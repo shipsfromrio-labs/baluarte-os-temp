@@ -1,0 +1,45 @@
+#!/usr/bin/bash
+# start DEVICE: starts a card for Wi-Fi again whose driver came before its files. DEVICE is a name on PCI or USB.
+# ready CARD: what a card gets before it listens to the air.
+# country: tells the kernel where this machine is, since each country allows other channels.
+set -euo pipefail
+
+start() {
+  local bus device
+  for bus in pci usb; do
+    device=/sys/bus/$bus/devices/$1
+    [ -e "$device" ] || continue
+    # A driver that is still at work gets 5 seconds. One that gave up has let go of the card.
+    for _ in {1..50}; do
+      ! compgen -G "$device/net/*" > /dev/null || return 0
+      [ -e "$device/driver" ] || break
+      sleep 0.1
+    done
+    [ ! -e "$device/driver" ] || echo "$1" > "$device/driver/unbind"
+    # It says no when no driver knows the card, and that is for `baluarte wifi` to tell.
+    echo "$1" > "/sys/bus/$bus/drivers_probe" || true
+  done
+}
+
+# What somebody said, or the country of the time zone. Without both the kernel keeps to what all countries allow.
+country() {
+  local code='' zone
+  [ ! -s /var/lib/baluarte/wifi/country ] || code=$(< /var/lib/baluarte/wifi/country)
+  if [ -z "$code" ]; then
+    zone=$(readlink /etc/localtime) || return 0
+    code=$(sed -n "s|^\([A-Z][A-Z]\)\t[^\t]*\t${zone#*/zoneinfo/}\(\t.*\)\?$|\1|p" /usr/share/zoneinfo/zone.tab)
+  fi
+  [ -z "$code" ] || iw reg set "$code"
+}
+
+# Everybody in a network has the key for what goes to all, and with it can write to one machine past the access point
+# that keeps them apart. An address of ours in a frame for all is such a letter: RFC 1122 wants it dropped.
+ready() {
+  local family
+  for family in ipv4 ipv6; do
+    echo 1 > "/proc/sys/net/$family/conf/$1/drop_unicast_in_l2_multicast"
+  done
+  country
+}
+
+"$@"

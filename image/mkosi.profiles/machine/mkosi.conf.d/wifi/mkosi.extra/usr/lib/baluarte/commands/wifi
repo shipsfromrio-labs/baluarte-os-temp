@@ -1,0 +1,297 @@
+#!/usr/bin/bash
+# Wi-Fi: the networks in reach, and those that this machine joins
+#
+#   join NAME [--open]   joins this network, now and whenever it is in reach. It asks for the password, or reads a pipe
+#   forget NAME          leaves it, and forgets its password
+#   country [XX]         where this machine is, if not where its time zone says: each country allows other channels
+#
+# Without a word it shows the networks. docs/machine/wifi.md is for people.
+#
+# A name of a network is any 32 bytes, and whoever sends it chooses them. So here a name is a row of hexadecimal digits,
+# and becomes text only for people.
+set -euo pipefail
+export LC_ALL=C
+store=/var/lib/baluarte/wifi
+sockets=/run/baluarte-wifi
+
+die() {
+  echo "baluarte wifi: $*" >&2
+  exit 1
+}
+
+hex() { od -An -v -tx1 | tr -d ' \n'; }
+
+# The name $1 for people. What would move the cursor or change the colour of the console stays as numbers.
+text() {
+  local name
+  name=$(printf %b "$(fold -w 2 <<< "$1" | sed 's/^/\\x/' | tr -d '\n')")
+  if [[ $name =~ [[:cntrl:]] || $name == *$'\xc2'[$'\x80'-$'\x9f']* ]]; then echo "0x$1"; else echo "$name"; fi
+}
+
+# Speaks to wpa_supplicant. It answers to a socket of ours, and runs as somebody else, who has to be let in there.
+ask() { (umask 0 && wpa_cli -s $sockets -p $sockets -i "$card" "$@" 2> /dev/null); }
+
+# Says why not, if the card or its program is not there. Sets `card`.
+need_card() {
+  local path
+  card=''
+  for path in /sys/class/net/*/phy80211; do
+    [ -e "$path" ] || continue
+    path=${path%/phy80211}
+    card=${path##*/}
+    break
+  done
+  [ -n "$card" ] || die "this machine has no card for Wi-Fi, or one that this system does not know: networkctl list"
+  for path in /sys/class/net/"$card"/phy80211/rfkill*; do
+    [ "$(cat "$path/hard" 2> /dev/null)" != 1 ] || die "a switch or a key of this computer turned the radio off"
+    [ "$(cat "$path/soft" 2> /dev/null)" != 1 ] || echo 0 > "$path/soft"
+  done
+  alive || die "the service does not answer: systemctl status baluarte-wifi@$card"
+}
+
+# Waits until the service of the card listens.
+alive() {
+  for _ in {1..100}; do
+    [ "$(ask ping)" != PONG ] || return 0
+    sleep 0.1
+  done
+  return 1
+}
+
+# Looks around, and for a network called $1 as well, which may be one that does not say its name. Sets `flags` and
+# `level` for each name: every kind of lock that some access point of this name offers, and how loud the best one is.
+declare -A flags level
+look() {
+  local address signal lock name
+  # The card may be looking already.
+  for _ in {1..20}; do
+    ! iw dev "$card" scan ssid "" ${1:+"$1"} > /dev/null 2>&1 || break
+    sleep 0.5
+  done
+  # wpa_supplicant hears of it in the same moment, and has to read it.
+  sleep 0.5
+  flags=() level=()
+  while IFS=$'\t' read -r address _ signal lock name; do
+    [[ $address == *:*:*:*:*:* && -n $name && $name != *'\x00'* ]] || continue
+    name=$(printf %b "$name" | hex)
+    flags[$name]=${flags[$name]-}$lock
+    [ "$signal" -le "${level[$name]:--999}" ] || level[$name]=$signal
+  done < <(ask scan_results)
+}
+
+# How the network with the locks $1 is locked: the best of them that this machine knows.
+lock() {
+  case $1 in
+    *SAE*) echo WPA3 ;;
+    *'[WPA2-'*PSK*CCMP* | *'[RSN-'*PSK*CCMP*) echo WPA2 ;;
+    *EAP*) echo company ;;
+    *OWE*) echo hidden ;;
+    *WPA* | *RSN* | *WEP*) echo old ;;
+    *) echo open ;;
+  esac
+}
+
+# The name of the network that the card is in, or nothing.
+current() {
+  local state
+  state=$(ask status)
+  [[ $state == *wpa_state=COMPLETED* ]] || return 0
+  printf %b "$(sed -n 's/^ssid=//p' <<< "$state")" | hex
+}
+
+do_list() {
+  local name now mark percent words
+  now=$(current)
+  look
+  while read -r name; do
+    [ -n "$name" ] || continue
+    mark=' '
+    [ ! -e "$store/known/$name" ] || mark=+
+    [ "$name" != "$now" ] || mark='*'
+    percent=$((2 * (level[$name] + 100)))
+    [ $percent -le 100 ] || percent=100
+    [ $percent -ge 0 ] || percent=0
+    case $(lock "${flags[$name]}") in
+      hidden) words="no password, but encrypted" ;;
+      old) words="a lock that anybody can open" ;;
+      company) words="asks who you are, which is not possible here yet" ;;
+      open) words="open: everybody can read along" ;;
+      *) words=$(lock "${flags[$name]}") ;;
+    esac
+    printf '%s %3d%%  %s  (%s)\n' "$mark" $percent "$(text "$name")" "$words"
+  done < <(for name in "${!level[@]}"; do echo "${level[$name]} $name"; done | sort -rn | cut -d ' ' -f 2)
+  for name in "$store"/known/*; do
+    name=${name##*/}
+    [ "$name" = '*' ] || [ -n "${level[$name]-}" ] || printf '+    -  %s  (not in reach)\n' "$(text "$name")"
+  done
+  echo "* is where this machine is, and + what it joins by itself."
+}
+
+# Writes the networks down for the service, which reads them when it starts, and starts it.
+apply() {
+  (umask 077 && cat "$store"/known/* > $store/networks.new 2> /dev/null) || true
+  mv $store/networks.new $store/networks
+  sync --file-system $store
+  systemctl restart 'baluarte-wifi@*.service'
+  alive || die "the service does not start: journalctl -u baluarte-wifi@$card"
+}
+
+# What wpa_supplicant wants to know of the network $1 with the lock $2 and the password $3.
+describe() {
+  local address
+  # One address for each network, and always the same there: a network knows this machine again, and two networks do not
+  # find out that it is one machine. The first byte says that no maker gave it.
+  address=$(sed -n 's/^\tmac_value=//p' "$store/known/$1" 2> /dev/null) || true
+  if [ -z "$address" ]; then
+    address=$(head -c 6 /dev/urandom | hex)
+    printf -v address '%02x%s' $((0x${address:0:2} & 0xfc | 2)) "${address:2}"
+    address=$(fold -w 2 <<< "$address" | paste -sd :)
+  fi
+  printf 'network={\n\tssid=%s\n\tmac_addr=3\n\tmac_value=%s\n' "$1" "$address"
+  [ -z "$quiet" ] || printf '\tscan_ssid=1\n'
+  case $2 in
+    # Also where WPA2 would do. Whoever offers only that later, under the same name, is somebody else.
+    WPA3) printf '\tkey_mgmt=SAE SAE-EXT-KEY\n\tieee80211w=2\n\tsae_password=%s\n' "$(printf %s "$3" | hex)" ;;
+    # Old devices make some networks send to all of them with TKIP. What is for this machine alone always has AES.
+    WPA2)
+      printf '\tkey_mgmt=WPA-PSK WPA-PSK-SHA256\n\tproto=RSN\n\tpairwise=CCMP\n\tgroup=CCMP TKIP\n\tieee80211w=1\n'
+      printf '\tpsk="%s"\n' "$3"
+      ;;
+    hidden) printf '\tkey_mgmt=OWE\n\tieee80211w=2\n\towe_only=1\n' ;;
+    open) printf '\tkey_mgmt=NONE\n' ;;
+  esac
+  # In a house with several access points it moves to a better one before this one is gone.
+  printf '\tbgscan="simple:30:-65:300"\n}\n'
+}
+
+# Whether the service gets into the network $1, which it has just heard of. Sets `why` if not.
+gets_in() {
+  local number='' one name
+  while IFS=$'\t' read -r one name _; do
+    [[ ! $one =~ ^[0-9]+$ || $(printf %b "$name" | hex) != "$1" ]] || number=$one
+  done < <(ask list_networks)
+  [ -n "$number" ] || { why="the service does not know it"; return 1; }
+  # No other one, although it may be louder.
+  ask select_network "$number" > /dev/null
+  why="it did not answer in time"
+  for _ in {1..60}; do
+    if [ "$(current)" = "$1" ]; then
+      ask enable_network all > /dev/null
+      return 0
+    fi
+    if ask list_networks | grep "^$number"$'\t' | grep -q TEMP-DISABLED; then
+      why="it did not let this machine in. Is the password right?"
+      return 1
+    fi
+    sleep 0.5
+  done
+  return 1
+}
+
+do_join() {
+  local name='' open='' password='' kind shown file before='' word
+  for word in "$@"; do
+    case $word in
+      --open) open=yes ;;
+      *) [ -z "$name" ] || die "a name with spaces goes into quotes"; name=$word ;;
+    esac
+  done
+  [ -n "$name" ] || die "usage: baluarte wifi join NAME [--open]"
+  [ ${#name} -le 32 ] || die "no network has a name of more than 32 bytes"
+  shown=$name
+  name=$(printf %s "$name" | hex)
+  need_card
+  look
+  if [ -z "${level[$name]-}" ]; then
+    # Some networks do not say their name. This machine then has to, wherever it is.
+    look "$shown"
+    quiet=yes
+  fi
+  [ -n "${level[$name]-}" ] || die "no network called $shown is in reach"
+  kind=$(lock "${flags[$name]}")
+  file=$store/known/$name
+  [ ! -e "$file" ] || before=$(< "$file")
+  # Anybody can put up a network of the same name. With a weaker lock it would get to test passwords, or need none.
+  case $before:$kind in
+    *sae_password*:WPA3 | *psk=*:WPA[23]) ;;
+    *sae_password*:* | *psk=*:*)
+      die "$shown had a better lock when this machine joined it, so this may be another one. If its owner did change" \
+        "it: baluarte wifi forget '$shown', and then join it again"
+      ;;
+  esac
+  case $kind in
+    company) die "$shown asks who you are (WPA Enterprise), and this system cannot answer that yet" ;;
+    old)
+      die "$shown has a lock that anybody can open, WEP or the first WPA. Its owner can change that to WPA2 or WPA3"
+      ;;
+    open | hidden)
+      [ -n "$open" ] || die "$shown has no password, so nobody knows whose it is. If you want it: join '$shown' --open"
+      ;;
+    *)
+      if [ -t 0 ]; then
+        read -rsp "The password of $shown: " password
+        echo
+      else
+        IFS= read -r password || [ -n "$password" ] || die "it needs a password"
+      fi
+      # wpa_supplicant takes the one of WPA2 as text between quotes, and ends at the last one.
+      [ "$kind" != WPA2 ] || [[ $password =~ ^[\ -~]{8,63}$ ]] || die "a password of WPA2 has 8 to 63 letters or signs"
+      [ -n "$password" ] && [ ${#password} -le 128 ] || die "that is no password"
+      ;;
+  esac
+
+  mkdir -p -m 700 $store $store/known
+  (umask 077 && describe "$name" "$kind" "$password" > $store/new)
+  mv $store/new "$file"
+  apply
+  if ! gets_in "$name"; then
+    if [ -n "$before" ]; then printf '%s\n' "$before" > "$file"; else rm "$file"; fi
+    apply
+    die "$shown: $why"
+  fi
+  if /usr/lib/systemd/systemd-networkd-wait-online --quiet --timeout=20 --interface="$card"; then
+    echo "This machine is in $shown, now and whenever it is in reach."
+  else
+    echo "This machine is in $shown, but nobody there gives it an address: networkctl status $card" >&2
+  fi
+}
+
+do_forget() {
+  local name
+  [ $# = 1 ] || die "usage: baluarte wifi forget NAME"
+  name=$(printf %s "$1" | hex)
+  # As the list shows a name with strange signs in it.
+  [[ ! $1 =~ ^0x([0-9a-f]{2})+$ ]] || name=${1#0x}
+  [ -n "$name" ] && [ -e "$store/known/$name" ] || die "this machine does not know a network called $1"
+  rm "$store/known/$name"
+  need_card
+  apply
+}
+
+do_country() {
+  if [ $# = 0 ]; then
+    /usr/lib/baluarte/radio country
+    iw reg get | sed -n 's/^country \([A-Z0-9]*\):.*/\1/p' | sed '1s/^00$/no country: only what all of them allow/; 1q'
+    return
+  fi
+  [[ $1 =~ ^[A-Z][A-Z]$ ]] && grep -q "^$1"$'\t' /usr/share/zoneinfo/iso3166.tab ||
+    die "$1 is no country. Two capital letters name one, as in BR"
+  mkdir -p -m 700 $store
+  echo "$1" > $store/country
+  /usr/lib/baluarte/radio country
+}
+
+quiet='' why=''
+verb=${1:-list}
+[ $# -eq 0 ] || shift
+case $verb in
+  join | forget | country | list) ;;
+  *) echo "Usage: baluarte wifi [<what>]"; sed -n 's/^#   \(.*\)/  \1/p' "$0"; [ "$verb" = --help ] || exit 2; exit 0 ;;
+esac
+[ "$EUID" = 0 ] || die "this needs root: run0 baluarte wifi ..."
+if [ "$verb" = list ]; then need_card; fi
+# One at a time: each of them starts the service again.
+mkdir -p /run/baluarte
+exec 9> /run/baluarte/wifi.lock
+flock 9
+"do_$verb" "$@"

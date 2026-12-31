@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Fetches the fixes that Intel and AMD publish for flaws of their processors, so that the kernel carries them inside.
+# With them goes the table of what each country allows on which channel of Wi-Fi, which the kernel wants as early.
 # Usage: microcode.sh <folder> <fragment> <licenses>
 #
 # The files go to <folder>, under the names that the kernel asks for, the options that build them in to <fragment>, and
@@ -49,6 +50,12 @@ END
 get "$commit-license" "$from/LICENSES%2FLICENSE.amd-ucode/raw?ref=$commit" \
   2103bd999f77522c5ab5fd35df0579ed00e2a6b885f6f8ebd444e97ffa482991
 cp "cache/$commit-license" "$licenses/amd"
+
+regdb=wireless-regdb-2026.09.03
+get "$regdb.tar.xz" "https://cdn.kernel.org/pub/software/network/wireless-regdb/$regdb.tar.xz" \
+  b22e0901227b820cd1c280abe681a15b773a5103a5e10dc442e94ebb34cbf58d
+tar --extract --xz --file "cache/$regdb.tar.xz" --strip-components=1 --directory "$folder" "$regdb/regulatory.db"
+tar --extract --xz --file "cache/$regdb.tar.xz" --to-stdout "$regdb/LICENSE" > "$licenses/wireless-regdb"
 
 names=$(cd "$folder" && find . -type f -printf '%P\n' | LC_ALL=C sort | paste -sd ' ')
 printf '%s\n' "CONFIG_EXTRA_FIRMWARE=\"$names\"" "CONFIG_EXTRA_FIRMWARE_DIR=\"$folder\"" > "$fragment"

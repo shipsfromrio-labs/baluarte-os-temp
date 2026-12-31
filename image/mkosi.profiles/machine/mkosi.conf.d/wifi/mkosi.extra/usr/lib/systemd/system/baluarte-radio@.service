@@ -1,0 +1,10 @@
+[Unit]
+Description=Start the card for Wi-Fi at %i again if it found no files
+DefaultDependencies=no
+Before=shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/baluarte/radio start %i

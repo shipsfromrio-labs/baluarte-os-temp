@@ -76,6 +76,30 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
+  # Wi-Fi, on a kernel with two radios that are not there. Nobody else gets this image.
+  radio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      EDITION: machine
+      EXTRA: radio
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: image/build.sh
+      - name: Prepare virtual machines
+        run: |
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm --settle
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-virt-firmware
+      - run: python3 image/test_radio.py image/out-machine/baluarte.raw
+
   same:
     needs: [build, again]
     runs-on: ubuntu-24.04
