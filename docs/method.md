@@ -27,10 +27,12 @@ Start one with the workflow `experiment` and the name of the plan. To judge the 
 
 ## What the comparison with the rivals does not say
 
-- **boot** ends when the system says that it has finished starting, with the image as it is published. Ours sets up no
-  network and the rivals do. Our kernel starts with `quiet`, and Debian's writes its log to the serial port. How much of
-  the distance the two explain was not measured. The scoreboard says until the first command, and its row holds the end
-  of the boot. `first_command_ms` is nearer to those words.
+- **boot** ends when the system says that it has finished starting, with the image as it is published. Ours set up no
+  network until 2026-12-30 and the rivals do, and every number on the scoreboard is from before. Now ours asks for an
+  address as well, and no run has measured what that costs. Its start does not wait for the answer. Our kernel starts
+  with `quiet`, and Debian's writes its log to the serial port. How much of the distance the two explain was not
+  measured. The scoreboard says until the first command, and its row holds the end of the boot. `first_command_ms` is
+  nearer to those words.
 - `first_command_ms` ends when the host sees the first line of a shell in the guest. systemd starts that shell without
   waiting for the network or for another service, but the line waits until udev has named the port that it goes to. So
   part of the number is the start of udev, and a system with an initrd may have that behind it. It is the same line on
