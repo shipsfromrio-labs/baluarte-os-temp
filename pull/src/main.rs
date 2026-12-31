@@ -2,9 +2,9 @@
 //!
 //! An image is a list of tar files, each with what changed since the one before, and a description of what to run. The
 //! list has a digest, and names every other part by its own, so nothing is opened that is not what the list says. Into
-//! FOLDER, which must be empty, go `tree` with the files, `image` with the description for `hatch`, `volumes` with the
-//! folders where the image keeps what must not get lost, and `digest`. If the image has one of these digests, nothing
-//! is there and the code is 3.
+//! FOLDER, which must be empty, go `tree` with the files, `image` with the description for `hatch`, `entry` with how many
+//! words of its command stay when somebody gives other arguments, `volumes` with the folders where the image keeps what
+//! must not get lost, and `digest`. If the image has one of these digests, nothing is there and the code is 3.
 //!
 //! `pull --login HOST FILE FOLDER` says whether that registry takes the user and the password in the two lines of FILE.
 //!
@@ -56,6 +56,7 @@ fn pull(image: &str, folder: &Path, known: &[String]) -> io::Result<bool> {
     let config: Value = serde_json::from_slice(&registry.part(&manifest["config"])?)?;
     let description = describe(&config["config"])?;
     let volumes = volumes(&config["config"])?;
+    let entry = config["config"]["Entrypoint"].as_array().map_or(0, Vec::len);
 
     layers::prepare(folder)?;
     for (number, part) in parts.iter().enumerate() {
@@ -65,6 +66,7 @@ fn pull(image: &str, folder: &Path, known: &[String]) -> io::Result<bool> {
     layers::join(folder, parts.len())?;
     fs::remove_file(folder.join("part"))?;
     fs::write(folder.join("image"), description)?;
+    fs::write(folder.join("entry"), format!("{entry}\n"))?;
     fs::write(folder.join("volumes"), volumes)?;
     fs::write(folder.join("digest"), format!("{digest}\n"))?;
     Ok(true)

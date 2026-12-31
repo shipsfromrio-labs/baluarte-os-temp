@@ -1,0 +1,3 @@
+#!/usr/bin/bash
+# Boxes for all the programs of a compose.yaml, at once
+exec /usr/lib/baluarte/compose "$@"

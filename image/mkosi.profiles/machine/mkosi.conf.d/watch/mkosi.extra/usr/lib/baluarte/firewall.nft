@@ -18,6 +18,10 @@ table inet baluarte {
 	set reach {
 		type ifname . ifname . inet_proto . inet_service
 	}
+	# And which one may reach every port of which other one.
+	set reach_all {
+		type ifname . ifname
+	}
 	# Who may ask the cloud: root, and the service of systemd that asks for everybody else. In a box root has another
 	# number, and a cell never runs as root.
 	set system {
@@ -64,6 +68,7 @@ table inet baluarte {
 		ct state established,related accept
 		# Out to the world, and to another box only where a person said so.
 		iifname . oifname . meta l4proto . th dport @reach accept
+		iifname . oifname @reach_all accept
 		iifname "ve-*" oifname "ve-*" goto refuse
 		iifname "ve-*" accept
 		# Ports of a box that somebody opened with the box.
@@ -84,5 +89,5 @@ table inet baluarte {
 	}
 }
 
-# What `baluarte box` wrote for the set above, if it did: this file can load again while boxes are on.
+# What `baluarte box` wrote for the sets above, if it did: this file can load again while boxes are on.
 include "/run/baluarte/reach*.nft"

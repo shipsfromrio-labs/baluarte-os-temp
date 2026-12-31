@@ -184,13 +184,15 @@ fn start_service() -> io::Result<i32> {
     Ok(child.id() as i32)
 }
 
-/// The program, the folder and the user that the maker of the image chose.
+/// The program, the folder and the user that the maker of the image chose, or a person after that.
 fn program_of(image: &Image) -> io::Result<(Command, User)> {
     let [program, arguments @ ..] = image.command.as_slice() else {
         return Err(io::Error::other("the image of this box names no program"));
     };
     let user = image::user(&image.user);
     let user = user.ok_or_else(|| io::Error::other(format!("there is no user {} in this box", image.user)))?;
+    // Makers of images count on somebody to make it. If this fails, starting the program says why.
+    let _ = fs::create_dir_all(&image.folder);
     let mut command = Command::new(program);
     command.args(arguments).current_dir(&image.folder);
     if user.id != 0 {
