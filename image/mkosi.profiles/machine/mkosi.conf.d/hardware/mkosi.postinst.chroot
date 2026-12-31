@@ -6,7 +6,5 @@ set -eu
 # systemd-random-seed.service keeps a seed with the state.
 systemctl unmask systemd-timesyncd.service systemd-vconsole-setup.service
 
-# Only what the drivers for cable ask for. The rest of the package is for Wi-Fi, Bluetooth and sound. The kernel reads
-# the files by itself, and gets by without a second kind of decompression if they lie there as they are.
-find /usr/lib/firmware -mindepth 1 -maxdepth 1 ! -name rtl_nic -exec rm -r {} +
-zstd --decompress --rm --quiet /usr/lib/firmware/rtl_nic/*.zst
+/usr/lib/baluarte/keep-firmware /usr/lib/firmware
+rm /usr/lib/baluarte/keep-firmware

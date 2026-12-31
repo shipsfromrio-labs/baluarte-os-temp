@@ -1,0 +1,48 @@
+# Joins the networks of `baluarte wifi`, and stays in them. udev starts one for each card. This program reads what
+# strangers send through the air, so it is nobody: it can change the network of this machine, and sees little else.
+[Unit]
+Description=Wi-Fi on %i
+BindsTo=sys-subsystem-net-devices-%i.device
+After=sys-subsystem-net-devices-%i.device state-ready.service
+Before=network.target
+Wants=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+# Before the first `join` there is no such file, and then the second line counts.
+LoadCredential=networks:/var/lib/baluarte/wifi/networks
+SetCredential=networks:
+ExecStartPre=+-/usr/lib/baluarte/radio country
+ExecStart=/usr/bin/wpa_supplicant -i %i -D nl80211 -c /usr/lib/baluarte/wifi.conf -I ${CREDENTIALS_DIRECTORY}/networks
+Restart=on-failure
+RestartSec=2
+# This also makes the system read-only and gives it a /tmp of its own. All cards share one name, and one folder for the
+# sockets that `baluarte wifi` speaks to.
+DynamicUser=yes
+User=baluarte-wifi
+RuntimeDirectory=baluarte-wifi
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+DevicePolicy=closed
+# This one says when somebody turns the radio off with a key of the laptop.
+DeviceAllow=/dev/rfkill r
+# It speaks to the card. Addresses are the business of systemd-networkd.
+IPAddressDeny=any
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_NETLINK AF_PACKET AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

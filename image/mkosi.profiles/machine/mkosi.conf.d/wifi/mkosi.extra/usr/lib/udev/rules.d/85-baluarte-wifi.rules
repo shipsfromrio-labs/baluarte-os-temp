@@ -1,0 +1,8 @@
+ACTION=="remove", GOTO="end"
+# The drivers are in the kernel, and look for the program of their card before the disk is open. Such a card has no
+# network yet, and starts again.
+SUBSYSTEM=="pci", ATTR{class}=="0x028000", TAG+="systemd", ENV{SYSTEMD_WANTS}+="baluarte-radio@$kernel.service"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="ff", DRIVER=="|mt79*|rtw*", \
+  TAG+="systemd", ENV{SYSTEMD_WANTS}+="baluarte-radio@$kernel.service"
+SUBSYSTEM=="net", ENV{DEVTYPE}=="wlan", TAG+="systemd", ENV{SYSTEMD_WANTS}+="baluarte-wifi@$name.service"
+LABEL="end"

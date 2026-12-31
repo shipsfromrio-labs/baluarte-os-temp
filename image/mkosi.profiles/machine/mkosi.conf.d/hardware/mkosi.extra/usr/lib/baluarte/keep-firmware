@@ -1,0 +1,51 @@
+#!/bin/sh
+# Keeps those files of the folder $1 that the drivers of this kernel can ask for, and nothing else. The packages have
+# ten times as many, for sound, Bluetooth and other cards. The build runs this once, and the image does not have it.
+#
+# $1/wanted has the names, from kernel/build.sh. The kernel reads the files by itself, and gets by without a second kind
+# of decompression if they lie there as they are.
+set -eu
+export LC_ALL=C
+cd "$1"
+mkdir ../firmware.new
+keep() {
+  mkdir -p "../firmware.new/$(dirname "$1")"
+  zstd --decompress --force --quiet -o "../firmware.new/$1" "$1.zst"
+}
+
+grep -v '^iwlwifi-' wanted | while read -r name; do
+  if [ -e "$name.zst" ]; then keep "$name"; else echo "The packages have no $name."; fi
+done
+
+# Intel numbers the versions of a program, and the driver takes the newest that is there and that it knows. It names its
+# cards by the first model of a chip (a0), and asks for the file of the model that it finds (b0, c0). So the limit
+# counts for a chip whatever its model. Newer chips count their versions anew, with a c in front.
+plain() { sed 's/-[a-z][0-9]-/-/g'; }
+grep '^iwlwifi-' wanted | plain | sort -u > ../limits
+newest=$(sed -n 's/^.*-c\([0-9]*\)[.]ucode$/\1/p' ../limits | sort -n | tail -n 1)
+# The highest of the versions of the file $1 that is not above $2.
+best() {
+  for file in "$1"[0-9]*.ucode.zst; do
+    number=${file#"$1"}
+    number=${number%.ucode.zst}
+    case $number in *[!0-9]*) continue ;; esac
+    [ "$number" -gt "$2" ] || echo "$number"
+  done | sort -n | tail -n 1
+}
+for file in iwlwifi-*.ucode.zst; do echo "${file%-*}"; done | sort -u | while read -r chip; do
+  version='' limit=$(echo "$chip-0" | plain | sed 's/-0$//')
+  [ -z "$newest" ] || version=$(best "$chip-c" "$newest")
+  if [ -n "$version" ]; then
+    version=c$version
+  else
+    limit=$(sed -n "s/^$limit-\([0-9]*\)[.]ucode$/\1/p" ../limits)
+    [ -z "$limit" ] || version=$(best "$chip-" "$limit")
+  fi
+  [ -n "$version" ] || continue
+  keep "$chip-$version.ucode"
+  [ ! -e "$chip.pnvm.zst" ] || keep "$chip.pnvm"
+done
+rm ../limits
+cd ..
+rm -r "$1"
+mv firmware.new "$1"

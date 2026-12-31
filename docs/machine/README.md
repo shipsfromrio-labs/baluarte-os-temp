@@ -11,6 +11,7 @@ A Linux system for a computer, a virtual machine or a cloud, on which people and
 | have more room on another disk | `baluarte disk` | [disk.md](disk.md) |
 | get in, and become administrator | `ssh`, `run0` | [login.md](login.md) |
 | bring programs of Debian, Ubuntu, Fedora, Arch, Alpine or Docker Hub | `baluarte box` | [programs.md](programs.md) |
+| join a network of Wi-Fi | `baluarte wifi` | [wifi.md](wifi.md) |
 | join a private network, or give the machine a fixed address | `baluarte vpn` | [network.md](network.md) |
 | keep copies of your files on another disk | `baluarte backup` | [backup.md](backup.md) |
 | run a service from an image, with its database | `baluarte box service`, `reach`, `publish` | [programs.md](programs.md) |
@@ -45,7 +46,7 @@ Security, first:
 - The kernel is shared with every box, as with all containers. A flaw in it is a way out.
 
 Hardware: it needs UEFI and a processor with x86-64-v3 (from Intel most since 2013, from AMD all since Ryzen). There is
-no Wi-Fi, sound, fast graphics or suspend, and no desktop. [hardware.md](hardware.md) has the list.
+no Bluetooth, sound, fast graphics or suspend, and no desktop. [hardware.md](hardware.md) has the list.
 
 Programs: there are no windows and no GPU in a box, and no containers in it either.
 
