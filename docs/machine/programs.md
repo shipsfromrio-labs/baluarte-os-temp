@@ -97,6 +97,20 @@ folder where you are and nothing else: not the box, not `.git`, which git would 
 network, except for the ports that `--connect` names. It gets half of the memory and none of the variables around it.
 Afterwards the report of the cell says what it was refused. For a key that the agent needs, put a file in the folder.
 
+An agent that takes a night should not need you, nor lose its work to a restart:
+
+```
+run0 baluarte box job dev fix-tests --connect 443 -- my-agent
+run0 baluarte box jobs                  # works, done, tries again soon, or gave up
+journalctl -u baluarte-job@dev:fix-tests
+```
+
+A job works in the same cell and folder. If the machine restarts, it starts again, so the command has to go on from what
+is in the folder. If it fails, it starts again after 5 seconds, later after up to 10 minutes, and gives up after 5
+failures or as many as `--tries` says. A restart of the machine is no failure. Its home is empty at every start: for an
+agent that keeps its session there, use `-- sh -c 'HOME=$PWD/.home exec my-agent --continue'`. Nobody but root sees what
+a job was told. `job dev fix-tests --off` ends and forgets it.
+
 Distrobox and Toolbx give a program everything that you have, and a container gives it everything in the container.
 Here one install of the tools serves many agents, and none of them can change the tools for the next.
 

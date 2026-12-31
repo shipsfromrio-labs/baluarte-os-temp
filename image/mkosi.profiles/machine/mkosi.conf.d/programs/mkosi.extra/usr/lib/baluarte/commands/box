@@ -8,6 +8,8 @@ library=/usr/lib/baluarte
 state=/var/lib/baluarte/box
 # Root of a box is user 0 in these files, as systemd-nspawn maps it. So nobody else may pass the folder above them.
 trees=/var/lib/machines
+# What agents work on by themselves, one folder for each BOX:JOB. No box can read what they were told.
+jobs=/var/lib/baluarte/job
 
 usage() {
   cat << 'END'
@@ -29,6 +31,10 @@ Usage: baluarte box <command>
   agent NAME [--connect PORT]... -- COMMAND...
                                      one command in a cell: it sees the programs of the box, and may change only the
                                      folder where you are
+  job NAME JOB [--tries 5] [--connect PORT]... -- COMMAND...
+                                     the same without you: it goes on after a restart of the machine, and tries
+                                     again after a failure; `job NAME JOB --off` ends that
+  jobs                               what works, what is done and what gave up
   stop NAME                          ends everything in the box; the next command starts it again
   keep NAME FOLDER [--off]           this folder of the box outlives its system: see renew
   renew NAME [--from SOURCE]         the newest system from where the box came, or from another source; all is
@@ -86,7 +92,7 @@ quote() {
 
 # Tells systemd about these boxes and opens the way into them.
 set_up() {
-  local name number dropin
+  local name number dropin job
   local -a sockets=() services=()
   mkdir -p /run/systemd/network
   for name; do
@@ -115,6 +121,9 @@ END
     } > "$dropin/50-box.conf"
     sockets+=("baluarte-box@$name.socket")
     [ ! -e "$state/$name/service" ] || services+=("baluarte-box@$name.service")
+    for job in "$jobs/$name":*; do
+      [ ! -e "$job/words" ] || [ -e "$job/end" ] || services+=("baluarte-job@${job##*/}.service")
+    done
   done
   [ ${#sockets[@]} -gt 0 ] || return 0
   systemctl daemon-reload
@@ -319,6 +328,7 @@ do_renew() {
     echo "Box $name has the newest $from already"
     return
   fi
+  end_jobs "$name"
   systemctl --no-warn stop "baluarte-box@$name.socket" "baluarte-box@$name.service"
   if ! bring "$trees/$name" "$tree" < "$state/$name/kept" || ! bring "$temp/nothing" "$tree" < "$temp/volumes"; then
     set_up "$name"
@@ -531,6 +541,8 @@ do_agent() {
     ports+=(53)
     more+=(--property=BindReadOnlyPaths=/run/systemd/resolve/resolv.conf:/etc/resolv.conf)
   fi
+  # What works for a job ends with it.
+  [ -z "${JOB_UNIT-}" ] || more+=(--property=BindsTo="$JOB_UNIT")
   memory=$(($(sed -n 's/^MemTotal: *\([0-9]*\) kB$/\1/p' /proc/meminfo) / 2048))
   list() { local IFS=,; echo "$*"; }
   mkdir -p /run/baluarte
@@ -565,6 +577,100 @@ do_agent() {
   return "$code"
 }
 
+do_job() {
+  local name=${1-} job=${2-} tries=5 folder unit
+  local -a words=()
+  lock
+  check_box "$name"
+  [[ $job =~ ^[a-z][a-z0-9-]{0,31}$ ]] || die "a job is named with up to 32 of a-z, 0-9 and -, a letter first"
+  shift 2
+  folder=$jobs/$name:$job unit=baluarte-job@$name:$job.service
+  if [ "$*" = --off ]; then
+    [ -d "$folder" ] || die "box $name has no job $job"
+    rm -f "$folder/words"
+    systemctl --no-warn stop "$unit"
+    rm -rf "$folder"
+    return
+  fi
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do
+    if [ "$1" = --tries ] && [[ ${2-} =~ ^[1-9][0-9]{0,3}$ ]]; then
+      tries=$2
+    elif [ "$1" = --connect ] && [[ ${2-} =~ ^[1-9][0-9]{0,4}$ ]]; then
+      words+=(--connect "$2")
+    else
+      die "usage: baluarte box job NAME JOB [--tries 5] [--connect PORT]... -- COMMAND..., or --off"
+    fi
+    shift 2
+  done
+  [ $# -gt 1 ] || die "usage: baluarte box job NAME JOB [--tries 5] [--connect PORT]... -- COMMAND..., or --off"
+  [ ! -e "$folder/words" ] || [ -e "$folder/end" ] || die "job $job works already; to end it: job $name $job --off"
+  sound "$(pwd -P)" || die "a job works in the folder where you are, and this cannot be one: $unsound"
+  rm -rf "$folder"
+  mkdir -p "$folder"
+  chmod 0700 "$jobs"
+  pwd -P > "$folder/folder"
+  echo "$tries" > "$folder/tries"
+  echo 0 > "$folder/failures"
+  # What makes it a job, so it is there whole or not at all.
+  printf '%s\0' "${words[@]}" "$@" > "$folder/new"
+  mv "$folder/new" "$folder/words"
+  sync "$folder" "$folder"/*
+  systemctl start "$unit"
+  echo "Job $job works. What it says: journalctl -u baluarte-job@$name:$job"
+}
+
+# One try of a job, for its service. That one starts it again as long as this fails.
+do_work() {
+  local folder=$jobs/${1-} code=0 failures tries
+  local -a words=()
+  need_root
+  [ -e "$folder/words" ] && [ ! -e "$folder/end" ] || return 0
+  mapfile -d '' words < "$folder/words"
+  if cd "$(< "$folder/folder")"; then
+    JOB_UNIT=baluarte-job@$1.service "$0" agent "${1%%:*}" "${words[@]}" || code=$?
+  else
+    code=1
+  fi
+  # Neither the end of the machine nor that of the job is a failure of it.
+  [ -e "$folder/words" ] && [ "$(systemctl is-system-running)" != stopping ] || return 0
+  if [ "$code" = 0 ]; then
+    echo "done" > "$folder/end"
+    echo "The job is done."
+    return
+  fi
+  tries=$(< "$folder/tries") failures=$(($(< "$folder/failures") + 1))
+  echo "$failures" > "$folder/failures"
+  if [ "$failures" -ge "$tries" ]; then
+    echo "gave up" > "$folder/end"
+    echo "The job ended with $code. That was try $failures of $tries, and the last one."
+    return
+  fi
+  echo "The job ended with $code. That was try $failures of $tries."
+  return 1
+}
+
+do_jobs() {
+  local folder name now
+  need_root
+  for folder in "$jobs"/*/; do
+    [ -e "$folder/words" ] || continue
+    name=$(basename "$folder")
+    if [ -e "$folder/end" ]; then
+      now=$(< "$folder/end")
+    else
+      now=$(systemctl show --property=SubState --value "baluarte-job@$name.service")
+      case $now in running | start*) now=works ;; auto-restart*) now="tries again soon" ;; *) now=off ;; esac
+    fi
+    printf '%-12s %-20s %-16s failed %s of %s, in %s\n' "${name%%:*}" "${name#*:}" "$now" \
+      "$(< "$folder/failures")" "$(< "$folder/tries")" "$(< "$folder/folder")"
+  done
+}
+
+# Before the files of a box go. `systemctl` takes the pattern for what is loaded, and the rest does not run.
+end_jobs() {
+  systemctl --no-warn stop "baluarte-job@$1:*.service" || true
+}
+
 do_stop() {
   need_root
   check_box "${1-}"
@@ -581,6 +687,8 @@ do_remove() {
     read -r -p "This deletes box $name and all that is in it. Its name again: " answer
     [ "$answer" = "$name" ] || die "box $name stays"
   fi
+  rm -rf "${jobs:?}/$name":*
+  end_jobs "$name"
   systemctl stop "baluarte-box@$name.socket" "baluarte-box@$name.service"
   rm -rf --one-file-system "${trees:?}/$name"
   rm -rf "${state:?}/$name" "/run/systemd/system/baluarte-box@$name.service.d" \
@@ -591,7 +699,7 @@ do_remove() {
 
 case ${1-} in
   create | enter | run | list | share | unshare | publish | unpublish | limit | service | export | agent | stop \
-    | keep | renew | remove | up | mounts)
+    | keep | renew | job | jobs | work | remove | up | mounts)
     command=do_$1
     shift
     "$command" "$@"
