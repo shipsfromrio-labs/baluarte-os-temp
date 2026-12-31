@@ -10,6 +10,8 @@ state=/var/lib/baluarte/box
 trees=/var/lib/machines
 # What agents work on by themselves, one folder for each BOX:JOB. No box can read what they were told.
 jobs=/var/lib/baluarte/job
+# Users and passwords of registries, one file for each. `pull` reads them.
+logins=/var/lib/baluarte/registry
 
 usage() {
   cat << 'END'
@@ -17,6 +19,8 @@ Usage: baluarte box <command>
   create NAME [--from SOURCE]        a new box from debian (the default), fedora, ubuntu, alpine or arch
   create NAME --from IMAGE           or from an image, like docker.io/nginx:1.29
   create NAME --from URL --sha256 SUM  or from any tar file of a system
+  login REGISTRY                     asks for a user and a password, for images that are not for everybody
+  logout REGISTRY                    forgets them
   enter NAME                         a shell in it
   run NAME -- COMMAND...             one command in it
   list                               the boxes, and what they share
@@ -354,6 +358,40 @@ do_keep() {
     folder=$(within "$trees/$name" "$folder") && [ -d "$folder" ] || die "box $name has no folder $2"
     grep -qxF -- "$2" "$state/$name/kept" || printf '%s\n' "$2" >> "$state/$name/kept"
   fi
+}
+
+# The two lines come from the keyboard, or from a program. As words of the command everybody could read them.
+do_login() {
+  local host=${1-} user='' password=''
+  need_root
+  if [ -z "$host" ]; then
+    [ ! -d "$logins" ] || ls "$logins"
+    return
+  fi
+  if [ -t 0 ]; then
+    read -r -p "User at $host: " user
+    read -r -s -p "Password, or better a token that can only read: " password
+    echo
+  else
+    IFS= read -r user || true
+    IFS= read -r password || true
+  fi
+  lock
+  temp=$(mktemp -d /run/baluarte/login-XXXXXX)
+  trap 'rm -rf "$temp"' EXIT
+  printf '%s\n' "$user" "$password" > "$temp/login"
+  "$library/pull" --login "$host" "$temp/login" "$temp" || die "no login was kept"
+  mkdir -p "$logins"
+  chmod 0700 "$logins"
+  install -m 0600 "$temp/login" "$logins/.new"
+  mv "$logins/.new" "$logins/$host"
+  echo "Images of $host come with this login from now on"
+}
+
+do_logout() {
+  lock
+  [[ ${1-} =~ ^[a-zA-Z0-9][a-zA-Z0-9.:-]*$ ]] && [ -e "$logins/$1" ] || die "there is no login for ${1:-that}"
+  rm "$logins/$1"
 }
 
 # Runs a command in the folder where the person is, if the box shares it.
@@ -699,7 +737,7 @@ do_remove() {
 
 case ${1-} in
   create | enter | run | list | share | unshare | publish | unpublish | limit | service | export | agent | stop \
-    | keep | renew | job | jobs | work | remove | up | mounts)
+    | login | logout | keep | renew | job | jobs | work | remove | up | mounts)
     command=do_$1
     shift
     "$command" "$@"

@@ -4,6 +4,7 @@
 system from its own programs, and this script serves it back to it as a stranger would.
 """
 
+import base64
 import hashlib
 import io
 import json
@@ -17,12 +18,15 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from machine import Machine  # noqa: E402
 
 GIB = 1 << 30
 SECRET = "the-text-that-no-box-may-read"
+# With what a file of settings would read as something else.
+USER, PASSWORD = "ana", r"""made-up-for-this-"test\n d#$x'"""
 HELLO = b"#!/bin/sh\necho hello from $(id -u)\n"
 FILES = {"/hello": HELLO}
 WRONG = []
@@ -52,9 +56,30 @@ class Server(BaseHTTPRequestHandler):
         self.send_response(201)
         self.end_headers()
 
+    # How it asks who somebody is, where it does.
+    kind = "Bearer"
+
     def do_GET(self):
-        content = FILES.get(self.path)
-        self.send_response(200 if content else 404)
+        path, _, question = self.path.partition("?")
+        content, given = FILES.get(path), self.headers["Authorization"]
+        own = "Basic " + base64.b64encode(f"{USER}:{PASSWORD}".encode()).decode()
+        if path == "/token":
+            # Whoever has a login gets a token that is good for one image.
+            scope = parse_qs(question).get("scope", ["none"])[0]
+            content = json.dumps({"token": f"for-{scope}"}).encode() if given == own else None
+            return self.answer(200 if content else 401, content)
+        if path == "/v2/" or path.startswith("/v2/test/secret/"):
+            scope = "none" if path == "/v2/" else "repository:test/secret:pull"
+            if given != {"Basic": own, "Bearer": f"Bearer for-{scope}"}[Server.kind]:
+                realm = "http://localhost:5000/token" if Server.kind == "Bearer" else "here"
+                return self.answer(401, None, f'{Server.kind} realm="{realm}",service="here"')
+            content = content or (b"{}" if path == "/v2/" else None)
+        self.answer(200 if content else 404, content)
+
+    def answer(self, code, content, asks=None):
+        self.send_response(code)
+        if asks:
+            self.send_header("WWW-Authenticate", asks)
         self.end_headers()
         self.wfile.write(content or b"")
 
@@ -369,6 +394,40 @@ def images(machine):
     expect("its own program runs as the user it names", runs and right, said)
 
 
+def private(machine):
+    """An image that is not for everybody. Registries ask for the login itself, or give a token for it."""
+    for path in [path for path in FILES if path.startswith("/v2/test/web/")]:
+        FILES[path.replace("/web/", "/secret/")] = FILES[path]
+    create = "baluarte box create own --from localhost:5000/test/secret:1"
+    code, output = machine.run(create)
+    expect("without a login there is no box, and it says how", code == 1 and "box login localhost" in output, output)
+
+    def login(password):
+        return machine.run(f"printf '%s\\n' {USER} {shlex.quote(password)} | baluarte box login localhost:5000")
+
+    kept = "/var/lib/baluarte/registry"
+    for Server.kind in ("Bearer", "Basic"):
+        code, output = login(PASSWORD + "x")
+        left = machine.check(f"ls -A {kept} 2> /dev/null; true")
+        right = code == 1 and "did not take" in output and not left
+        expect(f"{Server.kind}: a wrong password is refused, and not kept", right, f"{output} {left}")
+        code, output = login(PASSWORD)
+        expect(f"{Server.kind}: the right one is taken", code == 0, output)
+        found = machine.check(f"stat -c %a:%u {kept} {kept}/*; baluarte box login; ls -A /run/baluarte")
+        expect("only root can read it", found.split()[:3] == ["700:0", "600:0", "localhost:5000"], found)
+        expect("and it is nowhere else", "login-" not in found, found)
+        code, output = machine.run(create)
+        expect(f"{Server.kind}: the box is made", code == 0, output)
+        code, output = machine.run("baluarte box renew own")
+        expect(f"{Server.kind}: and it can be renewed", code == 0 and "newest" in output, output)
+        machine.check("baluarte box logout localhost:5000")
+        code, output = machine.run("baluarte box renew own")
+        expect("after the logout that ends", code == 1 and "box login" in output, output)
+        machine.check("baluarte box remove own --yes")
+    code, output = machine.run("printf 'a\\nb\\n' | baluarte box login ../a.b")
+    expect("a name that is a way to another folder is refused", code == 1 and "not the name" in output, output)
+
+
 def web(machine, script):
     return machine.run(f"baluarte box run web -- /bin/sh -c {shlex.quote(script)}")
 
@@ -439,7 +498,7 @@ with tempfile.TemporaryDirectory() as folder:
         seed = machine.check(PACK.replace("URL", address)).split()[0]
         print(f"a system of {len(FILES['/seed']) >> 10} KiB", flush=True)
         comes(machine, address, seed)
-        for step in (holds, shares, agent, jobs, people, limits, images, renewed, ports, stays, goes):
+        for step in (holds, shares, agent, jobs, people, limits, images, private, renewed, ports, stays, goes):
             print(step.__name__, flush=True)
             step(machine)
 print(f"{len(WRONG)} wrong", *WRONG, sep="\n")

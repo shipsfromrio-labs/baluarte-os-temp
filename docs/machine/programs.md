@@ -44,10 +44,14 @@ run0 baluarte box publish web 8080:80   # port 8080 of the machine leads to port
 run0 baluarte box service web           # runs what the image says, whenever the machine is on
 ```
 
-Any registry works whose images are for everybody: `ghcr.io/...`, `quay.io/...`. The name of the registry has to be
-there, and `latest` is what you get without a version. A name can move to another image, so `create` tells you the
+Any registry works: `ghcr.io/...`, `quay.io/...`. The name of the registry has to be there, and `latest` is what you get without a version. A name can move to another image, so `create` tells you the
 digest: `--from docker.io/nginx@sha256:...` is the same one for ever. Every part has to have the SHA-256 that the list
 of the image names.
+
+For images that are not for everybody, `run0 baluarte box login ghcr.io` asks for your user and password, and keeps them
+if the registry takes them. Better than your password is a token that can only read images. A script writes the two in
+two lines: `printf '%s\n' "$user" "$token" | baluarte box login ghcr.io`. They are in a file that only root can read,
+and no box sees it. `box logout ghcr.io` forgets them.
 
 It is a box like the others, and what you change in it stays. Its program runs as the user that the image names. It
 cannot have more rights than any box, so an image that wants them, like one that runs
