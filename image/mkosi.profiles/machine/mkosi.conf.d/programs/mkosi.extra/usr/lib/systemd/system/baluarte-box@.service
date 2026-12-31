@@ -34,5 +34,7 @@ DeviceAllow=char-pts rw
 MemoryMax=75%
 TasksMax=8192
 OOMPolicy=continue
-# Where clouds give the secrets of a machine to whoever asks from it.
-IPAddressDeny=link-local 168.63.129.16 fd00:ec2::254
+# Where clouds give the secrets of a machine to whoever asks from it. `link-local` would be more than that: from an
+# address that starts with fe80 the kernel asks where the box is. With those a box gets no further than this machine,
+# and the firewall refuses it.
+IPAddressDeny=169.254.0.0/16 168.63.129.16 fd00:ec2::254

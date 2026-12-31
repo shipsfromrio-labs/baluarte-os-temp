@@ -317,7 +317,13 @@ def six(machine):
     expect("the machine still gets its address from the router", own.startswith("fec0:"), own)
     code, output = inside(machine, f"for i in 1 2 3; do {fetch} && break; sleep 1; done")
     expect("a box reaches the world", code == 0 and output.startswith("fd62:616c:7561:"), output)
+    machine.check("systemd-run --quiet --unit=door systemd-socket-activate --listen=22 /usr/bin/cat")
+    machine.check(f"for i in $(seq 50); do (echo > /dev/tcp/{own}/22) 2> /dev/null && break; sleep 0.1; done; "
+                  f"echo > /dev/tcp/{own}/22")  # fmt: skip
+    near = machine.check("ip -6 -oneline address show dev ve-den scope link | grep -o 'fe80[^/]*'")
     refused(machine, "but not what listens on the machine", f"echo > /dev/tcp/{own}/22")
+    refused(machine, "nor by its address on the cable", f"echo > /dev/tcp/{near}%host0/22")
+    machine.run("systemctl stop door")
     refused(machine, "nor the cloud", f"curl --max-time 5 {url.replace('fec0::2', 'fd00:ec2::254')}")
     serve = "systemd-socket-activate --accept --inetd --listen=80 /bin/sh -c 'echo the box'"
     machine.check(f"baluarte box publish den 8080:80 && baluarte box stop den && baluarte box service den -- {serve}")
