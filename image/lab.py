@@ -1,4 +1,4 @@
-"""Asks a machine what sshd offers, and what the end of a session with the machine looks like from its console."""
+"""What the console says when a machine with its state on the disk stops."""
 
 import os
 import shutil
@@ -8,15 +8,9 @@ from pathlib import Path
 
 from machine import Machine
 
-STEPS = [
-    "echo $PATH; ls -la /etc/ssh /usr/share/empty.sshd",
-    "sshd -T; echo code $?",
-    "sshd -T -e; echo code $?",
-    "/usr/bin/sshd -ddd -t -e 2>&1 | tail -40",
-    "ssh-keygen -A; /usr/bin/sshd -T -e | head -5; echo code $?",
-    "cat /proc/self/mountinfo",
-    "journalctl -b --no-pager -o short-monotonic | grep -i -E 'state|identity|machine-id|reexec' | head -40",
-]
+OPEN = """for p in /proc/[0-9]*; do
+  ls -l $p/fd $p/cwd 2> /dev/null | grep -E ' /(var|etc)' | sed "s|^|$(tr '\\0' ' ' < $p/cmdline) |"
+done"""
 
 with tempfile.TemporaryDirectory(dir=".") as folder:
     disk = Path(folder) / "disk.raw"
@@ -24,11 +18,11 @@ with tempfile.TemporaryDirectory(dir=".") as folder:
     os.truncate(disk, 8 << 30)
     with Machine([(disk, "virtio")]) as machine:
         print("=====", machine.ready(), flush=True)
-        for step in STEPS:
-            code, output = machine.run(step)
-            print(f"$ {step}\n{output}\n[{code}]", flush=True)
-        machine.run("systemctl log-level debug; systemctl log-target console; systemctl --no-block reboot")
+        machine.run("systemctl log-level debug; echo 8 > /proc/sys/kernel/printk")
+        machine.run("echo on > /proc/sys/kernel/printk_devkmsg")
+        print(machine.run(OPEN)[1])
+        machine.run("systemctl --no-block reboot")
         print("=====", machine.ready(), flush=True)
         text = machine.console.text
-        start = text.find("Unmounting")
-        print("\n".join(line for line in text[max(start - 2000, 0) :].splitlines() if "mount" in line or "hut" in line))
+        start = text.find("systemd-shutdown")
+        print(text[max(start - 3000, 0) : start + 12000])
