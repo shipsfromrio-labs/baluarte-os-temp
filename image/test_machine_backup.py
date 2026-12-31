@@ -16,10 +16,14 @@ from machine import Machine  # noqa: E402
 from test_machine_disk import GIB, WRONG, empty, expect, facts, holds, restart, start_of, stop, written  # noqa: E402
 
 PLACE = "/run/baluarte/backup"
+COPY = r"[\w-]+-[0-9a-f]{8}/\d{4}-\d\d-\d\dT\d{6}Z"
 
 
 def listed(machine, *options):
-    return machine.check(" ".join(["baluarte backup list", *options])).splitlines()
+    lines = machine.check(" ".join(["baluarte backup list", *options])).splitlines()
+    if strange := [line for line in lines if not re.fullmatch(COPY, line)]:
+        expect("the list has copies and nothing else", False, strange)
+    return lines
 
 
 def used(machine):
@@ -55,7 +59,7 @@ def comes_back(image, folder):
                       "echo mine > /srv/mine; chown 1234:4321 /srv/mine; chmod 640 /srv/mine; "
                       "setfattr -n user.note -v text /srv/mine 2> /dev/null; sync")  # fmt: skip
         key = prepare(machine)
-        (first,) = listed(machine)
+        first = listed(machine)[-1]
         before = used(machine)
         machine.check("echo second > /home/kept")
         machine.check("baluarte backup now", 300)
@@ -128,7 +132,7 @@ def full(image, folder):
         machine.ready()
         machine.check("head -c 700M /dev/urandom > /srv/much; sync")
         prepare(machine)
-        (first,) = listed(machine)
+        first = listed(machine)[-1]
         for number in range(2, 4):
             machine.check("head -c 700M /dev/urandom > /srv/much; sync")
             output = machine.check("baluarte backup now", 600)

@@ -44,7 +44,7 @@ now_utc() { date --utc +%Y-%m-%dT%H%M%SZ; }
 
 release() {
   ! mountpoint --quiet $place || umount $place
-  [ ! -e /dev/mapper/copies ] || systemd-cryptsetup detach copies
+  [ ! -e /dev/mapper/copies ] || SYSTEMD_LOG_LEVEL=warning systemd-cryptsetup detach copies
 }
 
 # Opens the disk for copies at $place. $1 is ro or rw. Nothing on it counts as a program or a device: a copy holds the
@@ -62,7 +62,7 @@ attach() {
   elif [ ! -s "$file" ]; then
     file=-
   fi
-  systemd-cryptsetup attach copies "/dev/$part" "$file" timeout=5min,tries=3 ||
+  SYSTEMD_LOG_LEVEL=warning systemd-cryptsetup attach copies "/dev/$part" "$file" timeout=5min,tries=3 ||
     die "This key does not open the disk. The one that \`baluarte backup prepare\` showed does: --key FILE"
   mkdir -p -m 700 $place
   mount -t btrfs -o "$1,nodev,nosuid,noexec,noatime,compress=zstd:3" /dev/mapper/copies $place
