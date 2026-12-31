@@ -10,6 +10,7 @@ A Linux system for a computer, a virtual machine or a cloud, on which people and
 | put it on a disk of the computer | `baluarte install` | [disk.md](disk.md) |
 | get in, and become administrator | `ssh`, `run0` | [login.md](login.md) |
 | bring programs of Debian, Ubuntu, Fedora, Arch, Alpine or Docker Hub | `baluarte box` | [programs.md](programs.md) |
+| join a private network, or give the machine a fixed address | `baluarte vpn` | [network.md](network.md) |
 | keep copies of your files on another disk | `baluarte backup` | [backup.md](backup.md) |
 | run a service from an image, with its database | `baluarte box service`, `reach`, `publish` | [programs.md](programs.md) |
 | let an agent work with those programs and nothing else of yours | `baluarte box agent` | [programs.md](programs.md) |
