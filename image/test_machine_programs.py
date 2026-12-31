@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -216,10 +217,12 @@ def stays(machine):
     machine.check("baluarte box service den -- sleep 5678")
     machine.run("systemctl --no-block reboot")
     expect("the machine starts well with a box in it", (state := machine.ready()) == "running", state)
-    machine.run("for i in $(seq 100); do systemctl is-active -q baluarte-box@den && break; sleep 0.1; done")
+    end = time.monotonic() + 20
+    while not (runs := process(machine, "sleep 5678")) and time.monotonic() < end:
+        time.sleep(0.5)
     listed = machine.check("baluarte box list")
-    right = "on, a service" in listed and process(machine, "sleep 5678") != ""
-    expect("its service runs again, and nobody asked", right, listed)
+    said = "" if runs else machine.run("journalctl -b -u 'baluarte-box@*' --no-pager; ps ax -o pid,args | tail")[1]
+    expect("its service runs again, and nobody asked", runs and "on, a service" in listed, f"{listed}\n{said}")
     code, output = inside(machine, "hello")
     expect("the program is still there", (code, output) == (0, "hello from 0"), (code, output))
 

@@ -11,3 +11,7 @@ systemctl mask systemd-machine-id-commit.service
 # These add the maker of the computer, and who logs in, to a record in the TPM. Only an initrd can start such a record,
 # and there is none here, so with a TPM each of them would fail. mkosi.conf takes out what describes the records.
 systemctl mask systemd-pcrproduct.service systemd-pcrlogin@.service
+# The dynamic linker keeps the list of libraries open in whatever loads one while it runs, and systemd does that as it
+# stops the machine. If the list lay in /etc, that folder could not close, and with it the file system of the state.
+mv /etc/ld.so.cache /usr/lib/ld.so.cache
+ln -s ../usr/lib/ld.so.cache /etc/ld.so.cache
