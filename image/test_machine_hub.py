@@ -1,23 +1,47 @@
-"""Why a stranger does not reach a published port over IPv6. For the bench only."""
-import subprocess, sys, tempfile
+"""Files for Docker Compose as their projects publish them, with real registries. For the bench only."""
+import subprocess, sys, tempfile, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from machine import Machine
 
-STEPS = """baluarte box create web --from docker.io/nginx:1.29-alpine && baluarte box publish web 8080:80 && baluarte box service web
-ip netns add other; ip link add near type veth peer name far netns other; ip address add fd00:9::1/64 dev near nodad; ip address add 10.9.0.1/24 dev near; ip link set near up; ip -n other address add fd00:9::2/64 dev far nodad; ip -n other address add 10.9.0.2/24 dev far; ip -n other link set lo up; ip -n other link set far up; sleep 3; echo made
-ip netns exec other curl -sS --max-time 6 -o /dev/null -w '%{http_code}\\n' 'http://[fd00:9::1]:8080/'; ip -6 neigh; ip -6 address show dev ve-web
-baluarte box run web -- sh -c 'cat /proc/net/if_inet6; nc -w 3 fe80::1%host0 22 < /dev/null; echo $?'
-baluarte box stop web; systemctl start baluarte-box@web; sleep 2; for i in 1 2 3 4 5; do ip netns exec other curl -sS --max-time 6 -o /dev/null -w '%{http_code} %{time_total}\\n' 'http://[fd00:9::1]:8080/'; done"""
+RAW = "https://raw.githubusercontent.com"
+AWESOME = f"{RAW}/docker/awesome-compose/master"
+NGINX = f"{AWESOME}/prometheus-grafana"
+
+
+def project(name, url, port, wanted, more=""):
+    """Gets the file, starts what it describes, asks the program at its port, and shows what the boxes said if not."""
+    return f"""mkdir -p /srv/{name}; cd /srv/{name}; curl -fsSL -o compose.yaml {url}; {more or 'true'}
+cd /srv/{name} && baluarte compose show
+cd /srv/{name} && baluarte compose up
+baluarte box list; baluarte box volumes
+ip=10.213.$(cat $(grep -l '^tcp:{port}:' /var/lib/baluarte/box/*/ports | head -n 1 | xargs dirname)/number).2; inside=$(sed -n 's/^tcp:{port}://p' /var/lib/baluarte/box/*/ports | head -n 1); for i in $(seq 60); do curl -sL --connect-timeout 2 --max-time 10 http://$ip:$inside/ | grep -o -m 1 '{wanted}' && break; sleep 2; done || true; echo "{name}: $i tries"; [ $i -lt 60 ] || {{ baluarte box list; journalctl -b --no-pager --output=short | grep -v "audit" | tail -n 120; }}
+cd /srv/{name} && baluarte compose up
+baluarte box list | cut -c1-40; systemctl show --property=Id,NRestarts 'baluarte-box@*'; journalctl -b --no-pager \
+--output=cat -u 'baluarte-box@*' | grep -i -E 'error|denied|fail|hatch' | sort | uniq -c | sort -rn | head -n 15
+cd /srv/{name} && baluarte compose down --volumes --yes; baluarte box list; baluarte box volumes; df -h /var | tail -n 1"""
+
+
+STEPS = "\n".join([
+    project("wordpress", f"{AWESOME}/wordpress-mysql/compose.yaml", 80, "WordPress"),
+    project("miniflux", f"{RAW}/miniflux/v2/main/contrib/docker-compose/basic.yml", 80, "Miniflux"),
+    project("gitea", f"{AWESOME}/gitea-postgres/compose.yaml", 3000, "Gitea"),
+    project("nextcloud", f"{AWESOME}/nextcloud-redis-mariadb/compose.yaml", 80, "Nextcloud"),
+    project("metrics", f"{NGINX}/compose.yaml", 9090, "Prometheus",
+            f"mkdir -p prometheus grafana; curl -fsSL -o prometheus/prometheus.yml {NGINX}/prometheus/prometheus.yml; "
+            f"curl -fsSL -o grafana/datasource.yml {NGINX}/grafana/datasource.yml"),
+    "systemctl --failed --no-legend; systemctl is-system-running",
+])
 
 with tempfile.TemporaryDirectory() as folder:
     disk = Path(folder) / "disk.raw"
     subprocess.run(["cp", "--sparse=always", sys.argv[1], disk], check=True)
     with disk.open("r+b") as file:
-        file.truncate(8 << 30)
-    with Machine([(disk, "virtio")], network=True, memory=4096) as machine:
+        file.truncate(24 << 30)
+    with Machine([(disk, "virtio")], network=True, memory=6144) as machine:
         print(machine.ready())
         machine.check("until grep -q $'\\t00000000\\t' /proc/net/route; do sleep 0.1; done; sleep 2")
-        for step in STEPS.splitlines():
-            code, output = machine.run(step, 300)
-            print("\n$", step[:300], "\n", code, output, flush=True)
+        for step in STEPS.replace("\\\n", "").splitlines():
+            start = time.monotonic()
+            code, output = machine.run(step, 900)
+            print("\n$", step[:200], "\n", code, output, f"\n  {time.monotonic() - start:.0f} s", flush=True)
