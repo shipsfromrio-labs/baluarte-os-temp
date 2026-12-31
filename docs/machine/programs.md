@@ -36,11 +36,29 @@ cannot be shared. Whoever controls the box controls what is in the folder, so do
   more, the kernel ends something in the box and nothing outside.
 - A box that nobody uses ends by itself after a minute, and the next command starts it again.
 
+## An image of Docker Hub
+
+```
+run0 baluarte box create web --from docker.io/nginx:1.29
+run0 baluarte box publish web 8080:80   # port 8080 of the machine leads to port 80 of the box
+run0 baluarte box service web           # runs what the image says, whenever the machine is on
+```
+
+Any registry works whose images are for everybody: `ghcr.io/...`, `quay.io/...`. The name of the registry has to be
+there, and `latest` is what you get without a version. A name can move to another image, so `create` tells you the
+digest: `--from docker.io/nginx@sha256:...` is the same one for ever. Every part has to have the SHA-256 that the list
+of the image names.
+
+It is a box like the others. What you change in it stays, and it has no volumes: share a folder. Its program runs as
+the user that the image names. It cannot have more rights than any box, so an image that wants them, like one that runs
+Docker, does not work.
+
 ## A service in a box
 
 `run0 baluarte box service web -- nginx -g 'daemon off;'` runs that whenever the machine is on. It has to stay in the
 foreground, starts again five seconds after a failure, and writes to `journalctl -u baluarte-box@web`. The machine
-reaches it at the address of the box, `10.213.N.2`, where N is in `/var/lib/baluarte/box/web/number`. For a program that
+reaches it at the address of the box, `10.213.N.2`, where N is in `/var/lib/baluarte/box/web/number`. Others reach the
+ports that you `publish`, over IPv4 and while the box is on. They need no line in the firewall. For a program that
 refuses to run as root, put `setpriv --reuid=NAME --regid=NAME --init-groups` before it.
 
 ## An agent with the programs of a box
@@ -79,14 +97,16 @@ file of a system works too: `create NAME --from URL --sha256 SUM`.
   nothing to the image. podman 6.2.1 is a package of 90 MB, and needs conmon, netavark, passt and more.
 - `importctl` of systemd could fetch the systems. It needs libarchive, and with it libxml2, ICU and the library of C++:
   50 MB, and a library that this system leaves out. We use what is there, `curl`, `sha256sum` and `zstd`, and add `tar`.
+  For images there is a small program of ours, `pull`, which reads the lists and leaves the work to the same four. Each
+  layer opens in a folder of its own and overlayfs of the kernel joins them, so that no layer writes through a link
+  that the one before it left.
 - `machinectl shell` needs an init and D-Bus in the box. Images of distributions have neither. `nsenter` would bring a
   process of yours into the box. So the box has a small program of ours, `hatch`, as its first process. It makes the
   terminal or the pipes of a command inside, and hands out only the other ends. Nothing of yours goes in.
 
 ## What does not work yet
 
-- Images of Docker Hub and other registries. For a program that comes only as one, install it in a box as its own
-  documentation says for that distribution.
+- Images that need a password, and files like `compose.yaml` that start several at once.
 - Programs with windows, sound and the graphics card: a box has none of these.
 - Containers in a box, and the sandbox of Chrome, Flatpak and Bazel: they make user namespaces, which a box refuses.
 - `sudo`, `su` and `ping` as a user inside: no program in a box gets more rights than who started it. You are root

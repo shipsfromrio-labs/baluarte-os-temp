@@ -2,22 +2,24 @@
 //! nobody needs it any more. The next caller starts it again: see baluarte-box@.socket.
 
 use std::ffi::OsStr;
-use std::io;
 use std::net::Ipv4Addr;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::fchown;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::Duration;
+use std::{fs, io};
 
+use crate::image::{self, Image, User};
 use crate::sys::{self, Ended};
 use crate::{confine, network};
 
 /// The first descriptor that systemd hands over: the socket where callers arrive.
 const CALLERS: i32 = 3;
-/// What the box runs for as long as it is on, if it has a service.
+/// What the box runs for as long as it is on, if it has a service. An empty one stands for the command of its image.
 const SERVICE: &str = "/run/box/service";
 /// How long a box without callers and programs stays on, in milliseconds.
 const PATIENCE: i32 = 60_000;
@@ -134,6 +136,7 @@ fn start(wish: &[u8]) -> io::Result<(i32, Vec<OwnedFd>)> {
     };
     let mut command = Command::new(program);
     command.args(fields).env_clear().envs(ENVIRONMENT.iter().copied()).env("TERM", term);
+    command.envs(image::read().into_iter().flat_map(|image| image.environment));
     // A folder of outside is here only if it was shared.
     let folders = [Path::new(folder), Path::new("/root")];
     command.current_dir(folders.into_iter().find(|folder| folder.is_dir()).unwrap_or(Path::new("/")));
@@ -158,11 +161,45 @@ fn start(wish: &[u8]) -> io::Result<(i32, Vec<OwnedFd>)> {
 
 #[allow(clippy::zombie_processes, reason = "`serve` collects every process of the box")]
 fn start_service() -> io::Result<i32> {
-    let mut command = Command::new("/bin/sh");
-    command.arg(SERVICE).env_clear().envs(ENVIRONMENT.iter().copied()).current_dir("/").stdin(Stdio::null());
+    let image = image::read();
+    let (mut command, user) = match &image {
+        Some(image) if fs::metadata(SERVICE)?.len() == 0 => {
+            let (command, user) = program_of(image)?;
+            (command, Some(user))
+        }
+        _ => {
+            let mut shell = Command::new("/bin/sh");
+            shell.arg(SERVICE).current_dir("/");
+            (shell, None)
+        }
+    };
+    command.stdin(Stdio::null()).env_clear().envs(ENVIRONMENT.iter().copied());
+    if let Some(user) = user {
+        command.env("HOME", user.home).env_remove("USER").env_remove("LOGNAME");
+    }
+    command.envs(image.into_iter().flat_map(|image| image.environment));
     // SAFETY: as in `start`.
     unsafe { command.pre_exec(|| sys::lead(false)) };
-    Ok(command.spawn()?.id() as i32)
+    let child = command.spawn().map_err(|error| io::Error::other(format!("the service of this box: {error}")))?;
+    Ok(child.id() as i32)
+}
+
+/// The program, the folder and the user that the maker of the image chose.
+fn program_of(image: &Image) -> io::Result<(Command, User)> {
+    let [program, arguments @ ..] = image.command.as_slice() else {
+        return Err(io::Error::other("the image of this box names no program"));
+    };
+    let user = image::user(&image.user);
+    let user = user.ok_or_else(|| io::Error::other(format!("there is no user {} in this box", image.user)))?;
+    let mut command = Command::new(program);
+    command.args(arguments).current_dir(&image.folder);
+    if user.id != 0 {
+        // Many programs open /dev/stdout by its name, and that takes the right to do so.
+        let _ = fchown(io::stdout(), Some(user.id), None);
+        let _ = fchown(io::stderr(), Some(user.id), None);
+        command.gid(user.group).uid(user.id);
+    }
+    Ok((command, user))
 }
 
 /// Asks every process of the box to end, and gives them some time for it. The kernel ends the rest with this one.

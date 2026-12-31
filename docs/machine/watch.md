@@ -66,7 +66,8 @@ echo 443/tcp | run0 tee --append /etc/baluarte/open-ports
 run0 systemctl reload firewall
 ```
 
-A line is a port or a range, `60000-61000/udp`. A line that is neither is left out, and `reload` says so.
+A line is a port or a range, `60000-61000/udp`. A line that is neither is left out, and `reload` says so. For a program
+in a box, `baluarte box publish` is enough, and nothing goes here.
 
 Rules of your own go in another table of `nftables`, which this one does not touch. A port has to be open in every
 table, so yours can close more and cannot open what is closed here.

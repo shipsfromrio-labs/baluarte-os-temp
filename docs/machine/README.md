@@ -9,7 +9,7 @@ A Linux system for a computer, a virtual machine or a cloud, on which people and
 | --- | --- | --- |
 | put it on a disk of the computer | `baluarte install` | [disk.md](disk.md) |
 | get in, and become administrator | `ssh`, `run0` | [login.md](login.md) |
-| bring programs of Debian, Ubuntu, Fedora, Arch or Alpine | `baluarte box` | [programs.md](programs.md) |
+| bring programs of Debian, Ubuntu, Fedora, Arch, Alpine or Docker Hub | `baluarte box` | [programs.md](programs.md) |
 | let an agent work with those programs and nothing else of yours | `baluarte box agent` | [programs.md](programs.md) |
 | get the next version, or go back to the one before | `baluarte update`, `baluarte rollback` | [release.md](release.md) |
 | see how the machine is, and what ran on it | `baluarte status`, `baluarte history` | [watch.md](watch.md) |
@@ -38,7 +38,7 @@ Security, first:
 Hardware: it needs UEFI and a processor with x86-64-v3 (from Intel most since 2013, from AMD all since Ryzen). There is
 no Wi-Fi, sound, fast graphics or suspend, and no desktop. [hardware.md](hardware.md) has the list.
 
-Programs: there are no images of Docker Hub, no windows and no GPU in a box, and no containers in it either.
+Programs: there are no windows and no GPU in a box, and no containers in it either.
 
 Clouds: we have not started it in a real one yet, nor on a real computer. What runs in public on every change are the
 tests `image/test_machine_*.py`, in virtual machines.
