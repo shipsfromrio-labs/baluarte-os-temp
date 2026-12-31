@@ -34,6 +34,14 @@ def used(machine):
     return int(output)
 
 
+def same(machine, copy, file):
+    """Whether the copy has the file as it is here."""
+    sums = machine.check(f"baluarte backup open > /dev/null; sha256sum < {PLACE}/{copy}{file}; sha256sum < {file}; "
+                         "baluarte backup close")  # fmt: skip
+    first, second = sums.splitlines()
+    return first == second
+
+
 def prepare(machine, disk="nvme0n1"):
     """Makes the disk one for copies, which also makes the first copy. Returns the key for other machines."""
     code, output = machine.run(f"baluarte backup prepare {disk} --erase {disk}", 600)
@@ -95,7 +103,7 @@ def comes_back(image, folder):
         expect("the copies from before are there", now[:3] == copied + now[2:3] and len(now) in (3, 4), now)
         machine.check("baluarte backup now", 600)
         expect("and the next one works", len(after := listed(machine)) == len(now) + 1, after)
-        machine.check("cmp /srv/more /srv/more")
+        expect("with the same file in it", same(machine, after[-1], "/srv/more"))
         failed = machine.check("systemctl --failed --no-legend --plain")
         expect("nothing failed", not failed, failed)
         stop(machine)
@@ -140,8 +148,7 @@ def full(image, folder):
             print(f"  copy {number}: {output.splitlines()}", flush=True)
         now = listed(machine)
         expect("the oldest copy made room", first not in now and now, now)
-        expect("the newest is whole", machine.run("baluarte backup open; "
-               f"cmp {PLACE}/{now[-1]}/srv/much /srv/much; code=$?; baluarte backup close; exit $code")[0] == 0)  # fmt: skip
+        expect("the newest is whole", same(machine, now[-1], "/srv/much"))
         machine.check("head -c 2500M /dev/urandom > /srv/much; sync")
         code, output = machine.run("baluarte backup now", 600)
         expect("what does not fit is said", code == 1 and "did not work" in output, output)
