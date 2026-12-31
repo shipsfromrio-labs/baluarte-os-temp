@@ -38,14 +38,20 @@ failures = []
 
 
 def serve_cloud(answers):
-    """Answers one question over HTTP, like the metadata service of OpenStack."""
-    path = sys.stdin.readline().split(" ")[1]
-    while sys.stdin.readline().strip():
-        pass
-    body = json.loads(Path(answers).read_text(encoding="utf-8")).get(path)
-    status = "404 Not Found" if body is None else "200 OK"
-    body = body or ""
-    sys.stdout.write(f"HTTP/1.1 {status}\r\nContent-Length: {len(body)}\r\nConnection: close\r\n\r\n{body}")
+    """Answers over HTTP, like the metadata service of OpenStack, for as long as whoever asks stays on the line.
+
+    systemd asks from the same port each time. QEMU does not take a third connection from it, so there has to be one.
+    """
+    while question := sys.stdin.readline().split(" "):
+        if len(question) < 2:
+            return
+        while sys.stdin.readline().strip():
+            pass
+        body = json.loads(Path(answers).read_text(encoding="utf-8")).get(question[1])
+        status = "404 Not Found" if body is None else "200 OK"
+        body = body or ""
+        sys.stdout.write(f"HTTP/1.1 {status}\r\nContent-Length: {len(body)}\r\n\r\n{body}")
+        sys.stdout.flush()
 
 
 def report(name, good, detail=""):
