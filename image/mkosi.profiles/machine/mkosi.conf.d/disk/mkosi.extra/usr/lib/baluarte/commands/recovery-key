@@ -1,0 +1,15 @@
+#!/usr/bin/bash
+# Make a new key that opens the disk of this machine if its TPM cannot
+#
+# The key before it stops working. Without a key, a new mainboard or a change to Secure Boot is the end of the state.
+set -euo pipefail
+. /usr/lib/baluarte/disks
+[ "$(id -u)" = 0 ] || { echo "Only root can do this." >&2; exit 1; }
+part=$(state_on "$(boot_disk)") || { echo "This machine keeps its state in memory." >&2; exit 1; }
+if ! slots=$(systemd-cryptenroll "/dev/$part" 2> /dev/null); then
+  echo "The disk of this machine is not encrypted, so it needs no key." >&2
+  exit 1
+fi
+unlock=()
+! grep -q tpm2 <<< "$slots" || unlock=(--unlock-tpm2-device=auto)
+systemd-cryptenroll "${unlock[@]}" --wipe-slot=recovery --recovery-key "/dev/$part"

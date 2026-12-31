@@ -1,4 +1,5 @@
-# Functions of bash that find the disks of this machine and say what is on them. Names are those of the kernel, like sda3.
+# shellcheck shell=bash
+# Finds the disks of this machine and says what is on them. Names are those of the kernel, like sda3.
 label=baluarte-state
 blocks=/sys/class/block
 
@@ -80,8 +81,8 @@ has_tpm() { [ -c /dev/tpmrm0 ]; }
 # The partition of state for systemd-repart: with the UUID $1, and encrypted as $2 says: off, tpm2 or key-file.
 #
 # btrfs: a copy of a file shares its blocks with the original, every block has a checksum, and a power cut needs no
-# repair. The type is the general one: the type for roots would be a slot for an update, and the type for /var asks for a
-# UUID that nobody can know before /etc/machine-id is read.
+# repair. The type is the general one: the type for roots would be a slot for an update, and the type for /var asks for
+# a UUID that nobody can know before /etc/machine-id is read.
 # PCR 7 holds whether Secure Boot is on, and whose signatures it accepts. An update changes neither.
 state_definition() {
   printf '%s\n' '[Partition]' Type=linux-generic "Label=$label" "UUID=$1" Format=btrfs SizeMinBytes=512M \

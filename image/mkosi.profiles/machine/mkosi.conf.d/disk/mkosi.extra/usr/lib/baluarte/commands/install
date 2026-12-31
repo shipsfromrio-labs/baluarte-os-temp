@@ -1,0 +1,273 @@
+#!/usr/bin/bash
+# Put this system on a disk of this machine
+#
+# Usage: baluarte install [<answers>]
+#
+# Asks what it needs to know, or reads it from a file of lines like name=value and asks nothing: docs/machine/disk.md
+# has the names. Nothing on the disk changes before the last question.
+#
+# An installation that stops halfway must not leave a disk that looks good. So the old partition table goes first, the
+# new one is written when what it names is there, and the boot partition comes last of all: until then no firmware finds
+# anything to start.
+set -euo pipefail
+. /usr/lib/baluarte/disks
+work=/run/baluarte/install
+declare -A answers=()
+asks=yes
+
+die() {
+  echo "$*" >&2
+  exit 1
+}
+
+# Asks $2 for the answer called $1, unless it is there. $3 is the answer of somebody who only presses Enter.
+ask() {
+  local text=
+  [ -z "${answers[$1]+x}" ] || return 0
+  [ $asks = no ] || read -rp "$2${3:+ [$3]}: " text
+  answers[$1]=${text:-${3:-}}
+}
+
+# Asks for a password twice, and leaves it in $secret. Empty is an answer.
+ask_secret() {
+  local again
+  while :; do
+    read -rsp "$1: " secret
+    echo
+    read -rsp "The same again: " again
+    echo
+    [ "$secret" != "$again" ] || return 0
+    echo "They differ."
+  done
+}
+
+read_answers() {
+  local line name
+  while IFS= read -r line || [ -n "$line" ]; do
+    name=${line%%=*}
+    case $line in
+      '' | '#'*) ;;
+      baluarte.ssh-keys=*) answers[$name]+=${line#*=}$'\n' ;;
+      disk=* | erase=* | encrypt=* | disk-password=* | baluarte.user=* | baluarte.password-hash=* | \
+        baluarte.hostname=* | baluarte.keymap=* | baluarte.timezone=*) answers[$name]=${line#*=} ;;
+      *) die "$1: there is no answer called $name" ;;
+    esac
+  done < "$1"
+}
+
+# Why disk $1 cannot be the target. Says nothing when it can.
+unfit() {
+  case $1 in loop* | ram* | zram* | dm-* | md* | sr* | fd* | nbd*) echo "not a disk"; return ;; esac
+  [ -d "/sys/block/$1" ] || { echo "not a disk"; return; }
+  if [ "$1" = "$started" ]; then echo "this system started from it"
+  elif [ "$1" = "$(root_disk)" ]; then echo "this system is read from it"
+  elif [ "$(< "/sys/block/$1/ro")" = 1 ]; then echo "it cannot be written"
+  # Two copies of the system, the boot partition and some room for the state. The size is in pieces of 512 bytes.
+  elif [ "$(< "/sys/block/$1/size")" -lt $((4000000000 / 512)) ]; then echo "smaller than 4 GB"
+  elif lsblk --noheadings --output MOUNTPOINTS "/dev/$1" | grep -q '[^[:space:]]' ||
+    compgen -G "/sys/block/$1/holders/*" > /dev/null || compgen -G "/sys/block/$1/$1*/holders/*" > /dev/null; then
+    echo "in use"
+  fi
+}
+
+choose_disk() {
+  local path name found=no
+  if [ $asks = yes ]; then
+    echo "Disks of this machine:"
+    for path in /sys/block/*; do
+      name=${path##*/}
+      why=$(unfit "$name")
+      [ "$why" != "not a disk" ] || continue
+      [ -n "$why" ] || found=yes
+      printf '  %-10s %s%s\n' "$name" "$(lsblk --nodeps --noheadings --output SIZE,TRAN,MODEL "/dev/$name")" \
+        "${why:+  (no: $why)}"
+    done
+    [ $found = yes ] || die "None of them can take the system."
+  fi
+  ask disk "Which one gets the system"
+  [ -n "${answers[disk]}" ] || die "No disk was named."
+  disk=$(realpath "/dev/${answers[disk]#/dev/}")
+  disk=${disk##*/}
+  why=$(unfit "$disk")
+  [ -z "$why" ] || die "$disk: $why"
+}
+
+choose_encryption() {
+  local secret=
+  if has_tpm; then
+    ask encrypt "Encrypt what you keep: tpm2 opens by itself on this machine only, password asks at every start, no" \
+      tpm2
+  else
+    [ $asks = no ] || echo "This machine has no TPM 2, so the disk cannot open by itself if it is encrypted."
+    ask encrypt "Encrypt what you keep: password asks at every start, or no" no
+  fi
+  case ${answers[encrypt]} in
+    tpm2) has_tpm || die "This machine has no TPM 2." ;;
+    password)
+      if [ $asks = yes ]; then ask_secret "Password of the disk"; answers[disk-password]=$secret; fi
+      [ -n "${answers[disk-password]:-}" ] || die "The disk needs a password."
+      ;;
+    no) echo "Whoever holds this disk can read what you keep on it." ;;
+    *) die "encrypt is tpm2, password or no" ;;
+  esac
+}
+
+ask_person() {
+  local secret=
+  ask baluarte.user "Your name for logging in"
+  [[ ${answers[baluarte.user]} =~ ^[a-z_][a-z0-9_-]{0,30}$ ]] ||
+    die "A name for logging in has small letters, digits, - and _, and starts with a letter."
+  ! getent passwd "${answers[baluarte.user]}" > /dev/null || die "The system itself uses ${answers[baluarte.user]}."
+  if [ $asks = yes ]; then
+    ask_secret "Your password, or nothing if you only log in with a key"
+    # The salt also says how often to repeat: about a third of a second for whoever tries a password.
+    [ -z "$secret" ] || answers[baluarte.password-hash]=$(openssl passwd -6 -stdin \
+      -salt "rounds=500000\$$(head -c 12 /dev/urandom | base64 | tr '+/' './')" <<< "$secret")
+  fi
+  ask baluarte.ssh-keys "Your public key for SSH, or nothing"
+  [ -n "${answers[baluarte.password-hash]:-}${answers[baluarte.ssh-keys]}" ] ||
+    die "Without a password or a key nobody could log in."
+  ask baluarte.hostname "Name of this machine" baluarte
+  [[ ${answers[baluarte.hostname]} =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,61}[a-zA-Z0-9])?$ ]] ||
+    die "A name of a machine has letters, digits, - and dots."
+  ask baluarte.keymap "Keyboard, like us or br-abnt2" us
+  [[ ${answers[baluarte.keymap]} =~ ^[a-zA-Z0-9_.-]+$ ]] &&
+    [ -n "$(find /usr/share/kbd/keymaps -name "${answers[baluarte.keymap]}.map*" -print -quit)" ] ||
+    die "There is no keyboard called ${answers[baluarte.keymap]}: see localectl list-keymaps."
+  ask baluarte.timezone "Time zone, like America/Sao_Paulo" UTC
+  [[ ${answers[baluarte.timezone]} =~ ^[a-zA-Z0-9_+/-]+$ && -f /usr/share/zoneinfo/${answers[baluarte.timezone]} ]] ||
+    die "There is no time zone called ${answers[baluarte.timezone]}: see timedatectl list-timezones."
+}
+
+confirm() {
+  if [ $asks = yes ]; then
+    printf '\nEverything on this disk will be gone:\n\n'
+    lsblk --output NAME,SIZE,FSTYPE,LABEL,PARTTYPENAME "/dev/$disk"
+    echo
+  fi
+  ask erase "Type $disk to erase it"
+  [ "${answers[erase]}" = "$disk" ] || die "That is not $disk. Nothing was changed."
+}
+
+definition() { printf '%s\n' '[Partition]' "${@:2}" > "$work/definitions/$1.conf"; }
+
+# What goes to the new disk. The sizes and the empty slot are those of image/assemble.sh, but for the boot partition: on
+# a disk with sectors of 4096 bytes its file system cannot be smaller.
+prepare() {
+  local part uuid root hashes encrypt name version kernel slots
+  version=$(sed -n 's/^IMAGE_VERSION=//p' /usr/lib/os-release | tr -d '"')
+  mkdir -p "$work"/{definitions,boot,esp/EFI/BOOT,esp/EFI/Linux,esp/loader,setup/lib/baluarte}
+
+  for part in $(partitions PARTUUID "$(loader_says LoaderDevicePartUUID)"); do
+    [ "$(disk_of "$part")" != "$started" ] || mount -o nodev,nosuid,noexec "/dev/$part" "$work/boot"
+  done
+  mountpoint --quiet "$work/boot" || die "The boot partition of this system is not there."
+  cp "$work/boot/EFI/BOOT/BOOTX64.EFI" "$work/esp/EFI/BOOT/"
+  cp "$work/boot/loader/loader.conf" "$work/esp/loader/"
+  kernel=$(find "$work/boot/EFI/Linux" -size +0 \
+    \( -name "baluarte_$version.efi" -o -name "baluarte_$version+*.efi" \) -print -quit)
+  [ -n "$kernel" ] || die "The kernel of version $version is not on the boot partition."
+  # Without the counter of attempts: this version has just started here.
+  cp "$kernel" "$work/esp/EFI/Linux/baluarte_$version.efi"
+  umount "$work/boot"
+
+  # The command line of the kernel names both partitions of the running copy, the system first. It is read through the
+  # kernel's check, so that a worn stick cannot install a damaged system.
+  mapfile -t uuid < <(grep -oE 'PARTUUID=[0-9a-f-]{36}' /proc/cmdline | cut -d= -f2)
+  slots=/sys/dev/block/$(mountpoint --fs-devno /)
+  root=$(realpath "$slots")
+  for part in "$slots"/slaves/*; do
+    ! grep -qix "PARTUUID=${uuid[1]}" "$part/uevent" || hashes=${part##*/}
+  done
+  definition 00-esp Type=esp Format=vfat CopyFiles=/esp:/ SizeMinBytes=260M SizeMaxBytes=260M
+  definition 10-a Type=root "Label=baluarte_$version" "UUID=${uuid[0]}" "CopyBlocks=/dev/${root##*/}" \
+    SizeMinBytes=1G SizeMaxBytes=1G
+  definition 11-a-verity Type=root-verity "Label=baluarte_$version" "UUID=${uuid[1]}" "CopyBlocks=/dev/$hashes" \
+    SizeMinBytes=16M SizeMaxBytes=16M
+  definition 20-b Type=root Label=_empty SizeMinBytes=1G SizeMaxBytes=1G
+  definition 21-b-verity Type=root-verity Label=_empty SizeMinBytes=16M SizeMaxBytes=16M
+  encrypt=${answers[encrypt]/#no/off}
+  state_definition "$(systemd-id128 --uuid new)" "${encrypt/#password/key-file}" > "$work/definitions/30-state.conf"
+  echo CopyFiles=/setup:/ >> "$work/definitions/30-state.conf"
+
+  # The first boot of the new system reads these.
+  install -d -m 700 "$work/setup/lib/baluarte/setup"
+  for name in "${!answers[@]}"; do
+    case $name in
+      baluarte.*) [ -z "${answers[$name]}" ] ||
+        (umask 077 && printf '%s\n' "${answers[$name]%$'\n'}" > "$work/setup/lib/baluarte/setup/$name") ;;
+    esac
+  done
+  (umask 077 && printf %s "${answers[disk-password]:-}" > "$work/key")
+}
+
+partition() {
+  systemd-repart --definitions="$work/definitions" --copy-source="$work" --key-file="$work/key" --seed=random "$@" \
+    "/dev/$disk" > "$work/log" 2>&1 || { cat "$work/log" >&2; return 1; }
+}
+
+# Tells the firmware about the new disk, with the boot loader of this one. Most firmware finds the disk without it.
+register() {
+  local part tree=$work/tree
+  mkdir -p "$tree"/{efi,etc,usr/lib/systemd/boot/efi}
+  cp /usr/lib/os-release "$tree/etc/"
+  cp "$work/esp/EFI/BOOT/BOOTX64.EFI" "$tree/usr/lib/systemd/boot/efi/systemd-bootx64.efi"
+  udevadm settle --timeout=20
+  for part in "$blocks/$disk/$disk"*; do
+    [ "$(entry "${part##*/}" TYPE)" != c12a7328-f81f-11d2-ba4b-00a0c93ec93b ] ||
+      mount -o nodev,nosuid,noexec,umask=0077 "/dev/${part##*/}" "$tree/efi"
+  done
+  bootctl --root="$tree" --install-source=image --variables=yes --random-seed=no --make-entry-directory=no \
+    --entry-token=literal:baluarte --efi-boot-option-description="Baluarte OS" install > "$work/log" 2>&1
+}
+
+clean() {
+  local code=$?
+  for mounted in "$work/boot" "$work/tree/efi"; do
+    ! mountpoint --quiet "$mounted" || umount "$mounted"
+  done
+  rm -rf "$work"
+  [ -z "${erased:-}" ] || echo "This did not finish, and $disk cannot start now. Run baluarte install again." >&2
+  exit "$code"
+}
+
+[ $# -le 1 ] || die "Usage: baluarte install [<answers>]"
+[ "$(id -u)" = 0 ] || die "Only root can do this."
+if [ $# = 1 ]; then
+  asks=no
+  read_answers "$1"
+fi
+started=$(boot_disk) || die "The disk that this system started from is gone."
+choose_disk
+choose_encryption
+ask_person
+trap clean EXIT
+rm -rf "$work"
+mkdir -p -m 700 "$work"
+prepare
+partition --dry-run=yes --empty=force || die "$disk cannot take the system. Nothing was changed."
+confirm
+
+erased=yes
+for part in "$blocks/$disk/$disk"*; do
+  [ ! -e "$part" ] || wipefs --quiet --all "/dev/${part##*/}"
+done
+wipefs --quiet --all "/dev/$disk"
+echo "Copying the system to $disk."
+partition --dry-run=no --empty=force --defer-partitions=esp
+if [ "${answers[encrypt]}" = tpm2 ]; then
+  recovery=$(systemd-cryptenroll --unlock-tpm2-device=auto --recovery-key "/dev/$(state_on "$disk")" 2> "$work/log") ||
+    { cat "$work/log" >&2; exit 1; }
+fi
+partition --dry-run=no
+sync
+erased=
+register || echo "The firmware did not take a boot entry. If the new disk does not start, choose it in its menu."
+
+echo
+echo "The system is on $disk."
+if [ -n "${recovery:-}" ]; then
+  echo "This key opens the disk if the TPM of this machine cannot. Nobody will show it again, so write it down:"
+  printf '\nrecovery-key=%s\n\n' "$recovery"
+fi
+echo "Turn the machine off, take out what you started it from, and turn it on again."

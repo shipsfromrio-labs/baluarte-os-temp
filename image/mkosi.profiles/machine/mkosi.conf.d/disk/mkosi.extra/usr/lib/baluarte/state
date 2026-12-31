@@ -15,9 +15,9 @@ warn() {
   echo "<4>$1"
 }
 
-# Makes the partition, or lets it take the space that a bigger disk gives. systemd-repart also moves the second partition
-# table, which an image leaves in the middle of a bigger disk, to the end. It writes the new table last, so a power cut
-# leaves either no partition or a whole one. $1 is the disk, and $2 how to encrypt.
+# Makes the partition, or lets it take the space that a bigger disk gives. systemd-repart also moves the second
+# partition table, which an image leaves in the middle of a bigger disk, to the end. It writes the new table last, so a
+# power cut leaves either no partition or a whole one. $1 is the disk, and $2 how to encrypt.
 partition() {
   mkdir -p /run/baluarte/repart
   state_definition "$(systemd-id128 --uuid machine-id)" "$2" > /run/baluarte/repart/state.conf
@@ -120,7 +120,8 @@ tell() {
   mkdir -p /run/baluarte /run/issue.d /run/motd.d
   printf '%s\n' "where=$where" "encryption=$encryption" "recovery=$recovery" "${warnings[@]/#/warning=}" \
     > /run/baluarte/state
-  [ ${#warnings[@]} -eq 0 ] || printf '%s\n' "${warnings[@]}" '' | tee /run/issue.d/10-state.issue > /run/motd.d/10-state
+  [ ${#warnings[@]} -eq 0 ] ||
+    printf '%s\n' "${warnings[@]}" '' | tee /run/issue.d/10-state.issue > /run/motd.d/10-state
 }
 
 if [ "${1:-}" = memory ]; then
