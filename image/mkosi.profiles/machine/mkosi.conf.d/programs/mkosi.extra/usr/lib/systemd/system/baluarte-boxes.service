@@ -1,0 +1,13 @@
+[Unit]
+Description=Ways into the boxes, and the boxes with a service
+ConditionDirectoryNotEmpty=/var/lib/baluarte/box
+RequiresMountsFor=/var/lib/baluarte
+After=systemd-networkd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/baluarte/commands/box up
+
+[Install]
+WantedBy=multi-user.target

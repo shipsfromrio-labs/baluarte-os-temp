@@ -1,0 +1,12 @@
+# Who runs a command in a box connects here, and the first one starts it. Members of the group wheel may: they can
+# become root anyway, and with this they need not for a program in a box.
+[Unit]
+Description=Way into box %i
+CollectMode=inactive-or-failed
+
+[Socket]
+ListenSequentialPacket=/run/baluarte/box/%i
+SocketMode=0660
+SocketGroup=wheel
+DirectoryMode=0755
+RemoveOnStop=yes
