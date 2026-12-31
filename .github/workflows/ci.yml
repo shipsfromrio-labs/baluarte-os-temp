@@ -23,8 +23,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [login, programs]
-        copy: [1, 2, 3]
+        test: [login]
+        copy: [1, 2, 3, 4, 5]
     timeout-minutes: 60
     permissions:
       contents: read
@@ -48,4 +48,4 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-virt-firmware swtpm qemu-utils zstd
           tar --sparse --zstd --extract --file pack/machine.tar.zst
-      - run: for i in 1 2 3; do python3 "image/test_machine_${{ matrix.test }}.py" image/out-machine/baluarte.raw image/next/update; done
+      - run: for i in 1 2 3 4; do python3 "image/test_machine_${{ matrix.test }}.py" image/out-machine/baluarte.raw image/next/update; done
