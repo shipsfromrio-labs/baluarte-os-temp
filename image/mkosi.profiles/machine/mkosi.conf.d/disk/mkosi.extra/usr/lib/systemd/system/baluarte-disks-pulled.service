@@ -1,6 +1,8 @@
 [Unit]
 Description=A disk of this machine was pulled out
 ConditionPathExistsGlob=/var/lib/baluarte/disk/*/twin-is
+# A disk says several times that it is there, more often than systemd starts something by itself.
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot

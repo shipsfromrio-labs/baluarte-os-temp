@@ -4,6 +4,8 @@ ConditionPathExistsGlob=/var/lib/baluarte/disk/*/key
 RequiresMountsFor=/var/lib/baluarte /var/srv
 # So that no box finds its folder empty.
 Before=baluarte-boxes.service
+# A disk says several times that it is there, more often than systemd starts something by itself.
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot

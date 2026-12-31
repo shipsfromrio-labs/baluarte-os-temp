@@ -5,6 +5,8 @@ Description=A disk of this machine was plugged in
 DefaultDependencies=no
 ConditionPathExists=/run/dbus/system_bus_socket
 ConditionPathExistsGlob=/var/lib/baluarte/disk/*/key
+# A disk says several times that it is there, more often than systemd starts something by itself.
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
