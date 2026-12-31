@@ -14,7 +14,8 @@ have a driver is in [hardware.md](hardware.md). Tell us what happens with yours:
 
 ## Install without a cable
 
-Start from the stick, join the network there, and then run `baluarte install`: the installed system knows the network too.
+Start from the stick, join the network there, and then run `baluarte install`: the installed system
+knows the network too.
 
 ## Which networks
 
@@ -30,7 +31,8 @@ Start from the stick, join the network there, and then run `baluarte install`: t
 A network that does not say its name joins like the others: write the name as its owner told you.
 
 If a network that you joined with WPA3 comes back with WPA2, or without a lock, the machine stays out, and `join` says
-so. It may be somebody else with the same name, who wants to hear the password. If its owner did change it, `forget` it first.
+so. It may be somebody else with the same name, who wants to hear the password. If its owner did change it,
+`forget` it first.
 
 ## Where you are
 

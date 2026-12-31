@@ -34,7 +34,8 @@ out, up to 4 GiB of it hold what was not used for a while, compressed.
 ## What does not work yet
 
 - **Bluetooth, sound, fast graphics and sleep.** Closing the lid of a laptop does not save its battery.
-- Wi-Fi with the newer cards of Qualcomm (`ath11k`, `ath12k`), and with those of Broadcom, as in Macs. Such a laptop needs a cable or a USB adapter.
+- Wi-Fi with the newer cards of Qualcomm (`ath11k`, `ath12k`), and with those of Broadcom, as in Macs. Such a laptop
+  needs a cable or a USB adapter.
 - Mellanox network cards. Azure works without them, but slower; a server that has nothing else gets no network.
 - The older machines of AWS that run on Xen, and RAID controllers of servers.
 - Keyboards of a few laptops that are connected through I2C. A USB keyboard works.
