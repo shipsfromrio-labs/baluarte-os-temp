@@ -65,7 +65,10 @@ def is_out(machine, seconds=15):
 
 
 def tries(machine):
-    expect("the machine starts", (state := machine.ready()) == "running", state)
+    if (state := machine.ready()) != "running":
+        look = "systemctl --failed --no-legend; ls -ld /var /var/run; journalctl -b -p warning --no-pager | tail -n 60"
+        state += "\n" + machine.run(look)[1]
+    expect("the machine starts", state == "running", state)
     machine.check(TOWER)
     network(machine, WPA3)
     listed = machine.check("baluarte wifi")
