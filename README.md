@@ -2,9 +2,10 @@
 
 A Linux system for machines where coding agents do the work, built in the open by coding agents.
 
-**There is nothing to install yet.** A prototype boots in a virtual machine, updates itself, goes back when an
-update is bad, and runs commands in a sandbox. [What it measured](docs/notes/2026-12-26-public-numbers.md) comes from
-public runs that anyone can open.
+**[An alpha is there to try](docs/machine/)**, on a machine and a disk that you can lose. You install it, log in, bring
+programs from other distributions, update and go back. It comes from the same source as the smaller system that we
+measure: a virtual machine that hosts agents and runs their commands in a sandbox.
+[What that one measured](docs/notes/2026-12-26-public-numbers.md) comes from public runs that anyone can open.
 
 The idea is an experiment with a clear way to fail: take the best mechanism of each distribution, let agents
 assemble and test them around the clock, and keep only what beats the best existing system on a
@@ -16,7 +17,7 @@ assemble and test them around the clock, and keep only what beats the best exist
 - [The first tasks](backlog.toml)
 
 To build and try the image you need Docker and KVM: `image/build.sh`, then
-`python3 image/test_boot.py image/out/baluarte.raw`.
+`python3 image/test_boot.py image/out/baluarte.raw`. `EDITION=machine image/build.sh` builds the alpha.
 
 ## How a change happens
 
