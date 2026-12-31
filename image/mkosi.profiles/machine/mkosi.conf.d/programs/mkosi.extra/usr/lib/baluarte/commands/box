@@ -20,6 +20,8 @@ Usage: baluarte box <command>
   list                               the boxes, and what they share
   share NAME FOLDER                  lets the box read and write a folder; nothing is shared unless you say so
   unshare NAME FOLDER                takes it back
+  publish NAME PORT[:INSIDE][/udp]   whoever reaches PORT of the machine gets INSIDE of the box
+  unpublish NAME PORT[/udp]          closes it again
   limit NAME [--memory 2G] [--cpus 2]  what the box may use; without options, up to 3/4 of the memory
   service NAME [-- COMMAND...]       runs this whenever the machine is on, or what the image of the box says;
                                      `service NAME --off` ends that
@@ -146,6 +148,10 @@ do_mounts() {
         echo "$folder is not shared with box $1 this time: $unsound" >&2
       fi
     done < "$state/$1/shares"
+    if [ -s "$state/$1/ports" ]; then
+      echo "[Network]"
+      sed 's/^/Port=/' "$state/$1/ports"
+    fi
   } > "/run/systemd/nspawn/$1.nspawn"
 }
 
@@ -259,7 +265,7 @@ do_enter() {
 }
 
 do_list() {
-  local folder name on shares
+  local folder name on shares ports
   for folder in "$state"/*/; do
     [ -e "$folder/number" ] || continue
     name=$(basename "$folder")
@@ -267,7 +273,9 @@ do_list() {
     [ "$on" = active ] && on=on || on=off
     [ ! -e "$folder/service" ] || on="$on, a service"
     shares=$(paste -sd ' ' "$folder/shares")
-    printf '%-12s %-14s from %s, shares %s\n' "$name" "$on" "$(< "$folder/source")" "${shares:-nothing}"
+    ports=$(sed -E 's/^(...):(.*):(.*)/\2:\3\/\1/' "$folder/ports" 2> /dev/null | paste -sd ' ') || true
+    printf '%-12s %-14s from %s, shares %s%s\n' "$name" "$on" "$(< "$folder/source")" "${shares:-nothing}" \
+      "${ports:+, publishes $ports}"
   done
 }
 
@@ -299,6 +307,32 @@ do_unshare() {
   when "$1"
 }
 
+# systemd-nspawn sends what arrives at the port on to the box, and the firewall lets through what is sent on.
+do_publish() {
+  local usage="usage: baluarte box publish NAME PORT[:INSIDE][/udp]" kind port inside other
+  lock
+  check_box "${1-}"
+  [[ ${2-} =~ ^([1-9][0-9]{0,4})(:([1-9][0-9]{0,4}))?(/(tcp|udp))?$ ]] || die "$usage"
+  port=${BASH_REMATCH[1]} inside=${BASH_REMATCH[3]:-${BASH_REMATCH[1]}} kind=${BASH_REMATCH[5]:-tcp}
+  [ "$port" -le 65535 ] && [ "$inside" -le 65535 ] || die "$usage"
+  [ "$kind:$port" != tcp:22 ] || die "port 22 is how people get into this machine"
+  other=$(grep -ls "^$kind:$port:" "$state"/*/ports | head -n 1) || true
+  [ -z "$other" ] || die "port $port already leads to box $(basename "$(dirname "$other")")"
+  echo "$kind:$port:$inside" >> "$state/$1/ports"
+  when "$1"
+}
+
+do_unpublish() {
+  local port=${2-} kind=tcp
+  lock
+  check_box "${1-}"
+  [[ $port != */udp ]] || kind=udp
+  port=${port%/*}
+  [[ $port =~ ^[0-9]+$ ]] && grep -qs "^$kind:$port:" "$state/$1/ports" || die "box $1 does not publish ${2-}"
+  sed -i "/^$kind:$port:/d" "$state/$1/ports"
+  when "$1"
+}
+
 do_limit() {
   local name=${1-} limits=''
   lock
@@ -321,9 +355,15 @@ do_limit() {
 
 do_service() {
   local name=${1-}
+  local -a image=()
   lock
   check_box "$name"
   shift
+  if [ $# = 0 ] && [ -e "$state/$name/image" ]; then
+    # The user, the folder, how many variables, the variables, and then the command.
+    mapfile -d '' image < "$state/$name/image"
+    [ ${#image[@]} -gt $((3 + image[2])) ] || die "the image of box $name names no program: service $name -- COMMAND..."
+  fi
   systemctl --no-warn stop "baluarte-box@$name.service"
   if [ "$*" = --off ]; then
     rm -f "$state/$name/service"
@@ -331,7 +371,7 @@ do_service() {
     [ "${1-}" != -- ] || shift
     if [ $# -gt 0 ]; then
       printf 'exec %s\n' "$(quote "$@")" > "$state/$name/service"
-    elif [ -e "$state/$name/image" ]; then
+    elif [ ${#image[@]} -gt 0 ]; then
       : > "$state/$name/service"
     else
       die "usage: baluarte box service NAME -- COMMAND..., or --off"
@@ -439,7 +479,8 @@ do_remove() {
 }
 
 case ${1-} in
-  create | enter | run | list | share | unshare | limit | service | export | agent | stop | remove | up | mounts)
+  create | enter | run | list | share | unshare | publish | unpublish | limit | service | export | agent | stop \
+    | remove | up | mounts)
     command=do_$1
     shift
     "$command" "$@"

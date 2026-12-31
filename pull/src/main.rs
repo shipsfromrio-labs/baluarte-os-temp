@@ -83,8 +83,9 @@ mod tests {
         let config = serde_json::json!({
             "User": "101", "Env": ["PATH=/bin", "A=b c"], "Entrypoint": ["/start"], "Cmd": ["-g", "daemon off;"]
         });
-        assert_eq!(describe(&config).unwrap(), "101\0\0002\0PATH=/bin\0A=b c\0/start\0-g\0daemon off;\0");
-        assert_eq!(describe(&Value::Null).unwrap(), "\0\0000\0");
+        let words = ["101", "", "2", "PATH=/bin", "A=b c", "/start", "-g", "daemon off;", ""];
+        assert_eq!(describe(&config).unwrap(), words.join("\0"));
+        assert_eq!(describe(&Value::Null).unwrap(), ["", "", "0", ""].join("\0"));
         assert!(describe(&serde_json::json!({"Cmd": ["a\0b"]})).is_err());
     }
 }

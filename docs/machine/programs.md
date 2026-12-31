@@ -40,6 +40,7 @@ cannot be shared. Whoever controls the box controls what is in the folder, so do
 
 ```
 run0 baluarte box create web --from docker.io/nginx:1.29
+run0 baluarte box publish web 8080:80   # port 8080 of the machine leads to port 80 of the box
 run0 baluarte box service web           # runs what the image says, whenever the machine is on
 ```
 
@@ -48,15 +49,16 @@ there, and `latest` is what you get without a version. A name can move to anothe
 digest: `--from docker.io/nginx@sha256:...` is the same one for ever. Every part has to have the SHA-256 that the list
 of the image names.
 
-It is a box like the others. It has an address of its own and no ports of the machine, what you change in it stays,
-and it has no volumes: share a folder. Its program runs as the user that the image names. It cannot have more rights
-than any box, so an image that wants them, like one that runs Docker, does not work.
+It is a box like the others. What you change in it stays, and it has no volumes: share a folder. Its program runs as
+the user that the image names. It cannot have more rights than any box, so an image that wants them, like one that runs
+Docker, does not work.
 
 ## A service in a box
 
 `run0 baluarte box service web -- nginx -g 'daemon off;'` runs that whenever the machine is on. It has to stay in the
 foreground, starts again five seconds after a failure, and writes to `journalctl -u baluarte-box@web`. The machine
-reaches it at the address of the box, `10.213.N.2`, where N is in `/var/lib/baluarte/box/web/number`. For a program that
+reaches it at the address of the box, `10.213.N.2`, where N is in `/var/lib/baluarte/box/web/number`. Others reach the
+ports that you `publish`, over IPv4 and while the box is on. They need no line in the firewall. For a program that
 refuses to run as root, put `setpriv --reuid=NAME --regid=NAME --init-groups` before it.
 
 ## An agent with the programs of a box
