@@ -50,6 +50,33 @@ jobs:
           compression-level: 0
           retention-days: 2
 
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: machine
+          path: pack
+          run-id: 52878267594
+          github-token: ${{ github.token }}
+      - name: Prepare virtual machines
+        run: |
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm --settle
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-virt-firmware swtpm qemu-utils zstd
+          tar --sparse --zstd --extract --file pack/machine.tar.zst
+      - run: python3 "image/lab.py" image/out-machine/baluarte.raw image/next/update
+
   try:
     needs: build
     runs-on: ubuntu-24.04
