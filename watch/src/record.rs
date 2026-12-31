@@ -106,6 +106,9 @@ fn programs() -> io::Result<()> {
             let group = process.group.as_deref().unwrap_or("an unknown group");
             sign("temporary-program", &format!("root ran {program_text} in {group}"));
         }
+        if answer == Answer::Silent {
+            return Ok(());
+        }
         write(&process.seen(program_text, digest(&own), None))?;
         answer.last_words(process.user)
     })
@@ -115,6 +118,8 @@ fn connections() -> io::Result<()> {
     let cloud = firewall::cloud()?;
     let system = crate::system_users();
     let mut told = Told::default();
+    // One signal an hour for each user and address: many of them would hide the others.
+    let mut signed: HashMap<(u32, IpAddr), Instant> = HashMap::new();
     follow(&CONNECTIONS, |line| {
         let Some((name, pid, address, port)) = parse_connection(line) else { return Ok(()) };
         if address.is_loopback() || address.is_unspecified() {
@@ -130,12 +135,17 @@ fn connections() -> io::Result<()> {
         }
         // The cloud gives names and the time from the same address, to everybody.
         let secrets = cloud.contains(&address) && port != 53 && port != 123;
-        if secrets && process.user.is_some_and(|user| !system.contains(&user)) {
-            let user = process.user.unwrap_or_default();
+        if let Some(user) = process.user.filter(|user| secrets && !system.contains(user))
+            && signed.get(&(user, address)).is_none_or(|last| last.elapsed() >= HOUR)
+        {
+            signed.insert((user, address), Instant::now());
             sign(
                 "cloud-secrets",
                 &format!("user {user} asked {address} for the secrets of this machine, with {program}"),
             );
+        }
+        if answer == Answer::Silent {
+            return Ok(());
         }
         let reached = std::net::SocketAddr::new(address, port).to_string();
         write(&process.seen(program, None, Some(reached)))?;
@@ -291,6 +301,8 @@ enum Answer {
     Tell,
     /// Tell it, and that nothing more of this user follows.
     Last,
+    /// This user has had all the lines of the hour. It can still be a signal: nobody buys silence with noise.
+    Silent,
     Known,
 }
 
@@ -327,7 +339,7 @@ impl Told {
         match *lines {
             LIMIT => Answer::Last,
             lines if lines < LIMIT => Answer::Tell,
-            _ => Answer::Known,
+            _ => Answer::Silent,
         }
     }
 }
@@ -384,7 +396,7 @@ mod tests {
         let answers: Vec<_> = (0..=LIMIT).map(|n| told.answer(n.to_string(), Some(1000), now)).collect();
         assert_eq!(answers[0], Answer::Tell);
         assert_eq!(answers[LIMIT as usize - 1], Answer::Last);
-        assert_eq!(answers[LIMIT as usize], Answer::Known);
+        assert_eq!(answers[LIMIT as usize], Answer::Silent);
         assert_eq!(told.answer("other".into(), Some(1001), now), Answer::Tell);
         assert_eq!(told.answer("other".into(), Some(1001), now), Answer::Known);
         assert_eq!(told.answer("other".into(), Some(1001), now + HOUR), Answer::Tell);

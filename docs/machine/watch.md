@@ -38,14 +38,15 @@ program was told on its command line is never written, because passwords pass th
 
 It does not see:
 
-- scripts that you hand to an interpreter, like `python file.py`, and programs that a box has in its own `/usr`;
+- scripts that you hand to an interpreter, like `python file.py`, and programs that a box or a container has in its own
+  `/usr`;
 - UDP, which is also names and HTTP/3;
 - the user and the hash of a program that ended within a few milliseconds. Such a program of root in `/tmp` gives no
   signal;
 - anything after root has decided to hide it. This is a record and not a wall: send it to another machine if that
   matters to you.
 
-After 2000 lines in an hour, a user is silent until the next hour, and the record says so.
+After 2000 lines in an hour, a user is silent until the next hour, and the record says so. Signals still come.
 
 ## Logs
 

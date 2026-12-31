@@ -71,7 +71,8 @@ fn place(group: &str, from: Option<&str>) -> String {
     }
     for part in group.split('/') {
         let service = part.strip_suffix(".service");
-        if let Some(name) = service.and_then(|name| name.strip_prefix("systemd-nspawn@")) {
+        let boxed = |name: &'static str| service.and_then(|service| service.strip_prefix(name));
+        if let Some(name) = boxed("baluarte-box@").or_else(|| boxed("systemd-nspawn@")) {
             return format!("box {name}");
         }
         if let Some(name) = part.strip_prefix("machine-").and_then(|name| name.strip_suffix(".scope")) {
@@ -103,6 +104,7 @@ mod tests {
         for (group, name) in [
             ("/user.slice/user-1000.slice/session-3.scope", "session 3"),
             ("/machine.slice/systemd-nspawn@work.service/payload/init.scope", "box work"),
+            ("/machine.slice/baluarte-box@work.service/payload", "box work"),
             ("/machine.slice/machine-work.scope", "box work"),
             ("/system.slice/sshd.service", "service sshd"),
             ("/cells/cell-7", "cell 7"),
