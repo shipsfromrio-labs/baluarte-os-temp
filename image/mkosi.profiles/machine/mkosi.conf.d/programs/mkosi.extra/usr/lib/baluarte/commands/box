@@ -30,6 +30,9 @@ Usage: baluarte box <command>
                                      one command in a cell: it sees the programs of the box, and may change only the
                                      folder where you are
   stop NAME                          ends everything in the box; the next command starts it again
+  keep NAME FOLDER [--off]           this folder of the box outlives its system: see renew
+  renew NAME [--from SOURCE]         the newest system from where the box came, or from another source; all is
+                                     gone except what the box keeps, its ports, limits, shares and service
   remove NAME [--yes]                the box and all that is in it
 END
 }
@@ -155,20 +158,11 @@ do_mounts() {
   } > "/run/systemd/nspawn/$1.nspawn"
 }
 
-do_create() {
-  local name=${1-} from=debian sum='' url got tree number=1
+# Gets the system from a source, with this sum if it is a file from elsewhere, into the folder $tree within $temp. If it
+# is an image that still has the third digest, there is nothing to get and $tree is empty.
+fetch() {
+  local from=$1 sum=$2 known=$3 url got code=0
   local -a source=() urls=() inner
-  check_name "$name"
-  shift
-  while [ $# -gt 0 ]; do
-    [ $# -ge 2 ] || die "$1 needs a value"
-    case $1 in
-      --from) from=$2 ;;
-      --sha256) sum=$2 ;;
-      *) die "create does not know $1" ;;
-    esac
-    shift 2
-  done
   if [[ $from == *://* ]]; then
     [[ $sum =~ ^[0-9a-f]{64}$ ]] || die "for a file from elsewhere, give its SHA-256 with --sha256"
     urls=("$from")
@@ -182,14 +176,10 @@ do_create() {
     sum=${source[1]} urls=("${source[@]:2}")
   fi
 
-  lock
-  [ ! -e "$state/$name" ] && [ ! -e "$trees/$name" ] || die "there is a box $name already"
-  while grep -qsx "$number" "$state"/*/number; do
-    number=$((number + 1))
-  done
-  [ "$number" -le 254 ] || die "there are 254 boxes already"
   mkdir -p "$state" "$trees"
   chmod 0700 "$trees"
+  # Only one of us runs at a time, so these are of one that the power left.
+  rm -rf --one-file-system "$trees"/.new-*
   temp=$(mktemp -d "$trees/.new-XXXXXX")
   trap 'rm -rf --one-file-system "$temp"' EXIT
 
@@ -203,13 +193,18 @@ do_create() {
     rm -f "$temp/file"
   done
   if [ ${#urls[@]} = 0 ]; then
-    "$library/pull" "$from" "$temp" || die "there is no box from this"
+    "$library/pull" "$from" "$temp" ${known:+"$known"} || code=$?
+    if [ "$code" = 3 ]; then
+      tree=
+      return
+    fi
+    [ "$code" = 0 ] || die "there is no box from this"
   else
     [ -e "$temp/file" ] || die "no server gave the right file, and nothing was opened"
     # zstd opens gzip and xz too, and lets a plain tar file through. The box gets its devices from systemd-nspawn.
     mkdir "$temp/tree"
     zstd -dcf "$temp/file" | tar --extract --directory "$temp/tree" --numeric-owner --anchored \
-      --exclude='dev/*' --exclude='./dev/*' --exclude='root.x86_64/dev/*'
+      --exclude='dev/*' --exclude='./dev/*' --exclude='root.x86_64/dev/*' || die "the file does not open"
   fi
   tree=$temp/tree
   if [ ! -d "$tree/usr" ]; then
@@ -219,21 +214,136 @@ do_create() {
   fi
   [ ! -L "$tree" ] && [ -d "$tree/usr" ] && [ ! -L "$tree/usr" ] || die "there is no system in that file"
   chmod 0755 "$tree"
-  mv "$tree" "$trees/$name"
-  mkdir "$state/$name"
-  : > "$state/$name/shares"
+  [ -e "$temp/volumes" ] || : > "$temp/volumes"
+}
+
+# Where a folder of a box is for us. A link on the way there would lead out of the box, to the files of the machine.
+within() {
+  local path=$1 part
+  local -a parts
+  IFS=/ read -r -a parts <<< "${2#/}"
+  for part in "${parts[@]}"; do
+    path+=/$part
+    [ ! -L "$path" ] && { [ -d "$path" ] || [ ! -e "$path" ]; } || return 1
+  done
+  echo "$path"
+}
+
+# Puts the folders of the list into another system, as they are in the one before. What was not there is made.
+bring() {
+  local folder old new
+  while IFS= read -r folder; do
+    if ! old=$(within "$1" "$folder") || ! new=$(within "$2" "$folder"); then
+      echo "$folder is no folder of the box, or a link leads to it" >&2
+      return 1
+    fi
+    mkdir -p "$new" || return 1
+    if [ -d "$old" ]; then
+      # On btrfs both have the same blocks until one of them changes.
+      rm -rf --one-file-system "$new" && cp --archive --reflink=auto --no-target-directory "$old" "$new" || return 1
+    fi
+  done
+}
+
+# Writes down what the box is now made of, and starts to use it.
+settle() {
+  local name=$1 from=$2
   echo "$from" > "$state/$name/source"
+  sort -u "$state/$name/kept" "$temp/volumes" > "$temp/kept"
+  mv "$temp/kept" "$state/$name/kept"
+  rm -f "$state/$name/image"
   if [ -e "$temp/image" ]; then
     mv "$temp/image" "$state/$name/image"
     echo "This is $from as of today. For the same one again: --from ${from%@*}@$(< "$temp/digest")"
   fi
-  echo "$number" > "$state/$name/number"
   set_up "$name"
-  if [ "${#source[@]}" -gt 0 ] && [ -e "$library/box/$from.setup" ]; then
+  if [ -e "$library/box/$from.setup" ]; then
     "$library/hatch" run "$name" / /bin/sh -c "$(< "$library/box/$from.setup")" \
       || die "box $name is there, and preparing it failed: see above"
   fi
+  # Last, so that one that did not get here is done again by the next `renew`.
+  rm -f "$state/$name/digest"
+  [ ! -e "$temp/digest" ] || mv "$temp/digest" "$state/$name/digest"
+}
+
+# Sets `from` and `sum`, which belong to whoever calls this.
+read_source() {
+  local command=$1
+  shift
+  while [ $# -gt 0 ]; do
+    [ $# -ge 2 ] || die "$1 needs a value"
+    case $1 in
+      --from) from=$2 ;;
+      --sha256) sum=$2 ;;
+      *) die "$command does not know $1" ;;
+    esac
+    shift 2
+  done
+}
+
+do_create() {
+  local name=${1-} from=debian sum='' number=1
+  check_name "$name"
+  shift
+  read_source create "$@"
+  lock
+  [ ! -e "$state/$name" ] && [ ! -e "$trees/$name" ] || die "there is a box $name already"
+  while grep -qsx "$number" "$state"/*/number; do
+    number=$((number + 1))
+  done
+  [ "$number" -le 254 ] || die "there are 254 boxes already"
+  fetch "$from" "$sum" ''
+  bring "$temp/nothing" "$tree" < "$temp/volumes" || die "there is no box from this"
+  mv "$tree" "$trees/$name"
+  mkdir "$state/$name"
+  : > "$state/$name/shares"
+  : > "$state/$name/kept"
+  echo "$number" > "$state/$name/number"
+  settle "$name" "$from"
   echo "Box $name is ready: baluarte box enter $name"
+}
+
+# Everything comes and opens while the box still runs, so it is off only for the copy of what it keeps. Until the two
+# systems change places, which is one step for the kernel, the box is the one before.
+do_renew() {
+  local name=${1-} from sum='' known=''
+  lock
+  check_box "$name"
+  shift
+  from=$(< "$state/$name/source")
+  [ $# -gt 0 ] || known=$(cat "$state/$name/digest" 2> /dev/null) || true
+  read_source renew "$@"
+  [ -e "$state/$name/kept" ] || : > "$state/$name/kept"
+  fetch "$from" "$sum" "$known"
+  if [ -z "$tree" ]; then
+    echo "Box $name has the newest $from already"
+    return
+  fi
+  systemctl --no-warn stop "baluarte-box@$name.socket" "baluarte-box@$name.service"
+  if ! bring "$trees/$name" "$tree" < "$state/$name/kept" || ! bring "$temp/nothing" "$tree" < "$temp/volumes"; then
+    set_up "$name"
+    die "box $name stays as it was"
+  fi
+  mv --exchange --no-target-directory "$tree" "$trees/$name"
+  settle "$name" "$from"
+  echo "Box $name is new, with what it keeps: $(paste -sd ' ' "$state/$name/kept")"
+}
+
+do_keep() {
+  local name=${1-} folder=${2-}
+  lock
+  check_box "$name"
+  [[ $folder =~ ^(/[^/[:cntrl:]]+)+$ && $folder/ != */./* && $folder/ != */../* ]] \
+    || die "usage: baluarte box keep NAME FOLDER [--off], with the full name that the folder has in the box"
+  [ -e "$state/$name/kept" ] || : > "$state/$name/kept"
+  if [ "${3-}" = --off ]; then
+    grep -qxF -- "$folder" "$state/$name/kept" || die "box $name does not keep $folder"
+    grep -vxF -- "$folder" "$state/$name/kept" > "$state/$name/kept.new" || true
+    mv "$state/$name/kept.new" "$state/$name/kept"
+  else
+    folder=$(within "$trees/$name" "$folder") && [ -d "$folder" ] || die "box $name has no folder $2"
+    grep -qxF -- "$2" "$state/$name/kept" || printf '%s\n' "$2" >> "$state/$name/kept"
+  fi
 }
 
 # Runs a command in the folder where the person is, if the box shares it.
@@ -265,7 +375,7 @@ do_enter() {
 }
 
 do_list() {
-  local folder name on shares ports
+  local folder name on shares ports kept
   for folder in "$state"/*/; do
     [ -e "$folder/number" ] || continue
     name=$(basename "$folder")
@@ -274,8 +384,9 @@ do_list() {
     [ ! -e "$folder/service" ] || on="$on, a service"
     shares=$(paste -sd ' ' "$folder/shares")
     ports=$(sed -E 's/^(...):(.*):(.*)/\2:\3\/\1/' "$folder/ports" 2> /dev/null | paste -sd ' ') || true
-    printf '%-12s %-14s from %s, shares %s%s\n' "$name" "$on" "$(< "$folder/source")" "${shares:-nothing}" \
-      "${ports:+, publishes $ports}"
+    kept=$(paste -sd ' ' "$folder/kept" 2> /dev/null) || true
+    printf '%-12s %-14s from %s, shares %s%s%s\n' "$name" "$on" "$(< "$folder/source")" "${shares:-nothing}" \
+      "${ports:+, publishes $ports}" "${kept:+, keeps $kept}"
   done
 }
 
@@ -480,7 +591,7 @@ do_remove() {
 
 case ${1-} in
   create | enter | run | list | share | unshare | publish | unpublish | limit | service | export | agent | stop \
-    | remove | up | mounts)
+    | keep | renew | remove | up | mounts)
     command=do_$1
     shift
     "$command" "$@"

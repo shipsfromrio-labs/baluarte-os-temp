@@ -277,7 +277,7 @@ def pack(files):
     return layer.getvalue()
 
 
-def publish():
+def publish(new=b"new", more=None):
     """An image as a registry has it: the small system, and two layers that add to it, hide some of it and try to write
     outside. Returns where the last layer is."""
 
@@ -289,10 +289,12 @@ def publish():
     first = {
         "etc/passwd": b"root:x:0:0::/root:/bin/sh\nweb:x:101:102::/var/web:/bin/false\n",
         "start": b'#!/bin/sh\necho "it runs as $(id -u) for $WHO with $* at $HOME" > /dev/stdout\nexec sleep 8765\n',
-        "usr/bin/.wh.uname": b"", "usr/local/.wh..wh..opq": b"", "usr/local/new": b"new", "out": "/etc",
+        "usr/bin/.wh.uname": b"", "usr/local/.wh..wh..opq": b"", "usr/local/new": new, "out": "/etc",
+        "data/first": new, **(more or {}),
     }  # fmt: skip
     layers = [put("blobs", content) for content in (FILES["/seed"], pack(first), pack({"out/hostile": b"hostile"}))]
     config = {"User": "web", "Env": ["WHO=somebody"], "Entrypoint": ["/start"], "Cmd": ["two words"]}
+    config["Volumes"] = {"/data": {}, "/var/not there": {}}
     config = put("blobs", json.dumps({"config": config}).encode())
     ours = put("manifests", json.dumps({"config": config, "layers": layers}).encode())
     other = {"digest": "sha256:" + "0" * 64, "platform": {"os": "linux", "architecture": "arm64"}}
@@ -328,6 +330,46 @@ def images(machine):
     said = machine.check("journalctl -b -u baluarte-box@web --no-pager --output=cat")
     right = "it runs as 101 for somebody with two words at /var/web" in said
     expect("its own program runs as the user it names", runs and right, said)
+
+
+def web(machine, script):
+    return machine.run(f"baluarte box run web -- /bin/sh -c {shlex.quote(script)}")
+
+
+def renewed(machine):
+    """The box of an image gets the next system, and what it keeps is as before."""
+    found = web(machine, "ls -d '/var/not there' && cat /data/first")[1]
+    expect("the folders that the image keeps are there", found == "/var/not there\nnew", found)
+    script = "mkdir -p /srv/mine; echo note > /srv/mine/note; echo more > /data/more; chmod 600 /data/more; touch /lost"
+    expect("the box writes", (result := web(machine, script))[0] == 0, result)
+    for wrong in ("/srv/nothing", "srv/mine", "/srv/../etc", "/out"):
+        code, output = machine.run(f"baluarte box keep web {wrong}")
+        expect(f"it cannot keep {wrong}", code == 1, output)
+    machine.check("baluarte box keep web /srv/mine")
+    before = process(machine, "sleep 8765")
+    code, output = machine.run("baluarte box renew web")
+    same = before and process(machine, "sleep 8765") == before
+    expect("without a newer image nothing happens", code == 0 and "newest" in output and same, output)
+
+    # Where the box keeps a folder, this one has a link to the files of the machine.
+    publish(b"hostile", {"srv": "/etc"})
+    code, output = machine.run("baluarte box renew web")
+    found = web(machine, "cat /usr/local/new /srv/mine/note /data/more; ls /lost")[1]
+    right = code == 1 and "stays as it was" in output and found == "newnote\nmore\n/lost"
+    expect("a system that leads out of the box is refused, and the box stays", right, f"{output} {found}")
+    left = machine.check("ls -A /etc/mine /var/lib/machines 2> /dev/null; true")
+    expect("nothing of it stays, here or in /etc", ".new" not in left and "note" not in left, left)
+
+    publish(b"newer")
+    output = machine.check("baluarte box renew web")
+    expect("the newer one comes", "is new, with what it keeps: /data /srv/mine /var/not there" in output, output)
+    found = web(machine, "cat /usr/local/new /data/first /srv/mine/note /data/more; stat -c %a /data/more")[1]
+    expect("the system is new, and what it keeps is as before", found == "newernewnote\nmore\n600", found)
+    expect("the rest is gone", web(machine, "ls /lost")[0] != 0)
+    end = time.monotonic() + 20
+    while not (runs := process(machine, "sleep 8765")) and time.monotonic() < end:
+        time.sleep(0.5)
+    expect("its service runs again, as another process", runs and runs != before, runs)
     machine.check("baluarte box remove web --yes && systemctl stop registry.socket registry.service")
 
 
@@ -358,7 +400,7 @@ with tempfile.TemporaryDirectory() as folder:
         seed = machine.check(PACK.replace("URL", address)).split()[0]
         print(f"a system of {len(FILES['/seed']) >> 10} KiB", flush=True)
         comes(machine, address, seed)
-        for step in (holds, shares, agent, people, limits, images, ports, stays, goes):
+        for step in (holds, shares, agent, people, limits, images, renewed, ports, stays, goes):
             print(step.__name__, flush=True)
             step(machine)
 print(f"{len(WRONG)} wrong", *WRONG, sep="\n")
