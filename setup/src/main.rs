@@ -11,6 +11,7 @@
 mod answers;
 
 use answers::{Answers, Password, User};
+use std::collections::BTreeSet;
 use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io::{self, BufRead, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt, chown, symlink};
@@ -25,6 +26,7 @@ const DONE: &str = "/var/lib/baluarte/setup.done";
 const FOLDER: &str = "/var/lib/baluarte/setup";
 /// What systemd-imds brought from the cloud: see setup-cloud.service.
 const CLOUD: &str = "/run/baluarte-cloud";
+const KEYBOARD: &str = "/etc/vconsole.conf";
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -82,13 +84,8 @@ fn apply(answers: &Answers) -> io::Result<()> {
         fs::write("/proc/sys/kernel/hostname", name)?;
     }
     if let Some(name) = &answers.keymap {
-        if has_keymap(Path::new("/usr/share/kbd/keymaps"), name) {
-            let old = fs::read_to_string("/etc/vconsole.conf").unwrap_or_default();
-            let others: String =
-                old.lines().filter(|line| !line.starts_with("KEYMAP=")).map(|line| format!("{line}\n")).collect();
-            replace("/etc/vconsole.conf", &format!("{others}KEYMAP={name}\n"), 0o644)?;
-            // It does nothing on a machine without a screen.
-            run("systemctl", &["--no-block", "restart", "systemd-vconsole-setup.service"], None)?;
+        if keymaps().contains(name) {
+            keyboard(name)?;
         } else {
             eprintln!("setup: left out an answer: this system has no keymap {name}");
         }
@@ -110,12 +107,40 @@ fn apply(answers: &Answers) -> io::Result<()> {
     File::open("/var/lib/baluarte")?.sync_all()
 }
 
-fn has_keymap(folder: &Path, name: &str) -> bool {
-    let Ok(entries) = fs::read_dir(folder) else { return false };
-    entries.flatten().any(|entry| match entry.file_type() {
-        Ok(kind) if kind.is_dir() => has_keymap(&entry.path(), name),
-        _ => entry.file_name().to_str().and_then(|file| file.strip_suffix(".map.gz")) == Some(name),
-    })
+/// The names of the keyboards that this system has.
+fn keymaps() -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    let mut folders = vec![PathBuf::from("/usr/share/kbd/keymaps")];
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                folders.push(entry.path());
+            } else if let Some(name) = entry.file_name().to_str().and_then(|file| file.strip_suffix(".map.gz")) {
+                found.insert(name.to_owned());
+            }
+        }
+    }
+    found
+}
+
+/// Makes `name` the keyboard of the screen, now and at every start.
+fn keyboard(name: &str) -> io::Result<()> {
+    let old = fs::read_to_string(KEYBOARD).unwrap_or_default();
+    let others: String =
+        old.lines().filter(|line| !line.starts_with("KEYMAP=")).map(|line| format!("{line}\n")).collect();
+    replace(KEYBOARD, &format!("{others}KEYMAP={name}\n"), 0o644)?;
+    // It does nothing on a machine without a screen.
+    run("systemctl", &["restart", "systemd-vconsole-setup.service"], None)
+}
+
+/// What to say to somebody who typed `name`, which is no keyboard: those that have it in their name.
+fn like(name: &str, keymaps: &BTreeSet<String>) -> String {
+    let close: Vec<&str> = keymaps.iter().filter(|known| known.contains(name)).map(String::as_str).take(12).collect();
+    if close.is_empty() {
+        "There is no such keyboard. Type a part of its name, like the two letters of a country.".to_owned()
+    } else {
+        format!("There is no {name}, and there are: {}", close.join(" "))
+    }
 }
 
 /// Makes the user, who may become administrator with run0 (group wheel).
@@ -222,8 +247,20 @@ fn console(prompt: &[String]) -> io::Result<()> {
 fn ask() -> io::Result<()> {
     println!(
         "\nWelcome to Baluarte OS. This machine has no user yet, and nobody can reach it from outside.\n\
-         Three questions make the first user, who may also become administrator.\n"
+         Some questions make the first user, who may also become administrator.\n"
     );
+    // Before the password, so that it is typed as it will be from now on.
+    if !fs::read_to_string(KEYBOARD).unwrap_or_default().contains("KEYMAP=") {
+        let keymaps = keymaps();
+        let read = until("Keyboard, like br-abnt2, de or fr. Empty: the one of the US. ", |name| {
+            if name.is_empty() || keymaps.contains(name) { Ok(()) } else { Err(like(name, &keymaps)) }
+        })?;
+        match read.as_deref() {
+            None => return Ok(()),
+            Some("") => {}
+            Some(name) => keyboard(name)?,
+        }
+    }
     let Some(name) = until("User name: ", |name| {
         answers::name(name)?;
         taken(name).map_err(|error| error.to_string())?.map_or(Ok(()), Err)
@@ -311,4 +348,16 @@ fn line(question: &str) -> io::Result<String> {
 fn run_here(program: &str, args: &[&str]) -> io::Result<()> {
     let status = Command::new(Path::new("/usr/bin").join(program)).args(args).status()?;
     if status.success() { Ok(()) } else { Err(io::Error::other(format!("{program}: {status}"))) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_part_of_a_name_finds_the_keyboard() {
+        let known = ["br-abnt2", "br-latin1-us", "de", "us"].map(str::to_owned).into();
+        assert_eq!(like("br", &known), "There is no br, and there are: br-abnt2 br-latin1-us");
+        assert!(like("xx", &known).starts_with("There is no such keyboard."));
+    }
 }
