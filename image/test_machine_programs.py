@@ -322,7 +322,10 @@ def six(machine):
                   f"echo > /dev/tcp/{own}/22")  # fmt: skip
     near = machine.check("ip -6 -oneline address show dev ve-den scope link | grep -o 'fe80[^/]*'")
     refused(machine, "but not what listens on the machine", f"echo > /dev/tcp/{own}/22")
-    refused(machine, "nor by its address on the cable", f"echo > /dev/tcp/{near}%host0/22")
+    # Here nobody says no: the kernel does not know on which cable to answer such an address.
+    ask = f"curl --silent --max-time 3 --write-out 'took %{{time_connect}}' 'http://[{near}%25host0]:22/'"
+    code, output = inside(machine, ask)
+    expect("nor by its address on the cable", code != 0 and output == "took 0.000000", f"{code} {output}")
     machine.run("systemctl stop door")
     refused(machine, "nor the cloud", f"curl --max-time 5 {url.replace('fec0::2', 'fd00:ec2::254')}")
     serve = "systemd-socket-activate --accept --inetd --listen=80 /bin/sh -c 'echo the box'"
