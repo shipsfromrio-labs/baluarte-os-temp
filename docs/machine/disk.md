@@ -73,8 +73,37 @@ If the disk is not there, the machine starts without it, and `baluarte status` s
 that nothing fills the disk of the system by mistake, and a box that shares a folder of it waits instead of starting
 from nothing.
 
-It is one disk and no mirror: when it breaks, its files are gone. `baluarte backup` leaves it out, and says so.
-Ubuntu and Fedora ask you for a partition, a `crypttab`, an `fstab` and a `nofail` for the same.
+`baluarte backup` leaves it out, and says so. Ubuntu and Fedora ask you for a partition, a `crypttab`, an `fstab` and a
+`nofail` for the same.
+
+### The same files on two disks
+
+One disk that breaks takes its files with it. A second one keeps them, and can come at any time:
+
+```
+run0 baluarte disk mirror data sdc      # erases sdc, and copies there what /srv/data has and will have
+```
+
+You go on using the folder meanwhile, and `baluarte disk list` says when both disks have everything. `mirror` shows a
+new key, which opens both on another machine. There is as much room as on the smaller of the two.
+
+| When | What happens |
+| --- | --- |
+| one disk is not there at a start | the folder is there with the other one, and `baluarte status` says so |
+| one is pulled out or breaks while it is open | programs go on, and `baluarte status` says so |
+| it is back | `baluarte disk close data`, `baluarte disk open data` or a restart. It gets what it missed |
+| it is not coming back | put another one in, and `baluarte disk mirror data sdd` |
+| one gives back something other than what was written | the other has it right, and the wrong one is mended |
+
+Only the disk with the newest files opens alone. The other one waits for it, so that you never have two halves that
+each go on by themselves.
+
+A mirror is no copy: a file that you delete is gone from both. For that there is `baluarte backup`, for the files on the
+disk of the system.
+
+Once a month the machine reads all that its disks keep and compares it with its checksums, when nobody else needs them.
+A mirror mends itself then. With one disk you learn it while your copy still has the file: `baluarte status`. To do it
+now: `baluarte disk check`.
 
 ## Encryption
 
@@ -113,6 +142,8 @@ you want to copy to others.
 - There is no initrd, so systemd reads `/etc` before the disk is open. The machine starts into a small target that opens
   it, and then reads everything again and starts the rest. That is also how the machine gets its identity: it is the
   UUID of the partition.
+- A mirror is one of btrfs, over two encrypted disks. RAID of the kernel (`mdadm`), which most distributions offer, sees
+  that two disks differ and not which one is right. TrueNAS does as we do, with ZFS, which is not part of the kernel.
 - [Bottlerocket](https://github.com/bottlerocket-os/bottlerocket/blob/develop/SECURITY_FEATURES.md) keeps `/etc` in
   memory, and has settings instead. That is stricter, and a person who edits a file would lose it.
 - [Fedora CoreOS](https://docs.fedoraproject.org/en-US/fedora-coreos/storage/) also binds the disk to register 7.

@@ -137,6 +137,9 @@ encrypted_disk() {
   mkdir -p -m 700 "$3"/{definitions,empty}
   state_image "$3/image" "$3/empty"
   state_definition "$(systemd-id128 --uuid new)" key-file "$3/image" > "$3/definitions/all.conf"
+  # What makes a password that people choose slow to guess takes a gigabyte of memory and seconds at every start. This
+  # key is random, and nobody guesses it.
+  echo EncryptKDF=minimal >> "$3/definitions/all.conf"
   for path in "$blocks/$1/$1"*; do
     [ ! -e "$path" ] || wipefs --quiet --all "/dev/${path##*/}"
   done

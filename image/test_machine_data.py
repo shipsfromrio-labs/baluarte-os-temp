@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from machine import Machine  # noqa: E402
 from test_machine_disk import GIB, WRONG, empty, expect, holds, restart, start_of, stop, written  # noqa: E402
 
-TROUBLE = "journalctl -b -u 'baluarte-disks*' --no-pager; ls -l /dev/mapper; findmnt; baluarte disk list"
+TROUBLE = "journalctl -b -u 'baluarte-disk*' --no-pager; ls -l /dev/mapper; findmnt; baluarte disk list"
 # A box as `box create` leaves it, without its system: enough to ask what it would see.
 BOX = """mkdir -p /var/lib/baluarte/box/den && cd /var/lib/baluarte/box/den && echo 9 > number && touch reach ports
 echo /var/srv/data/work > shares"""
@@ -146,7 +146,135 @@ def outlives(image, folder):
         expect("and its files are as they were", (kept := machine.run("cat /srv/data/kept")[1]) == secret, kept)
 
 
-TESTS = {test.__name__: test for test in (outlives,)}
+def plug(machine, name, file):
+    """Puts a disk on USB into the machine."""
+    machine.ask("blockdev-add", **{"driver": "raw", "node-name": name,
+                                   "file": {"driver": "file", "filename": str(file)}})  # fmt: skip
+    machine.ask("device_add", driver="usb-storage", drive=name, id=name)
+
+
+def whole(machine, what):
+    comes(machine, what, "baluarte disk list | grep -q ', on both disks$'", 120)
+
+
+def mirror(machine, disk):
+    code, output = machine.run(f"baluarte disk mirror data {disk} --erase {disk}", 300)
+    key = re.search(r"^recovery-key=(\S+)$", output, re.MULTILINE)
+    expect(f"{disk} becomes half of a mirror, and shows a key", code == 0 and bool(key), output)
+    # All that follows needs it, and would wait for hours.
+    if code or not key:
+        sys.exit(1)
+    return key[1]
+
+
+def halves(image, folder):
+    """Two disks with the same files: one spoils, one is missing, one is pulled out, one is replaced, and they move."""
+    disk = written(image, folder)
+    one, two, three = (empty(folder / name, 3 * GIB) for name in ("one", "two", "three") if not (folder / name).mkdir())
+    # Written before there is a mirror, while there is one half, and so on. Each must be there until the end.
+    sums = "cd /srv/data && sha256sum --check --quiet sums"
+    more = "cd /srv/data && head -c 40M /dev/urandom > {0} && sha256sum {0} >> sums && sync"
+
+    def right(machine, what):
+        code, output = machine.run(sums)
+        expect(what, code == 0, output)
+
+    with Machine([(disk, "virtio"), (one, "nvme"), (two, "nvme")]) as machine:
+        machine.ready()
+        add(machine, "nvme0n1")
+        machine.check(more.format("before"))
+        code, output = machine.run("baluarte disk mirror data nvme0n1 --erase nvme0n1")
+        expect("a disk is no mirror of itself", code == 1 and "in use" in output, output)
+        key = mirror(machine, "nvme1n1")
+        machine.check(more.format("meanwhile"))
+        whole(machine, "both disks get all the files")
+        shown = machine.check("btrfs filesystem df /srv/data")
+        expect("and nothing is on one alone", "single" not in shown.replace("GlobalReserve, single", ""), shown)
+        code, output = machine.run("baluarte disk mirror data nvme1n1 --erase nvme1n1")
+        expect("a third half is refused", code == 1 and "has a mirror already" in output, output)
+        expect("the next start is good", (state := restart(machine)) == "running", state)
+        whole(machine, "with both")
+        shown = machine.check("baluarte status")
+        expect("the status says it", re.search(r"^Disk .*data \d+% free on two disks$", shown, re.MULTILINE), shown)
+
+        # Writes over the middle of one half, below the file system, as a bad disk would.
+        machine.check("baluarte disk close data")
+        part = "/dev/nvme1n1p1"
+        machine.check(f"dd if=/dev/urandom of={part} bs=1M seek=100 count=2500 conv=notrunc status=none && sync")
+        machine.check("baluarte disk open data")
+        right(machine, "with one half spoiled, every file reads right")
+        code, output = machine.run("baluarte disk check", 300)
+        expect("the monthly look mends it", code == 0, output)
+        shown = machine.run("btrfs scrub status /srv/data")[1]
+        expect("and there was something to mend", re.search(r"[Cc]orrected: +[1-9]", shown), shown)
+        shown = machine.check("baluarte status")
+        expect("the status says that a disk failed", "ONE OF ITS TWO DISKS FAILS" in shown, shown)
+        shown = machine.check("baluarte disk list")
+        expect("and the list which", "nvme1n1 gave errors" in shown, shown)
+        machine.check("baluarte disk check", 300)
+        whole(machine, "after a look without errors that is forgotten")
+        right(machine, "and the files are right")
+        stop(machine)
+
+    with Machine([(disk, "virtio"), (one, "nvme")]) as machine:
+        machine.ready()
+        shown = machine.check("baluarte disk list")
+        expect("with one disk missing the files are there", "ON ONE DISK OF TWO" in shown, shown)
+        right(machine, "all of them")
+        shown = machine.check("baluarte status")
+        expect("and it is said", "ONE OF ITS TWO DISKS FAILS" in shown, shown)
+        machine.check(more.format("alone"))
+        stop(machine)
+
+    with Machine([(disk, "virtio"), (two, "nvme")]) as machine:
+        machine.ready()
+        code, output = machine.run("baluarte disk open data")
+        expect("the half that is behind does not open alone", code == 1 and "lacks the newest" in output, output)
+        expect("and leaves no folder", machine.run("ls -d /srv/data")[0] != 0)
+        stop(machine)
+
+    with Machine([(disk, "virtio"), (one, "nvme")]) as machine:
+        machine.ready()
+        machine.check("baluarte disk close data")
+        plug(machine, "late", two)
+        comes(machine, "the other half comes back", "baluarte disk open data && mountpoint --quiet /srv/data")
+        whole(machine, "and gets what it missed")
+        right(machine, "every file is right")
+        well(machine, "and the machine is well")
+
+        machine.check("cd /srv/data && systemd-run --quiet --unit=user --working-directory=/srv/data sh -c "
+                      "'while sleep 0.2; do date > now || exit 1; done'")  # fmt: skip
+        machine.ask("device_del", id="late")
+        time.sleep(3)
+        machine.check(more.format("pulled"))
+        expect("pulled out while open, programs go on", machine.run("systemctl is-active user")[0] == 0)
+        right(machine, "with every file")
+        shown = machine.check("baluarte status")
+        expect("the status says it at once", "ONE OF ITS TWO DISKS FAILS" in shown, shown)
+        code, output = machine.run("systemctl status baluarte-disks-pulled.service")
+        expect("and what to do", "baluarte disk close data" in output, output)
+        machine.check("systemctl stop user; baluarte disk close data; baluarte disk open data")
+        plug(machine, "new", three)
+        comes(machine, "another disk is there", "ls /dev/sd?")
+        key = mirror(machine, machine.check("basename /dev/sd?"))
+        whole(machine, "and takes the place of the one that is gone")
+        right(machine, "with every file")
+        well(machine, "and the machine is well again")
+        stop(machine)
+
+    disk.unlink()
+    disk = written(image, folder)
+    with Machine([(disk, "virtio"), (three, "nvme"), (one, "nvme")]) as machine:
+        machine.ready()
+        machine.check(f"echo {key} > /run/key && baluarte disk adopt data --key /run/key")
+        whole(machine, "a new machine takes both with one key")
+        right(machine, "and every file is right")
+        expect("also after a restart", (state := restart(machine)) == "running", state)
+        whole(machine, "with both disks")
+        right(machine, "and every file")
+
+
+TESTS = {test.__name__: test for test in (outlives, halves)}
 if __name__ == "__main__":
     for wanted in sys.argv[3:] or TESTS:
         print(f"{wanted}: {TESTS[wanted].__doc__}", flush=True)

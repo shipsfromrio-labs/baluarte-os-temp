@@ -1,1 +1,2 @@
 enable baluarte-disks.service
+enable baluarte-disks-check.timer
