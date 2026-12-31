@@ -235,14 +235,14 @@ def halves(image, folder):
 
     with Machine([(disk, "virtio"), (one, "nvme")]) as machine:
         machine.ready()
-        machine.check("baluarte disk close data")
+        expect("open with one half", machine.run("mountpoint --quiet /srv/data")[0] == 0)
         plug(machine, "late", two)
-        comes(machine, "the other half comes back", "baluarte disk open data && mountpoint --quiet /srv/data")
+        comes(machine, "the other half joins by itself", "baluarte disk list | grep -E 'still copying|on both disks'")
         whole(machine, "and gets what it missed")
         right(machine, "every file is right")
         well(machine, "and the machine is well")
 
-        machine.check("cd /srv/data && systemd-run --quiet --unit=user --working-directory=/srv/data sh -c "
+        machine.check("systemd-run --quiet --unit=user --service-type=exec --working-directory=/srv/data sh -c "
                       "'while sleep 0.2; do date > now || exit 1; done'")  # fmt: skip
         machine.ask("device_del", id="late")
         time.sleep(3)

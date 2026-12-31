@@ -91,7 +91,7 @@ new key, which opens both on another machine. There is as much room as on the sm
 | --- | --- |
 | one disk is not there at a start | the folder is there with the other one, and `baluarte status` says so |
 | one is pulled out or breaks while it is open | programs go on, and `baluarte status` says so |
-| it is back | `baluarte disk close data`, `baluarte disk open data` or a restart. It gets what it missed |
+| it is back | it joins by itself and gets what it missed. While a program uses the folder that waits for `baluarte disk close data` and `open`, or a restart |
 | it is not coming back | put another one in, and `baluarte disk mirror data sdd` |
 | one gives back something other than what was written | the other has it right, and the wrong one is mended |
 

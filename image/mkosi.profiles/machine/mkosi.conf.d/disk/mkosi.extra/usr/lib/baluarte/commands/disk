@@ -398,15 +398,29 @@ do_list() {
   done
 }
 
+# Whether the folder is open with one half, and the other is plugged in now. Yes once for each pair of partitions: a
+# half that btrfs does not take would otherwise close and open the folder without end, since that wakes udev.
+came_late() {
+  local seen=/run/baluarte/disk-$name.late now
+  is_open && [ -e "$mine/$name/twin-is" ] && all_plugged_in && ! { works data && works twin; } || return 1
+  now="$(partition data) $(partition twin)"
+  [ "$now" != "$(cat "$seen" 2> /dev/null)" ] || return 1
+  echo "$now" > "$seen"
+}
+
 open_it() {
   if all_pulled; then
     # What still waits to be written is lost, as with any disk that is pulled out.
     ! is_open || umount --lazy "$place"
     detach || { echo "Something still holds the disk $name from before it was pulled out. Restart." >&2; return 1; }
+  elif came_late; then
+    # btrfs takes a half in when the folder is opened, and that can be done by itself while nobody uses it.
+    ! umount "$place" 2> /dev/null || detach 2> /dev/null || true
   fi
   ! is_open || return 0
   plugged_in || { echo "The disk $name is not plugged in, so /srv/$name is empty." >&2; return 1; }
   attach "$mine/$name/key" || { echo "The disk $name could not be opened." >&2; return 1; }
+  ! { works data && works twin; } || rm -f "/run/baluarte/disk-$name.late"
 }
 
 do_open() {
