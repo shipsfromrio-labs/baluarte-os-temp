@@ -12,6 +12,8 @@
 set -euo pipefail
 . /usr/lib/baluarte/disks
 work=/run/baluarte/install
+# Two copies of the system, the boot partition and some room for the state.
+needs=4000000000
 declare -A answers=()
 asks=yes
 
@@ -55,28 +57,13 @@ read_answers() {
   done < "$1"
 }
 
-# Why disk $1 cannot be the target. Says nothing when it can.
-unfit() {
-  case $1 in loop* | ram* | zram* | dm-* | md* | sr* | fd* | nbd*) echo "not a disk"; return ;; esac
-  [ -d "/sys/block/$1" ] || { echo "not a disk"; return; }
-  if [ "$1" = "$started" ]; then echo "this system started from it"
-  elif [ "$1" = "$(root_disk)" ]; then echo "this system is read from it"
-  elif [ "$(< "/sys/block/$1/ro")" = 1 ]; then echo "it cannot be written"
-  # Two copies of the system, the boot partition and some room for the state. The size is in pieces of 512 bytes.
-  elif [ "$(< "/sys/block/$1/size")" -lt $((4000000000 / 512)) ]; then echo "smaller than 4 GB"
-  elif lsblk --noheadings --output MOUNTPOINTS "/dev/$1" | grep -q '[^[:space:]]' ||
-    compgen -G "/sys/block/$1/holders/*" > /dev/null || compgen -G "/sys/block/$1/$1*/holders/*" > /dev/null; then
-    echo "in use"
-  fi
-}
-
 choose_disk() {
   local path name found=no
   if [ $asks = yes ]; then
     echo "Disks of this machine:"
     for path in /sys/block/*; do
       name=${path##*/}
-      why=$(unfit "$name")
+      why=$(unfit "$name" $needs)
       [ "$why" != "not a disk" ] || continue
       [ -n "$why" ] || found=yes
       printf '  %-10s %s%s\n' "$name" "$(lsblk --nodeps --noheadings --output SIZE,TRAN,MODEL "/dev/$name")" \
@@ -88,7 +75,7 @@ choose_disk() {
   [ -n "${answers[disk]}" ] || die "No disk was named."
   disk=$(realpath "/dev/${answers[disk]#/dev/}")
   disk=${disk##*/}
-  why=$(unfit "$disk")
+  why=$(unfit "$disk" $needs)
   [ -z "$why" ] || die "$disk: $why"
 }
 

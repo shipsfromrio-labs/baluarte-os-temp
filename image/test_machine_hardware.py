@@ -78,7 +78,10 @@ def look(machine, folder):
     expect("clock", abs(clock) < 5, f"{clock:+.0f} s from the host")
     chip = int(machine.check("cat /sys/class/rtc/rtc0/since_epoch")) - time.time()
     expect("clock on the board", abs(chip) < 5, f"{chip:+.0f} s from the host")
-    states = machine.run(f"systemctl is-active {' '.join(SERVICES)}")[1].split()
+    # The one for the console starts once more for each console that the kernel finds.
+    ask = f"systemctl is-active {' '.join(SERVICES)}"
+    wait = f"for i in $(seq 100); do {ask} | grep -qv '^active' || break; sleep 0.1; done; "
+    states = machine.run(wait + ask)[1].split()
     expect("services", states == ["active"] * len(SERVICES), dict(zip(SERVICES, states)))
     # A quarter of the screen or so turns light. A blinking cursor is far less than that.
     before = picture(machine, folder)

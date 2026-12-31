@@ -1,0 +1,3 @@
+# A disk for copies gets one as soon as it is plugged in.
+ACTION!="remove", SUBSYSTEM=="block", ENV{ID_PART_ENTRY_NAME}=="baluarte-copies", TAG+="systemd", \
+  ENV{SYSTEMD_WANTS}+="baluarte-backup.service"

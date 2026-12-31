@@ -10,6 +10,7 @@ A Linux system for a computer, a virtual machine or a cloud, on which people and
 | put it on a disk of the computer | `baluarte install` | [disk.md](disk.md) |
 | get in, and become administrator | `ssh`, `run0` | [login.md](login.md) |
 | bring programs of Debian, Ubuntu, Fedora, Arch, Alpine or Docker Hub | `baluarte box` | [programs.md](programs.md) |
+| keep copies of your files on another disk | `baluarte backup` | [backup.md](backup.md) |
 | let an agent work with those programs and nothing else of yours | `baluarte box agent` | [programs.md](programs.md) |
 | get the next version, or go back to the one before | `baluarte update`, `baluarte rollback` | [release.md](release.md) |
 | see how the machine is, and what ran on it | `baluarte status`, `baluarte history` | [watch.md](watch.md) |
@@ -30,8 +31,8 @@ Security, first:
 - There is no signature that the firmware of a computer you bought knows, so Secure Boot has to be off. Then somebody
   who has the whole computer, and not just its disk, can start another system on it and read the encrypted disk.
 - Updates are signed with a key that is only for the alphas. A later release brings the one that stays.
-- The system brings no microcode for the processor. On a computer with an old firmware some flaws of the processor stay
-  open: `baluarte status` names them. In a virtual machine this is up to the host.
+- The fixes for flaws of the processor, the microcode, are in the kernel, and no real processor has taken them from it
+  yet. `baluarte status` names the flaws that stay open. In a virtual machine this is up to the host.
 - Somebody who writes to the disk from another system can put an older version there: no counter in the TPM forbids it.
 - The kernel is shared with every box, as with all containers. A flaw in it is a way out.
 
