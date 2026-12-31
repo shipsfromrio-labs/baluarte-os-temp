@@ -19,6 +19,13 @@ def blocks():
     return re.findall(r"^```ini\n(.*?)^```$", PAGE.read_text(encoding="utf-8"), re.MULTILINE | re.DOTALL)
 
 
+def tab(machine, typed):
+    """What a terminal shows when bia types this and Tab. Then the line is said instead of done."""
+    keys = f"sleep 2; printf '{typed}\\t'; sleep 2; printf '\\001echo said \\005\\nexit\\n'; sleep 1"
+    return machine.run(f"({keys}) | setpriv --reuid=bia --regid=bia --init-groups env HOME=/home/bia TERM=vt100 "
+                       "script --quiet --command 'bash -i' /dev/null")[1]  # fmt: skip
+
+
 def tries(machine):
     expect("the machine starts", (state := machine.ready()) == "running", state)
     machine.check("useradd --create-home --groups wheel ana && useradd --create-home bia")
@@ -33,6 +40,17 @@ def tries(machine):
     expect("the disk has a size", re.search(r"\d+G ", said := machine.check("df -h /var")), said)
     expect("networkctl shows an address", "10.0.2.15" in (said := machine.check("sleep 5; networkctl status")), said)
 
+    # What Tab does, for somebody who is not root.
+    for typed, whole in {
+        "baluarte wi": "baluarte wifi",
+        "baluarte box sa": "baluarte box save",
+        "baluarte compose sh": "baluarte compose show",
+        "run0 baluarte wifi jo": "run0 baluarte wifi join",
+        "systemctl daemon-rel": "systemctl daemon-reload",
+    }.items():
+        said = tab(machine, typed)
+        expect(f"Tab completes `{typed}`", re.search(rf"^said {whole} *\r?$", said, re.MULTILINE), repr(said))
+
     service, timer = blocks()
     machine.check(f"cat > /etc/systemd/system/tidy.service <<'END'\n{service}END\n"
                   f"cat > /etc/systemd/system/tidy.timer <<'END'\n{timer}END\n"
@@ -43,8 +61,12 @@ def tries(machine):
                   "touch new && touch -d '40 days ago' old && chown ana: new old && systemctl start tidy")  # fmt: skip
     left = machine.check("ls /home/ana/downloads")
     expect("what it starts does its work", left == "new", left)
+    # systemd waits up to a minute more, to do several such things at once.
     machine.check("systemd-run --quiet --on-active=1s touch /run/later")
-    expect("something runs once, later", machine.run("sleep 4; [ -e /run/later ]")[0] == 0)
+    expect(
+        "something runs once, later",
+        machine.run("for i in $(seq 90); do [ ! -e /run/later ] || exit 0; sleep 1; done; exit 1")[0] == 0,
+    )
 
     expect("it starts again", (state := restart(machine)) == "running", state)
     said = machine.check(
