@@ -47,7 +47,7 @@ jobs:
           path: before
           run-id: ${{ env.KERNEL_RUN }}
           github-token: ${{ github.token }}
-      - run: tar --zstd --extract --file before/machine.tar.zst --wildcards kernel/out-machine "packages/*" && rm -r before
+      - run: tar --zstd --extract --file before/machine.tar.zst --wildcards kernel/out-machine "packages/*" && mkdir -p kernel/out-machine/licenses && rm -r before
       - run: image/build.sh
       - run: OUT=next VERSION=9999 image/build.sh
       - run: |
