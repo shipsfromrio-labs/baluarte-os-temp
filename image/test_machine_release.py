@@ -245,6 +245,12 @@ def main(image, update=None):
                 slots = machine.check(SLOTS)
                 check(name, code == wanted and words in said and slots == before, f"{code}, {said!r}, {slots}")
 
+            # A list or a file that somebody changed is worth a warning. One that is old, or not there, is not.
+            count = "journalctl --namespace=watch --sync; journalctl --namespace=watch --quiet --output=cat "
+            warned = machine.check(count + "BALUARTE_SIGNAL=update-refused | wc -l")
+            changed = sum(words.startswith(("not signed", "is not the file")) for *_, words in cases)
+            check("warns of the changed ones alone", warned == str(changed), f"{warned} warnings, {changed} changed")
+
             site.restore()
             code, said = machine.run("baluarte update --check")
             good = code == 0 and new in said and machine.check(SLOTS) == before
