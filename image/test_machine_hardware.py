@@ -32,6 +32,8 @@ SERVICES = ["systemd-timesyncd.service", "systemd-vconsole-setup.service", "fstr
 # A processor or two with nothing to do can run this while the test presses a key: every keyboard gets a listener.
 LISTEN = """for file in /dev/input/event*; do
   timeout 30 head -c 24 $file > /run/heard-${file##*/} 2> /dev/null & done; sleep 1"""
+# The cards that take a program from the disk: by cable, and for Wi-Fi.
+MAKERS = ["rtl_nic/", "iwlwifi-", "ath10k/", "mediatek/", "rtw88/", "rtw89/"]
 # Disks that nobody starts from here, each behind another controller. Its size in MiB says which one it is, and what
 # lies on it must arrive whole. A memory card has a size that is a power of two.
 OTHERS = {
@@ -97,9 +99,15 @@ def look(machine, folder):
     heard = machine.check("sleep 1; stat -c %s /run/heard-*").split()
     expect("a key", "24" in heard, f"bytes from each device: {heard}")
     expect("memory for later", "/dev/zram0" in machine.run("cat /proc/swaps")[1], "/dev/zram0")
-    files = machine.check("ls /usr/lib/firmware; ls /usr/lib/firmware/rtl_nic").split()
-    small = [file for file in files[1:] if file.endswith((".fw", ".bin"))]
-    expect("firmware", files[0] == "rtl_nic" and len(small) == len(files) - 1 > 30, f"{len(small)} files, {files[:3]}")
+    files = machine.check("find /usr/lib/firmware -type f -printf '%P\\n'").split()
+    count = {maker: sum(file.startswith(maker) for file in files) for maker in MAKERS}
+    expect("firmware", all(count.values()) and sum(count.values()) == len(files), f"{len(files)} files, {count}")
+    expect("none of it is packed", not (packed := [file for file in files if file.endswith((".zst", ".xz"))]), packed)
+    code, output = machine.run("baluarte wifi")
+    expect("no radio", code == 1 and "no card for Wi-Fi" in output, output)
+    machine.check("iw reg set BR")
+    found = machine.check("for i in $(seq 50); do iw reg get | grep '^country BR' && exit; sleep 0.1; done")
+    expect("the channels of each country", found.startswith("country BR"), found)
     aes = set(re.findall(r"^driver +: (\S*xts\S*)$", machine.check("cat /proc/crypto"), re.MULTILINE))
     expect("AES of the processor for disks", any(name.startswith("xts-aes-") for name in aes), sorted(aes))
 

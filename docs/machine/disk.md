@@ -110,12 +110,12 @@ On a computer with a TPM 2, the files that you keep are encrypted unless you say
 computer only. The disk alone, taken out, says nothing. Without a TPM they are not encrypted unless you ask for a
 password, which the console then wants at every start, as typed on a US keyboard.
 
-What this alpha does not protect from: **somebody who has the whole computer**. The key is bound to whether and how
-Secure Boot is on (register 7 of the TPM), and not to our system. While Secure Boot is off, as it is with this alpha,
-whoever starts another system on the same computer can open the disk. Choose `password` if that matters to you.
+The key is bound to whether and how Secure Boot is on (register 7 of the TPM). While it is off, as it is after an
+installation, **somebody who has the whole computer** can start another system on it and open the disk.
+`baluarte secure-boot on` closes that: [secure-boot.md](secure-boot.md). So does `password`.
 
-The recovery key opens the disk when the TPM does not: in another computer, or after somebody turned Secure Boot on or
-off or changed its keys, as some firmware updates do. Updates of Baluarte OS do not change that register. The console
+The recovery key opens the disk when the TPM does not: in another computer, or after somebody changed Secure Boot in the
+settings of the firmware, as some firmware updates do too. Updates of Baluarte OS do not change that register. The console
 then asks for the key at every start, until you bind the disk to the TPM as it is now:
 
 ```sh
@@ -146,6 +146,7 @@ you want to copy to others.
 - [Bottlerocket](https://github.com/bottlerocket-os/bottlerocket/blob/develop/SECURITY_FEATURES.md) keeps `/etc` in
   memory, and has settings instead. That is stricter, and a person who edits a file would lose it.
 - [Fedora CoreOS](https://docs.fedoraproject.org/en-US/fedora-coreos/storage/) also binds the disk to register 7.
-  [ParticleOS](https://github.com/systemd/particleos) binds it to signed measurements of the system, which would close
-  the gap above. That needs a signing key beside the build, and ours must not live in CI. It is what comes next.
+  [ParticleOS](https://github.com/systemd/particleos) binds it to signed measurements of the system. That needs a
+  signing key beside the build, and ours must not live in CI. With Secure Boot and a key of the machine we come to the
+  same for whoever starts another system.
 - systemd has an installer, `systemd-sysinstall`. It hands the answers over through an initrd, which we do not have.

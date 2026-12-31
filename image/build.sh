@@ -26,7 +26,7 @@ export VERSION=${VERSION:-${snapshot//\//.}} OUT=${OUT:-$folder} EDITION=$editio
 mkdir -p "$OUT" cache ../target
 run() {
   docker run --rm --privileged --cpus "${BUILD_CPUS:-4}" --volume "$PWD/..:/work" \
-    --env VERSION --env OUT --env EDITION --env KERNEL --env CARGO_HOME=/work/image/cache/cargo --workdir /work/image "$builder" "$@"
+    --env VERSION --env OUT --env EDITION --env KERNEL --env EXTRA --env CARGO_HOME=/work/image/cache/cargo --workdir /work/image "$builder" "$@"
 }
 [ -f "$kernel/vmlinuz" ] || run ../kernel/build.sh
 # Packages of ours, for a flaw that Arch has not fixed yet. It stops when Arch has the fix.

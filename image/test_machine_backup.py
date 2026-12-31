@@ -180,6 +180,9 @@ def full(image, folder):
         expect("and the rest is copied", "Copied, as" in output, output)
         code, output = machine.run("baluarte backup skip data && baluarte backup now", 600)
         expect("left out, all is well", code == 0 and "because you said so: /srv/data" in output, output)
+        before = len(listed(machine))
+        code, output = machine.run("for turn in 1 2 3; do baluarte backup now || exit; done", 600)
+        expect("three copies in a row are three", len(listed(machine)) == before + 3 and code == 0, output)
 
 
 def added(image, folder):

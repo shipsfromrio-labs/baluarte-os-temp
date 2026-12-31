@@ -1,0 +1,20 @@
+# Asks for an address in every network that baluarte-wifi@.service joins. 89-ethernet.network says why each line is as
+# it is.
+[Match]
+Type=wlan
+WLANInterfaceType=station
+
+[Network]
+DHCP=ipv4
+IPv6AcceptRA=yes
+LLDP=no
+
+[DHCPv4]
+ClientIdentifier=mac
+UseHostname=no
+# Where there is a cable too, everything goes through that. It has 1024.
+RouteMetric=2048
+
+[IPv6AcceptRA]
+UseRedirect=no
+RouteMetric=2048

@@ -11,6 +11,8 @@ if [ "${EDITION:-guest}" != guest ]; then
   out=$here/out-$EDITION
   ./microcode.sh /var/tmp/microcode /var/tmp/microcode.config "$out/licenses"
 fi
+# What only a test needs, such as radios that are not there: EXTRA=radio. Nobody gets a kernel with this.
+[ -z "${EXTRA:-}" ] || fragments+=("$here/$EXTRA.config")
 # Of two files that name the same option, the later one counts. So no edition takes back an option of security.
 fragments+=("$here/security.config")
 
@@ -52,6 +54,8 @@ make --silent -j "$(nproc)" bzImage
 cp arch/x86/boot/bzImage "$out/vmlinuz"
 cp .config "$out/config"
 make --silent kernelrelease > "$out/release"
+# The small programs that its drivers ask for, for the image. Each one names the newest version that it can use.
+tr '\0' '\n' < modules.builtin.modinfo | sed -n 's/^[^=]*\.firmware=//p' | sort -u > "$out/firmware"
 # Every file that the compiler read, for flaws.py. The tools of the build are not in the kernel.
 find . \( -path ./scripts -o -path ./tools \) -prune -o -name '.*.cmd' -exec cat {} + |
   grep -oE '[[:alnum:]_./-]+\.[chS]\b' | sed "s|^$source/||; s|^\./||" | sort -u > "$out/sources"

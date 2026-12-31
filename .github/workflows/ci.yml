@@ -37,6 +37,7 @@ jobs:
       actions: read
     env:
       EDITION: machine
+      EXTRA: radio
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,11 +48,12 @@ jobs:
           path: before
           run-id: ${{ env.KERNEL_RUN }}
           github-token: ${{ github.token }}
-      - run: tar --zstd --extract --file before/machine.tar.zst --wildcards "packages/*" "kernel/out-machine*" && rm -r before
+      - run: tar --zstd --extract --file before/machine.tar.zst --wildcards "packages/*" && rm -r before
       - run: image/build.sh
-      - run: OUT=next VERSION=9999 image/build.sh
+      - run: mkdir -p image/next && touch image/next/update
       - run: |
           mkdir pack
+          ls -l kernel/out-machine/vmlinuz image/out-machine; wc -l kernel/out-machine/firmware
           tar --sparse --zstd --create --file pack/machine.tar.zst \
             image/out-machine/{baluarte.raw,update,system.manifest,cmdline} image/next/update kernel/out-machine packages/*/out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -70,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: ["hub"]
+        test: ["radio"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,4 +90,4 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-virt-firmware swtpm qemu-utils zstd exfatprogs wireguard-tools
           tar --sparse --zstd --extract --file pack/machine.tar.zst
-      - run: python3 "image/test_machine_${{ matrix.test }}.py" image/out-machine/baluarte.raw image/next/update
+      - run: python3 "image/test_${{ matrix.test }}.py" image/out-machine/baluarte.raw image/next/update

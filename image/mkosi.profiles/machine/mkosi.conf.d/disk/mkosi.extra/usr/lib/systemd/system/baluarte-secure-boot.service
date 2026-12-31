@@ -1,0 +1,12 @@
+# `baluarte secure-boot` lets the disk open for one start whatever the TPM says of Secure Boot. This ends that.
+[Unit]
+Description=Bind the disk to Secure Boot as it is now
+ConditionPathExists=/var/lib/baluarte/secure-boot/restart
+RequiresMountsFor=/var/lib/baluarte
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/baluarte/commands/secure-boot settle
+
+[Install]
+WantedBy=multi-user.target

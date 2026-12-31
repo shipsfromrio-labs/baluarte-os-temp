@@ -216,6 +216,8 @@ prepare() {
         (umask 077 && printf '%s\n' "${answers[$name]%$'\n'}" > "$work/setup/lib/baluarte/setup/$name") ;;
     esac
   done
+  # And it is in the Wi-Fi that this one is in.
+  [ ! -d /var/lib/baluarte/wifi ] || cp -a /var/lib/baluarte/wifi "$work/setup/lib/baluarte/"
   (umask 077 && printf %s "${answers[disk-password]:-}" > "$work/key")
   state_image "$work/state" "$work/setup"
   state_definition "$(systemd-id128 --uuid new)" "${encrypt/#password/key-file}" "$work/state" \
@@ -223,7 +225,7 @@ prepare() {
 }
 
 partition() {
-  systemd-repart --definitions="$work/definitions" --key-file="$work/key" --seed=random "$@" \
+  systemd-repart --definitions="$work/definitions" --key-file="$work/key" --seed=random --tpm2-pcrlock= "$@" \
     "/dev/$disk" > "$work/log" 2>&1 || { cat "$work/log" >&2; return 1; }
 }
 
