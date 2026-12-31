@@ -37,6 +37,8 @@ struct Status {
     state: Option<&'static str>,
     secure_boot: Option<bool>,
     processor_open: Option<Vec<Flaw>>,
+    /// Flaws about which the kernel says that only the host knows.
+    processor_unknown: Option<Vec<String>>,
     virtual_machine: Option<bool>,
     firewall: Option<bool>,
     open_ports: Vec<String>,
@@ -81,6 +83,7 @@ fn look() -> Status {
     let release = fs::read_to_string("/etc/os-release").unwrap_or_default();
     let version = signs::version(&release).map(str::to_owned);
     let entries = version.as_deref().and_then(|version| Entries::read(version).ok());
+    let processor = processor();
     let as_root = fs::metadata("/proc/self").is_ok_and(|process| process.uid() == 0);
     Status {
         on_trial: entries.as_ref().map(|entries| entries.on_trial),
@@ -97,7 +100,10 @@ fn look() -> Status {
         state: fs::read_to_string("/proc/self/mountinfo").ok().and_then(|mounts| state(&mounts)),
         // Four bytes of attributes come first.
         secure_boot: fs::read(SECURE_BOOT).ok().and_then(|bytes| bytes.get(4).map(|on| *on == 1)),
-        processor_open: processor(),
+        processor_open: processor.as_ref().map(|files| files.iter().filter_map(flaw).collect()),
+        processor_unknown: processor.map(|files| {
+            files.into_iter().filter(|(_, text)| text.starts_with("Unknown")).map(|(name, _)| name).collect()
+        }),
         // It says "none" and fails on a machine of its own.
         virtual_machine: ask("systemd-detect-virt", &["--vm"]).map(|text| text.trim() != "none"),
         firewall: ask("systemctl", &["is-active", "firewall.service"]).map(|text| text.trim() == "active"),
@@ -182,19 +188,20 @@ fn to_install(status: &Status) -> Option<&str> {
     (numbers(found) > numbers(running)).then_some(found)
 }
 
-fn processor() -> Option<Vec<Flaw>> {
-    let mut open = Vec::new();
+/// The flaws of processors that the kernel knows, and what it says about each.
+fn processor() -> Option<Vec<(String, String)>> {
+    let mut files = Vec::new();
     for entry in fs::read_dir(PROCESSOR).ok()?.flatten() {
         let text = fs::read_to_string(entry.path()).unwrap_or_default();
-        open.extend(flaw(&entry.file_name().to_string_lossy(), &text));
+        files.push((entry.file_name().to_string_lossy().into_owned(), text));
     }
-    open.sort_by(|one, other| one.name.cmp(&other.name));
-    Some(open)
+    files.sort();
+    Some(files)
 }
 
 /// The kernel says `Not affected`, `Mitigation: ...` or `Vulnerable...`, and the last of them also about KVM alone. A
 /// mitigation can mention `SMT vulnerable` at its end, which is a warning and not an open flaw.
-fn flaw(name: &str, text: &str) -> Option<Flaw> {
+fn flaw((name, text): &(String, String)) -> Option<Flaw> {
     let text = text.trim();
     let open = text.strip_prefix("KVM: ").unwrap_or(text).starts_with("Vulnerable");
     open.then(|| Flaw { name: name.to_owned(), no_microcode: text.to_lowercase().contains("no microcode") })
@@ -264,6 +271,10 @@ fn advice(status: &Status) -> String {
 /// What to do about the processor. It stays on its own line: most machines have an open flaw for as long as they live.
 fn about_processor(status: &Status) -> String {
     let Some(open) = &status.processor_open else { return UNKNOWN.into() };
+    let unknown = status.processor_unknown.as_deref().unwrap_or_default();
+    if open.is_empty() && !unknown.is_empty() {
+        return format!("no flaw is open that this machine can see; only the host knows about {}", unknown.join(", "));
+    }
     if open.is_empty() {
         return "no known flaw is open".into();
     }
@@ -384,7 +395,7 @@ mod tests {
 
     #[test]
     fn only_an_open_flaw_of_the_processor_counts() {
-        let open = |text| flaw("mds", text).map(|flaw| flaw.no_microcode);
+        let open = |text: &str| flaw(&("mds".into(), text.into())).map(|flaw| flaw.no_microcode);
         assert_eq!(open("Not affected\n"), None);
         assert_eq!(open("Mitigation: Clear CPU buffers; SMT vulnerable\n"), None);
         assert_eq!(open("Vulnerable\n"), Some(false));
@@ -396,6 +407,8 @@ mod tests {
     fn the_processor_has_its_own_advice() {
         let mut status = Status { processor_open: Some(Vec::new()), as_root: true, ..Status::default() };
         assert_eq!(about_processor(&status), "no known flaw is open");
+        status.processor_unknown = Some(vec!["srbds".into()]);
+        assert!(about_processor(&status).ends_with("only the host knows about srbds"));
         status.processor_open = Some(vec![Flaw { name: "mds".into(), no_microcode: true }]);
         assert_eq!(about_processor(&status), "open: mds (no microcode); update the firmware of the board");
         status.virtual_machine = Some(true);
