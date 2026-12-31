@@ -224,7 +224,11 @@ do_now() {
   attach rw
   btrfs filesystem resize max $place > /dev/null
   disk=$(findmnt --noheadings --output UUID $place)
-  stamp=$(now_utc)
+  # A copy without much to copy takes less than a second, and the next one needs another name than this one.
+  until stamp=$(now_utc) && [ ! -e "$mine/snapshots/$stamp" ] &&
+    ! compgen -G "$place/$(own_name)*/$stamp" > /dev/null; do
+    sleep 0.2
+  done
   mapfile -t all < <(echo /var; added)
   for what in "${all[@]}"; do
     turn_to "$what"
@@ -315,7 +319,7 @@ do_restore() {
   [ ! -e "$top/arriving/$name" ] || drop "$top/arriving/$name"
   btrfs send --quiet "$place/$copy" | btrfs receive --quiet $top/arriving
   whole "$top/arriving/$name" || die "The copy did not come over completely. Nothing was changed."
-  copy=$top/restored-$(now_utc)
+  until copy=$top/restored-$(now_utc) && [ ! -e "$copy" ]; do sleep 0.2; done
   btrfs subvolume snapshot "$top/arriving/$name" "$copy" > /dev/null
   drop "$top/arriving/$name"
   # What is mounted as /var when nobody says which. This is the moment that counts.
