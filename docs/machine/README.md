@@ -35,8 +35,8 @@ Security, first:
 - Somebody who writes to the disk from another system can put an older version there: no counter in the TPM forbids it.
 - The kernel is shared with every box, as with all containers. A flaw in it is a way out.
 
-Hardware: it needs UEFI and a processor with x86-64-v3 (from Intel most since 2013, from AMD all since Ryzen). There is no Wi-Fi,
-sound, fast graphics or suspend, and no desktop. [hardware.md](hardware.md) has the list.
+Hardware: it needs UEFI and a processor with x86-64-v3 (from Intel most since 2013, from AMD all since Ryzen). There is
+no Wi-Fi, sound, fast graphics or suspend, and no desktop. [hardware.md](hardware.md) has the list.
 
 Programs: there are no images of Docker Hub, no windows and no GPU in a box, and no containers in it either.
 

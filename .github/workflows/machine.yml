@@ -44,10 +44,53 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: list-build
+          path: list
+          if-no-files-found: error
+          retention-days: 5
       - id: tests
         run: |
           cd image
           printf '%s\n' test_machine_*.py | jq -R . | jq -sc '"tests=\(.)"' -r >> "$GITHUB_OUTPUT"
+
+  # The same edition once more, on another machine: nothing is signed before two builders agree on every byte.
+  again:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      EDITION: machine
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: image/build.sh
+      - run: OUT=out-machine KERNEL=out-machine image/list.sh > list
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: list-again
+          path: list
+          if-no-files-found: error
+          retention-days: 5
+
+  same:
+    needs: [build, again]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: list-*
+          path: lists
+      - run: python3 bench/same.py lists/list-build/list lists/list-again/list
 
   try:
     needs: build
