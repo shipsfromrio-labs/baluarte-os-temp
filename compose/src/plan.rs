@@ -85,9 +85,9 @@ pub fn project(file: &Node, folder: &Path, variables: &mut Variables) -> Result<
         Node::Text(name) => variables.fill(name)?,
         _ => folder.file_name().unwrap_or_default().to_string_lossy().into_owned(),
     };
-    let letters =
-        given.to_lowercase().chars().filter(|letter| letter.is_ascii_alphanumeric() || "-_".contains(*letter));
-    let name: String = letters.collect::<String>().trim_start_matches(['-', '_']).to_owned();
+    let mut name = given.to_lowercase();
+    name.retain(|letter| letter.is_ascii_alphanumeric() || "-_".contains(letter));
+    let name = name.trim_start_matches(['-', '_']).to_owned();
     if name.is_empty() {
         return Err(format!("{given:?} is no name for a project; write name: at the top of the file"));
     }
@@ -145,6 +145,9 @@ pub fn make(file: &Node, folder: &Path, mut variables: Variables) -> Result<Plan
 
     let mut services = Vec::new();
     for (name, node) in entries(file.get("services"))? {
+        if name.is_empty() || !name.chars().all(|letter| letter.is_ascii_alphanumeric() || "-_.".contains(letter)) {
+            return Err(format!("{name:?} is no name for a service"));
+        }
         let service = reader.service(name, node).map_err(|error| format!("{name}: {error}"))?;
         services.extend(service);
     }
@@ -710,7 +713,14 @@ volumes:
             let error = plan(&format!("services: {{a: {{image: x, {options}}}}}")).unwrap_err();
             assert!(error.starts_with("a: ") && error.contains(wanted), "{options}: {error}");
         }
-        for file in ["", "a: 1", "services:", "services: {a: {}}", "services: {a: {image: x}}\nsecrets: {}"] {
+        for file in [
+            "",
+            "a: 1",
+            "services:",
+            "services: {a: {}}",
+            "services: {a b: {image: x}}",
+            "services: {a: {image: x}}\nsecrets: {}",
+        ] {
             assert!(plan(file).is_err(), "{file}");
         }
     }

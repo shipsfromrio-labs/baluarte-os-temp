@@ -861,7 +861,7 @@ do_limit() {
   while [ $# -gt 0 ]; do
     if [ "$1" = --memory ] && [[ ${2-} =~ ^[1-9][0-9]{0,5}[MG]$ ]]; then
       limits+="MemoryMax=$2"$'\nMemorySwapMax=0\n'
-    elif [ "$1" = --cpus ] && [[ ${2-} =~ ^([0-9]{1,4})([.]([0-9]{1,2}))?$ && $2 =~ [1-9] ]]; then
+    elif [ "$1" = --cpus ] && [[ ${2-} =~ [1-9] && $2 =~ ^([0-9]{1,4})([.]([0-9]{1,2}))?$ ]]; then
       part=${BASH_REMATCH[3]}00
       limits+="CPUQuota=$((10#${BASH_REMATCH[1]} * 100 + 10#${part:0:2}))%"$'\n'
     else
