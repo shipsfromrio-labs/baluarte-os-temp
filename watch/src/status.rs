@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::disks::{self, Disk};
 use crate::signs::{self, Entries};
+use crate::tell::{self, Whom};
 use crate::{firewall, history};
 
 const PROCESSOR: &str = "/sys/devices/system/cpu/vulnerabilities";
@@ -54,6 +55,8 @@ struct Status {
     open_ports: Vec<String>,
     sessions: Option<Vec<Session>>,
     signals: Option<Vec<Signal>>,
+    /// Whom `baluarte tell` tells, and why it does not work if it does not.
+    tells: Option<Whom>,
     as_root: bool,
     advice: String,
 }
@@ -141,6 +144,7 @@ fn look() -> Status {
         open_ports: firewall::open_ports(),
         sessions: sessions(),
         signals: if as_root { signals() } else { None },
+        tells: tell::whom(),
         version,
         as_root,
         advice: String::new(),
@@ -307,56 +311,99 @@ fn signals() -> Option<Vec<Signal>> {
     Some(signals)
 }
 
-/// The one thing to do next: first what stops the machine from doing its work, then what may be an attack, then what
-/// can wait.
+/// Something to do, or to know of.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Thing {
+    /// What it is about, and the same for as long as it is so. Empty for what only counts at the screen. What begins
+    /// with `once ` happened, and is never over.
+    pub key: String,
+    /// For somebody who is elsewhere. It names no file and nothing that a program could choose the words of.
+    pub fact: String,
+    pub todo: String,
+}
+
+/// What `baluarte tell` says to somebody outside.
+pub fn things_to_tell() -> Vec<Thing> {
+    let mut things = things(&look());
+    things.retain(|thing| !thing.key.is_empty());
+    things
+}
+
+/// The one thing to do next.
 fn advice(status: &Status) -> String {
-    if let Some(disk) = status.disks.iter().flatten().find(|disk| disk.failing) {
-        return format!("The disk {} says that it is failing. Copy what matters to another one now.", disk.name);
+    things(status).into_iter().next().map_or_else(|| "Nothing to do.".into(), |thing| thing.todo)
+}
+
+/// First what stops the machine from doing its work, then what may be an attack, then what can wait.
+fn things(status: &Status) -> Vec<Thing> {
+    let mut things = Vec::new();
+    let mut add = |key: String, fact: String, todo: String| things.push(Thing { key, fact, todo });
+    for disk in status.disks.iter().flatten().filter(|disk| disk.failing) {
+        let fact = format!("the disk {} says that it is failing", disk.name);
+        let todo = format!("The disk {} says that it is failing. Copy what matters to another one now.", disk.name);
+        add(format!("disk {}", disk.name), fact, todo);
     }
-    if let Some(Added { name, .. }) = status.added_disks.iter().find(|disk| disk.mirrored == Some(false)) {
-        return format!("One of the two disks of {name} does not work as it should: baluarte disk list");
+    for Added { name, .. } in status.added_disks.iter().filter(|disk| disk.mirrored == Some(false)) {
+        let fact = format!("one of the two disks of {name} does not work as it should");
+        let todo = format!("One of the two disks of {name} does not work as it should: baluarte disk list");
+        add(format!("half {name}"), fact, todo);
     }
-    if let Some([first, ..]) = status.failed_services.as_deref() {
-        return format!("Look at what failed: systemctl status {first}");
+    for service in status.failed_services.iter().flatten() {
+        let todo = format!("Look at what failed: systemctl status {service}");
+        add(format!("service {service}"), format!("{service} failed"), todo);
     }
     if status.firewall == Some(false) {
-        return "The firewall is off. Turn it on: systemctl restart firewall".into();
+        let todo = "The firewall is off. Turn it on: systemctl restart firewall";
+        add("firewall".into(), "the firewall is off".into(), todo.into());
     }
-    if let Some([.., last]) = status.signals.as_deref() {
+    for signal in status.signals.iter().flatten().rev() {
         let help =
-            signs::SIGNALS.iter().find(|(name, _)| *name == last.name).map_or("read the signals", |(_, help)| *help);
-        return format!("About {}: {help}.", last.name);
+            signs::SIGNALS.iter().find(|(name, _)| *name == signal.name).map_or("read the signals", |(_, help)| *help);
+        let fact = format!("signal {} at {}", signal.name, signal.time);
+        add(format!("once {fact}"), fact, format!("About {}: {help}.", signal.name));
     }
     if let Some(version) = &status.came_back {
-        return format!("Version {version} did not work here. Stay on this one until there is a newer one.");
+        let fact = format!("version {version} did not work here, and the one before came back");
+        let todo = format!("Version {version} did not work here. Stay on this one until there is a newer one.");
+        add(format!("once back {version}"), fact, todo);
     }
-    if status.disk_free_percent.is_some_and(|free| free < 10) {
-        return "Make room on the disk. What fills it: du --one-file-system --max-depth=2 --human-readable /var".into();
+    if let Some(free @ ..10) = status.disk_free_percent {
+        let todo = "Make room on the disk. What fills it: du --one-file-system --max-depth=2 --human-readable /var";
+        add("room".into(), format!("the disk is {}% full", 100 - free), todo.into());
     }
-    if let Some(Added { name, .. }) =
-        status.added_disks.iter().find(|disk| disk.free_percent.is_some_and(|free| free < 10))
-    {
-        return format!("Make room on the disk {name}. What fills it: du --max-depth=2 --human-readable /srv/{name}");
+    for Added { name, free_percent, .. } in &status.added_disks {
+        if let Some(free @ ..10) = free_percent {
+            let todo =
+                format!("Make room on the disk {name}. What fills it: du --max-depth=2 --human-readable /srv/{name}");
+            add(format!("room {name}"), format!("the disk {name} is {}% full", 100 - free), todo);
+        }
     }
     if status.clock_right == Some(false) {
-        return "The clock was not set by the network. Look at the network: networkctl".into();
+        let todo = "The clock was not set by the network. Look at the network: networkctl";
+        add("clock".into(), "the clock is not set by the network".into(), todo.into());
+    }
+    if let Some(Whom { place, fails: Some(why) }) = &status.tells {
+        add(String::new(), String::new(), format!("{place} hears nothing of this machine: {why}. baluarte tell try"));
     }
     if let Some(version) = &status.waiting {
-        return format!("Restart to use version {version}: systemctl reboot");
+        add(String::new(), String::new(), format!("Restart to use version {version}: systemctl reboot"));
     }
     if let Some(version) = to_install(status) {
-        return format!("Version {version} is there to install: baluarte update");
+        let todo = format!("Version {version} is there to install: baluarte update");
+        add(format!("once new {version}"), format!("version {version} is there to install"), todo);
     }
     if let Some(days @ 15..) = status.copied_days_ago {
-        return format!("The last copy of your files is {days} days old. Plug in the disk for copies.");
+        let todo = format!("The last copy of your files is {days} days old. Plug in the disk for copies.");
+        add("copies".into(), format!("the last copy of the files is {days} days old"), todo);
     }
     if !status.as_root {
-        return "Ask again as root to see all of it: run0 baluarte status".into();
+        add(String::new(), String::new(), "Ask again as root to see all of it: run0 baluarte status".into());
     }
     if status.state == Some("in memory") {
-        return "Nothing you save here outlives a restart. Install the system on a disk: baluarte install".into();
+        let todo = "Nothing you save here outlives a restart. Install the system on a disk: baluarte install";
+        add(String::new(), String::new(), todo.into());
     }
-    "Nothing to do.".into()
+    things
 }
 
 /// What to do about the processor. It stays on its own line: most machines have an open flaw for as long as they live.
@@ -455,6 +502,12 @@ fn screen(status: &Status) -> String {
         Some(signals) => format!("{} in 24 hours", signals.len()),
         None => UNKNOWN.into(),
     };
+    let tells = match &status.tells {
+        Some(Whom { place, fails: None }) => place.clone(),
+        Some(Whom { place, .. }) => format!("{place}, WHICH IT CANNOT REACH"),
+        None if status.as_root => "nobody but you; to tell somebody elsewhere: baluarte tell".into(),
+        None => UNKNOWN.into(),
+    };
     let heat = status.hottest_celsius.map(|degrees| format!("{degrees} C"));
     let rows = [
         ("Version", version),
@@ -472,6 +525,7 @@ fn screen(status: &Status) -> String {
         ("Firewall", firewall),
         ("Logged in", sessions),
         ("Signals", signals),
+        ("Tells", tells),
     ];
     let mut lines: Vec<String> = rows.iter().map(|(name, value)| format!("{name:<13} {value}")).collect();
     let signals = status.signals.as_deref().unwrap_or_default();
@@ -646,6 +700,22 @@ mod tests {
         assert!(advice(&status).contains("firewall"));
         status.failed_services = Some(vec!["a.service".into()]);
         assert_eq!(advice(&status), "Look at what failed: systemctl status a.service");
+        // Whoever is elsewhere hears of all but the restart, and of a signal without its text.
+        let told: Vec<_> = things(&status).into_iter().filter(|thing| !thing.key.is_empty()).collect();
+        assert_eq!(told.len(), 4);
+        assert_eq!(told[0].key, "service a.service");
+        assert_eq!(told[2].key, "once signal ssh-key-added at 2026-12-30T20:53:41-03:00");
+    }
+
+    #[test]
+    fn it_is_said_when_nobody_hears_the_machine() {
+        let mut status = Status { as_root: true, ..Status::default() };
+        assert!(screen(&status).contains("Tells         nobody but you"));
+        status.tells = Some(Whom { place: "ntfy.sh".into(), fails: None });
+        assert!(screen(&status).contains("Tells         ntfy.sh\n"));
+        status.tells = Some(Whom { place: "ntfy.sh".into(), fails: Some("curl: (6) no such name".into()) });
+        assert!(screen(&status).contains("Tells         ntfy.sh, WHICH IT CANNOT REACH\n"));
+        assert_eq!(advice(&status), "ntfy.sh hears nothing of this machine: curl: (6) no such name. baluarte tell try");
     }
 
     #[test]

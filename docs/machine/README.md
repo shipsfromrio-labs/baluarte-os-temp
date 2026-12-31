@@ -20,6 +20,7 @@ A Linux system for a computer, a virtual machine or a cloud, on which people and
 | give a box a newer system, and keep its data | `baluarte box renew` | [programs.md](programs.md) |
 | get the next version, or go back to the one before | `baluarte update`, `baluarte rollback` | [release.md](release.md) |
 | see how the machine is, and what ran on it | `baluarte status`, `baluarte history` | [watch.md](watch.md) |
+| hear of it elsewhere when something goes wrong | `baluarte tell` | [watch.md](watch.md#somebody-elsewhere) |
 
 ## What is different here
 

@@ -1,0 +1,7 @@
+[Unit]
+Description=Tell somebody elsewhere what is new on this machine
+ConditionPathExists=/etc/baluarte/tell
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/baluarte/commands/tell --timer

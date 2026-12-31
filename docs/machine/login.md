@@ -5,9 +5,12 @@ who gets it. There are three ways to answer, and the first one that gives a user
 
 ## At the console
 
-On a machine without a user, the screen and the serial line ask for a user name, a password and an SSH key. The key is
-one line, like `ssh-ed25519 AAAA...`. Leave it empty, and SSH stays off. Whoever sits at the console of a machine
-without a user gets it, so do not leave one standing around.
+On a machine without a user, the screen and the serial line ask for the keyboard, a user name, a password and an SSH
+key. For the keyboard a part of its name is enough to see those that there are, and it counts from the next question
+on. The key is one line, like `ssh-ed25519 AAAA...`. Leave it empty, and SSH stays off. Whoever sits at the console of a
+machine without a user gets it, so do not leave one standing around.
+
+Another keyboard later: put `KEYMAP=de` into `/etc/vconsole.conf`, and `run0 systemctl restart systemd-vconsole-setup`.
 
 `baluarte install` asks before it writes the disk, and then the new system asks nothing.
 

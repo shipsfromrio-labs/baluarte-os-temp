@@ -1,0 +1,10 @@
+[Unit]
+Description=Look every five minutes whether somebody has to be told
+
+[Timer]
+# By then the clock is set and the services have started.
+OnBootSec=3min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

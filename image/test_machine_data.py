@@ -158,7 +158,10 @@ def mirror(machine, disk):
     code, output = machine.run(f"baluarte disk mirror data {disk} --erase {disk}", 300)
     key = re.search(r"^recovery-key=(\S+)$", output, re.MULTILINE)
     expect(f"{disk} becomes half of a mirror, and shows a key", code == 0 and bool(key), output)
-    return key[1] if key else ""
+    # All that follows needs it, and would wait for hours.
+    if code or not key:
+        sys.exit(1)
+    return key[1]
 
 
 def halves(image, folder):

@@ -60,6 +60,8 @@ disks_of() {
   for half in data twin; do
     part=$(partition $half)
     [ -z "$part" ] || all+=+$(disk_of "$part")
+    # A mirror that never came to be left a half behind that is none.
+    [ -z "$all" ] || [ ! -s "$mine/$name/key" ] || [ -e "$mine/$name/twin-is" ] || break
   done
   echo "${all#+}"
 }
@@ -253,8 +255,8 @@ do_mirror() {
   done
   part=$(partition "$half")
   # One key for people opens both. The one from before still opens the half that was there.
-  cryptsetup luksAddKey --batch-mode --key-file "$mine/$name/key" "/dev/$(partition "$other")" \
-    <(printf %s "$shown") || die "The other half did not take the new key. Nothing was mirrored."
+  NEWPASSWORD=$shown SYSTEMD_LOG_LEVEL=warning systemd-cryptenroll --unlock-key-file="$mine/$name/key" --password \
+    "/dev/$(partition "$other")" > /dev/null || die "The other half did not take the new key. Nothing was mirrored."
   SYSTEMD_LOG_LEVEL=warning systemd-cryptsetup attach "$(mapper "$half")" "/dev/$part" "$mine/$name/key" \
     headless=yes || die "$disk could not be opened."
   write_behind "$half" new
