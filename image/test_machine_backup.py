@@ -71,7 +71,8 @@ def comes_back(image, folder):
         expect("another word erases nothing", code == 1 and "Nothing was changed" in output, output)
         machine.check("sync")
         expect("nothing was written so far", not start_of(copies).strip(b"\0"))
-        machine.check(f"echo {secret} > /home/kept; echo nave > /etc/hostname; head -c 300M /dev/urandom > /srv/much; "
+        # The second one never changes. Blocks of the first one are free later, and the system can write over them.
+        machine.check(f"echo {secret} | tee /home/kept > /home/stays; echo nave > /etc/hostname; head -c 300M /dev/urandom > /srv/much; "
                       "echo mine > /srv/mine; chown 1234:4321 /srv/mine; chmod 640 /srv/mine; "
                       "setfattr -n user.note -v text /srv/mine 2> /dev/null; sync")  # fmt: skip
         key = prepare(machine)

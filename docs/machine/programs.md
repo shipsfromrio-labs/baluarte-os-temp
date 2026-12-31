@@ -44,9 +44,10 @@ run0 baluarte box publish web 8080:80   # port 8080 of the machine leads to port
 run0 baluarte box service web           # runs what the image says, whenever the machine is on
 ```
 
-Any registry works: `ghcr.io/...`, `quay.io/...`. The name of the registry has to be there, and `latest` is what you get without a version. A name can move to another image, so `create` tells you the
-digest: `--from docker.io/nginx@sha256:...` is the same one for ever. Every part has to have the SHA-256 that the list
-of the image names.
+Any registry works: `ghcr.io/...`, `quay.io/...`. The name of the registry has to be there, and `latest` is what you get
+without a version. A name can move to another image, so `create` tells you the digest:
+`--from docker.io/nginx@sha256:...` is the same one for ever. Every part has to have the SHA-256 that the list of the
+image names.
 
 For images that are not for everybody, `run0 baluarte box login ghcr.io` asks for your user and password, and keeps them
 if the registry takes them. Better than your password is a token that can only read images. A script writes the two in
@@ -70,9 +71,46 @@ No box reaches another one until you say so. Variables and ways stay through `re
 variable, outside and in the box, but every program of the box finds it. A database takes the first password that it
 sees and keeps it with its data: another one later goes the way of that database.
 
-It is a box like the others, and what you change in it stays. Its program runs as the user that the image names. It
-cannot have more rights than any box, so an image that wants them, like one that runs
-Docker, does not work.
+Most programs come with a file that says all this. The next part is about those.
+
+An image makes a box like the others, and what you change in it stays. Its program runs as the user that the image
+names. It cannot have more rights than any box, so an image that wants them, like one that runs Docker, does not work.
+
+## A compose.yaml
+
+Many programs come with a `compose.yaml`, which describes them and what they need for Docker Compose. Put it in a
+folder of its own, with a file `.env` if it wants one, and:
+
+```
+cd ~/blog
+baluarte compose show                   # what `up` would do, as the commands of this page, and what will be different
+run0 baluarte compose up                # makes the boxes and starts them, and again whenever the machine starts
+run0 baluarte compose down              # deletes the boxes; the volumes stay, unless you add --volumes
+```
+
+After a change in the file, `up` again changes the boxes that it is about and leaves the others alone. Each service is a
+box with its name, so `baluarte box list`, `box enter`, `box renew` and `box auto` work as with any other. Services
+that share a network in the file reach each other under their names, and no box from elsewhere reaches them.
+
+- **Volumes** are folders in `/var/lib/baluarte/volume`, in the copies of `baluarte backup` as everything there.
+  `run0 baluarte box volumes` lists them. A new one starts with what the image has at that place.
+- **A folder next to the file** that is empty or not there yet, like `./data:/data`, becomes a volume too. Programs in
+  a box write as many users, which a folder of yours cannot tell apart. One that has files stays your folder.
+- **A file or a folder with `:ro`** comes in as it is, and the box cannot change it.
+- **A port of 127.0.0.1** stays closed. From the machine ask the address of the box, as with any service.
+
+What a box cannot be is an error, and nothing is done: `privileged`, `devices`, the socket of Docker, the network of the
+machine, `build`. What it does without, like `healthcheck`, `show` and `up` say in one line each. Nothing is left out in
+silence, and a word that this does not know is an error too.
+
+The same without a file, for a box of your own:
+
+```
+run0 baluarte box volume db files /data                 # and for another box too, if you want: --read-only
+run0 baluarte box share web ~/blog/conf --as /etc/nginx/conf.d --read-only
+run0 baluarte box reach web db                          # every port of it, and `box alias db store` is another name
+run0 baluarte box service web --user 1000 --arguments -- --verbose
+```
 
 ## A newer system for a box
 
@@ -168,7 +206,8 @@ file of a system works too: `create NAME --from URL --sha256 SUM`.
 
 ## What does not work yet
 
-- Files like `compose.yaml`, which describe several boxes at once.
+- In a `compose.yaml`: `build`, `secrets`, `configs`, `extends`, several files at once, and more than one box for a
+  service. `depends_on` does not wait: a program whose database is not there yet ends, and starts again.
 - Programs with windows, sound and the graphics card: a box has none of these.
 - Containers in a box, and the sandbox of Chrome, Flatpak and Bazel: they make user namespaces, which a box refuses.
 - `sudo`, `su` and `ping` as a user inside: no program in a box gets more rights than who started it. You are root
