@@ -14,7 +14,7 @@ Type=exec
 # out a credential without anything in it.
 LoadCredential=networks:/var/lib/baluarte/wifi/networks
 SetCredential=networks:\n
-ExecStartPre=+-/usr/lib/baluarte/radio country
+ExecStartPre=+-/usr/lib/baluarte/radio ready %i
 ExecStart=/usr/bin/wpa_supplicant -i %i -D nl80211 -c /usr/lib/baluarte/wifi.conf -I ${CREDENTIALS_DIRECTORY}/networks
 Restart=on-failure
 RestartSec=2
