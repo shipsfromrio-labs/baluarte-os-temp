@@ -52,7 +52,7 @@ TRACKER = "https://security-tracker.debian.org/tracker/data/json"
 KERNELS = "https://www.kernel.org/releases.json"
 ARCHIVE = "https://snapshot.debian.org/mr/package"
 INDEX = "https://snapshot.debian.org/archive/debian/{day}T000000Z/dists/{release}/main/binary-amd64/Packages.xz"
-CHANGES = "https://metadata.ftp-master.debian.org/changelogs/main/{folder}/{source}/unstable_changelog"
+CHANGES = "https://metadata.ftp-master.debian.org/changelogs/{area}/{folder}/{source}/unstable_changelog"
 ARCH = "https://archive.archlinux.org/packages/{letter}/{package}/"
 PACKAGING = "https://gitlab.archlinux.org/api/v4/projects/archlinux%2Fpackaging%2Fpackages%2F{name}/repository/compare"
 FLAW = re.compile(r"CVE-\d+-\d+")
@@ -193,7 +193,8 @@ def keep_late(findings, packages, names, ask, read):
         source = names["debian"].get(package, package)
         if source not in known:
             folder = source[:4] if source.startswith("lib") else source[0]
-            known[source] = changes(read(CHANGES.format(folder=folder, source=source)))
+            area = names.get("area", {}).get(source, "main")
+            known[source] = changes(read(CHANGES.format(area=area, folder=folder, source=source)))
         index = read(ARCH.format(letter=package[0], package=urllib.parse.quote(package)))
         since = came_out(package, packages[package], index) - EARLY
         young = {fixed for fixed in (text.split(", ")[1] for text in found["late"])

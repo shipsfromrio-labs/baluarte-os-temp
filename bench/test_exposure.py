@@ -130,6 +130,13 @@ Version: 5.3-2
             with self.assertRaises(exposure.Unknown):
                 exposure.keep_late(findings, packages, NAMES, archive, lambda url, two=texts: two["archlinux" in url])
 
+    def test_a_changelog_is_asked_for_in_the_part_of_the_archive_that_has_it(self):
+        for area, more in [("main", {}), ("non-free-firmware", {"area": {"wifi": "non-free-firmware"}})]:
+            read = mock.Mock(side_effect=exposure.Unknown)
+            with self.assertRaises(exposure.Unknown):
+                exposure.keep_late({"wifi": {"late": ["CVE-1, 1-2"]}}, {"wifi": "2-1"}, NAMES | more, None, read)
+            self.assertIn(f"/changelogs/{area}/w/wifi/", read.call_args.args[0])
+
     def test_no_answer_is_never_a_good_answer(self):
         with self.assertRaises(exposure.Unknown):
             exposure.scan({"xz": "5.8.5-1"}, {}, NAMES)
