@@ -95,7 +95,8 @@ that share a network in the file reach each other under their names, and no box 
 - **Volumes** are folders in `/var/lib/baluarte/volume`, in the copies of `baluarte backup` as everything there.
   `run0 baluarte box volumes` lists them. A new one starts with what the image has at that place.
 - **A folder next to the file** that is empty or not there yet, like `./data:/data`, becomes a volume too. Programs in
-  a box write as many users, which a folder of yours cannot tell apart. One that has files stays your folder.
+  a box write as many users, which a folder of yours cannot tell apart. One that has files stays your folder, and the
+  box only reads it if it belongs to root.
 - **A file or a folder with `:ro`** comes in as it is, and the box cannot change it.
 - **A port of 127.0.0.1** stays closed. From the machine ask the address of the box, as with any service.
 

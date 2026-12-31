@@ -2,6 +2,7 @@
 //! or does not need, is a note. Nothing is left out in silence.
 
 use std::collections::BTreeSet;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 
 use crate::text::{self, Variables};
@@ -148,7 +149,12 @@ pub fn make(file: &Node, folder: &Path, mut variables: Variables) -> Result<Plan
         if name.is_empty() || !name.chars().all(|letter| letter.is_ascii_alphanumeric() || "-_.".contains(letter)) {
             return Err(format!("{name:?} is no name for a service"));
         }
-        let service = reader.service(name, node).map_err(|error| format!("{name}: {error}"))?;
+        let service = reader.service(name, node).map_err(|error| {
+            // An empty variable is often what makes the rest wrong.
+            let missing = reader.variables.missing.join(", ");
+            let more = if missing.is_empty() { String::new() } else { format!(" (not set, and so empty: {missing})") };
+            format!("{name}: {error}{more}")
+        })?;
         services.extend(service);
     }
     if services.is_empty() {
@@ -496,11 +502,15 @@ impl Reader<'_> {
             service.volumes.push((name, target, false));
             return Ok(());
         }
-        self.notes.push(format!(
-            "{}: {source} has files, so it stays your folder. Only root of the box can write there",
-            service.name
-        ));
-        service.shares.push((path, target, false));
+        // Root of the box writes in a folder as its owner, and that is never root of the machine.
+        let of_root = path.metadata().is_ok_and(|folder| folder.is_file() || folder.uid() == 0);
+        let what = if of_root {
+            "belongs to root or is a file, so the box can only read it"
+        } else {
+            "has files, so it stays your folder. Only root of the box can write there"
+        };
+        self.notes.push(format!("{}: {source} {what}", service.name));
+        service.shares.push((path, target, of_root));
         Ok(())
     }
 
@@ -702,6 +712,7 @@ volumes:
             ("volumes: [\"./a:/\"]", "no folder in a box"),
             ("security_opt: [\"seccomp:unconfined\"]", "as closed as it is"),
             ("ports: [80]", "8080:80"),
+            ("volumes: [\"${PLACE}:/data\"]", "(not set, and so empty: PLACE)"),
             ("ports: [\"1-3:1-2\"]", "as many ports"),
             ("ports: [\"0:80\"]", "no port"),
             ("depends_on: [z]", "which is not in this file"),

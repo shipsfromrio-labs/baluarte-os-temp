@@ -1,45 +1,45 @@
-"""Real registries: Docker Hub and GitHub. For the bench only. The steps are those of docs/machine/programs.md."""
+"""Files for Docker Compose as their projects publish them, with real registries. For the bench only."""
 import subprocess, sys, tempfile, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from machine import Machine
 
-BOX = "baluarte box"
-STEPS = f"""{BOX} create db --from docker.io/postgres:18
-echo made-up | {BOX} set db POSTGRES_PASSWORD
-{BOX} service db
-{BOX} create app --from docker.io/postgres:18-alpine
-{BOX} set app PGPASSWORD=made-up
-{BOX} reach app db:5432
-for i in $(seq 40); do {BOX} run app -- psql -h db -U postgres -c 'create table t (a int); insert into t values (42)' && break; sleep 1; done
-{BOX} create web --from docker.io/nginx:1.28
-{BOX} publish web 8080:80
-{BOX} service web
-for i in $(seq 40); do curl -sI http://10.213.3.2/ | head -2 && break; sleep .5; done
-{BOX} auto web
-{BOX} auto db
-systemctl start baluarte-box-renew.service; journalctl -b -u baluarte-box-renew --no-pager --output=cat
-{BOX} renew web --from docker.io/nginx:1.29
-curl -sI http://10.213.3.2/ | head -2
-{BOX} renew db --from docker.io/postgres:18-alpine
-for i in $(seq 40); do {BOX} run app -- psql -h db -U postgres -c 'select * from t' && break; sleep 1; done
-{BOX} renew db --from docker.io/postgres:17
-for i in $(seq 40); do {BOX} run app -- psql -h db -U postgres -c 'select a, version() from t' && break; sleep 1; done
-printf 'nobody\\nmade-up\\n' | {BOX} login docker.io
-printf 'nobody\\nmade-up\\n' | {BOX} login ghcr.io
-printf 'nobody\\nmade-up\\n' | {BOX} login quay.io
-{BOX} list
-systemctl --failed --no-legend; systemctl is-system-running
-df -h /var; free -m"""
+RAW = "https://raw.githubusercontent.com"
+AWESOME = f"{RAW}/docker/awesome-compose/master"
+NGINX = f"{AWESOME}/prometheus-grafana"
+
+
+def project(name, url, port, wanted, more=""):
+    """Gets the file, starts what it describes, asks the program at its port, and shows what the boxes said if not."""
+    return f"""mkdir -p /srv/{name}; cd /srv/{name}; curl -fsSL -o compose.yaml {url}; {more or 'true'}
+cd /srv/{name} && baluarte compose show
+cd /srv/{name} && baluarte compose up
+baluarte box list; baluarte box volumes
+ip=10.213.$(cat $(grep -l '^tcp:{port}:' /var/lib/baluarte/box/*/ports | head -n 1 | xargs dirname)/number).2; inside=$(sed -n 's/^tcp:{port}://p' /var/lib/baluarte/box/*/ports | head -n 1); for i in $(seq 90); do curl -sL --max-time 20 http://$ip:$inside/ | grep -o -m 1 '{wanted}' && break; sleep 2; done || true; echo "{name}: $i tries"; [ $i -lt 90 ] || journalctl -b -u 'baluarte-box@*' --no-pager --output=short | tail -n 80
+cd /srv/{name} && baluarte compose up
+cd /srv/{name} && baluarte compose down --volumes --yes; baluarte box list; baluarte box volumes; df -h /var | tail -n 1"""
+
+
+STEPS = "\n".join([
+    project("miniflux", f"{RAW}/miniflux/v2/main/contrib/docker-compose/basic.yml", 80, "Miniflux"),
+    project("gitea", f"{AWESOME}/gitea-postgres/compose.yaml", 3000, "Gitea"),
+    project("wordpress", f"{AWESOME}/wordpress-mysql/compose.yaml", 80, "WordPress"),
+    project("nextcloud", f"{AWESOME}/nextcloud-redis-mariadb/compose.yaml", 80, "Nextcloud"),
+    project("metrics", f"{NGINX}/compose.yaml", 9090, "Prometheus",
+            f"mkdir -p prometheus grafana; curl -fsSL -o prometheus/prometheus.yml {NGINX}/prometheus/prometheus.yml; "
+            f"curl -fsSL -o grafana/datasource.yml {NGINX}/grafana/datasource.yml"),
+    "systemctl --failed --no-legend; systemctl is-system-running",
+])
 
 with tempfile.TemporaryDirectory() as folder:
     disk = Path(folder) / "disk.raw"
     subprocess.run(["cp", "--sparse=always", sys.argv[1], disk], check=True)
     with disk.open("r+b") as file:
-        file.truncate(16 << 30)
-    with Machine([(disk, "virtio")], network=True, memory=4096) as machine:
+        file.truncate(24 << 30)
+    with Machine([(disk, "virtio")], network=True, memory=6144) as machine:
         print(machine.ready())
         machine.check("until grep -q $'\\t00000000\\t' /proc/net/route; do sleep 0.1; done; sleep 2")
         for step in STEPS.splitlines():
             start = time.monotonic()
-            print("\n$", step, "\n", *machine.run(step, 900), f"  {time.monotonic() - start:.0f} s", flush=True)
+            code, output = machine.run(step, 900)
+            print("\n$", step[:200], "\n", code, output, f"\n  {time.monotonic() - start:.0f} s", flush=True)
