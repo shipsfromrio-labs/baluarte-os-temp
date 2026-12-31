@@ -145,6 +145,26 @@ want the next great version of a database: name the version as far as you trust 
 For a box of Debian or another distribution `renew` starts again from the list of this system, without the packages that
 you installed. Update such a box from inside instead.
 
+## Back to an earlier moment, and a box to break
+
+```
+run0 baluarte box save dev before-upgrade
+run0 baluarte box back dev before-upgrade     # all that is in it is as it was, as often as you want
+run0 baluarte box copy dev try                # another box with the same in it, for somebody who may break it
+```
+
+`save` stops the box for the copy, and starts its service again. On btrfs, which is what an installed
+machine has, the copy takes only the space of what changes later. The volumes that no other box has are in it. Folders
+that you share are not: they are yours, and not of the box. Neither are ports, limits and shares, so `back` leaves them
+as they are.
+
+What a box is now is gone after `back`. If you may want it, `save` it first under another word. `baluarte box list` has
+the moments, `save dev before-upgrade --off` forgets one, and `remove` all of them. They are on the same disk, so a
+[copy on another one](backup.md) is still worth having.
+
+A copy starts with no share, port, variable or service, so nothing secret goes along except for what is in its files.
+With it several agents can each be root in a box of their own, and install what they want.
+
 ## A service in a box
 
 `run0 baluarte box service web -- nginx -g 'daemon off;'` runs that whenever the machine is on. It has to stay in the
