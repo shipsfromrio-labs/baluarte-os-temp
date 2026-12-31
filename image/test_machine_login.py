@@ -159,6 +159,7 @@ def first_console(image, folder, key, public):
 
         console.send("ana\n")
         console.wait("Password: ")
+        time.sleep(1)
         console.send(f"{GOOD}\n")
         time.sleep(2)
         console.send("echo I am $(id -un)\n")
@@ -167,6 +168,9 @@ def first_console(image, folder, key, public):
         for _ in range(2):
             console.send(f"{ROOT}\n")
             console.wait("Password: ")
+            # polkit asks first, and then throws away what was typed until it had turned the echo off. No person is that
+            # fast.
+            time.sleep(1)
             console.send(f"{GOOD}\n")
             console.wait(r"I am 0\b")
             # Until run0 ends, what is typed goes to the program that it runs.
