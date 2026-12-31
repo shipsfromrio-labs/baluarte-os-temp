@@ -24,7 +24,12 @@ step() {
   local code=0
   systemctl start "update-step@$1.service" 2> /dev/null || code=$?
   cat "$log"
-  [ $code -eq 0 ] || systemctl reset-failed "update-step@$1.service" 2> /dev/null || true
+  [ $code -ne 0 ] || return 0
+  # What was not signed by us, and not a network that is down: CHANGED in update/src/main.rs.
+  if [ "$(systemctl show --value --property=ExecMainStatus "update-step@$1.service")" = 3 ]; then
+    /usr/lib/baluarte/watch signal update-refused "$(cat "$log")" || true
+  fi
+  systemctl reset-failed "update-step@$1.service" 2> /dev/null || true
   return $code
 }
 field() { sed -n "s/^# $1: //p" "$list" 2> /dev/null || true; }

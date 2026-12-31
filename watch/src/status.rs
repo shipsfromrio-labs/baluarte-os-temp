@@ -1,0 +1,459 @@
+//! One screen about the machine, and one sentence about what to do.
+//!
+//! Each answer comes from the part of the system that knows it, and a part that is not there or does not answer is
+//! "not known". No answer stops the others.
+
+use std::fs;
+use std::io::{self, Write};
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use serde::{Deserialize, Serialize};
+
+use crate::signs::{self, Entries};
+use crate::{firewall, history};
+
+const PROCESSOR: &str = "/sys/devices/system/cpu/vulnerabilities";
+const SECURE_BOOT: &str = "/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c";
+/// The newest list of versions that `baluarte update` found and checked.
+const LIST: &str = "/var/lib/baluarte/update/SHA256SUMS";
+/// Signals on the screen. All of them are in `--json` and in the history.
+const SHOWN: usize = 10;
+
+/// What is not known is `null` in JSON.
+#[derive(Default, Serialize)]
+struct Status {
+    version: Option<String>,
+    on_trial: Option<bool>,
+    waiting: Option<String>,
+    came_back: Option<String>,
+    available: Option<String>,
+    failed_services: Option<Vec<String>>,
+    disk_free_percent: Option<u32>,
+    memory_free_percent: Option<u32>,
+    hottest_celsius: Option<u32>,
+    clock_right: Option<bool>,
+    state: Option<&'static str>,
+    secure_boot: Option<bool>,
+    processor_open: Option<Vec<Flaw>>,
+    /// Flaws about which the kernel says that only the host knows.
+    processor_unknown: Option<Vec<String>>,
+    virtual_machine: Option<bool>,
+    firewall: Option<bool>,
+    open_ports: Vec<String>,
+    sessions: Option<Vec<Session>>,
+    signals: Option<Vec<Signal>>,
+    as_root: bool,
+    advice: String,
+}
+
+/// A flaw of the processor that nothing here covers.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+struct Flaw {
+    name: String,
+    no_microcode: bool,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default)]
+struct Session {
+    session: String,
+    user: String,
+    class: Option<String>,
+    tty: Option<String>,
+    from: Option<String>,
+}
+
+#[derive(Serialize)]
+struct Signal {
+    time: String,
+    name: String,
+    text: String,
+}
+
+pub fn show(json: bool) -> io::Result<()> {
+    let mut status = look();
+    status.advice = advice(&status);
+    let text = if json { serde_json::to_string(&status)? } else { screen(&status) };
+    writeln!(io::stdout(), "{text}")
+}
+
+fn look() -> Status {
+    let release = fs::read_to_string("/etc/os-release").unwrap_or_default();
+    let version = signs::version(&release).map(str::to_owned);
+    let entries = version.as_deref().and_then(|version| Entries::read(version).ok());
+    let processor = processor();
+    let as_root = fs::metadata("/proc/self").is_ok_and(|process| process.uid() == 0);
+    Status {
+        on_trial: entries.as_ref().map(|entries| entries.on_trial),
+        waiting: entries.as_ref().and_then(|entries| entries.waiting.clone()),
+        came_back: entries.and_then(|entries| entries.came_back),
+        available: crate::read(Path::new(LIST)).ok().and_then(|list| available(&list)),
+        failed_services: ask("systemctl", &["list-units", "--failed", "--plain", "--no-legend", "--full"])
+            .map(|text| text.lines().filter_map(|line| Some(line.split_whitespace().next()?.to_owned())).collect()),
+        disk_free_percent: ask("df", &["--output=pcent", "/var"]).and_then(|text| free(&text)),
+        memory_free_percent: fs::read_to_string("/proc/meminfo").ok().and_then(|text| memory(&text)),
+        hottest_celsius: hottest(),
+        clock_right: ask("timedatectl", &["show", "--property=NTPSynchronized", "--value"])
+            .and_then(|text| yes(text.trim())),
+        state: fs::read_to_string("/proc/self/mountinfo").ok().and_then(|mounts| state(&mounts)),
+        // Four bytes of attributes come first.
+        secure_boot: fs::read(SECURE_BOOT).ok().and_then(|bytes| bytes.get(4).map(|on| *on == 1)),
+        processor_open: processor.as_ref().map(|files| files.iter().filter_map(flaw).collect()),
+        processor_unknown: processor.map(|files| {
+            files.into_iter().filter(|(_, text)| text.starts_with("Unknown")).map(|(name, _)| name).collect()
+        }),
+        // It says "none" and fails on a machine of its own.
+        virtual_machine: ask("systemd-detect-virt", &["--vm"]).map(|text| text.trim() != "none"),
+        firewall: ask("systemctl", &["is-active", "firewall.service"]).map(|text| text.trim() == "active"),
+        open_ports: firewall::open_ports(),
+        sessions: sessions(),
+        signals: if as_root { signals() } else { None },
+        version,
+        as_root,
+        advice: String::new(),
+    }
+}
+
+/// What a program of the system answers. Some say something and still end with an error.
+fn ask(program: &str, arguments: &[&str]) -> Option<String> {
+    let done = Command::new(program).args(arguments).stderr(Stdio::null()).output().ok()?;
+    (done.status.success() || !done.stdout.is_empty()).then(|| String::from_utf8_lossy(&done.stdout).into_owned())
+}
+
+fn yes(text: &str) -> Option<bool> {
+    match text {
+        "yes" => Some(true),
+        "no" => Some(false),
+        _ => None,
+    }
+}
+
+/// What is left, from the ` 77%` under the heading of `df`.
+fn free(text: &str) -> Option<u32> {
+    let used: u32 = text.lines().nth(1)?.trim().strip_suffix('%')?.parse().ok()?;
+    100_u32.checked_sub(used)
+}
+
+fn memory(text: &str) -> Option<u32> {
+    let field = |name: &str| -> Option<u64> {
+        text.lines().find_map(|line| line.strip_prefix(name)?.trim().strip_suffix("kB")?.trim().parse().ok())
+    };
+    u32::try_from((field("MemAvailable:")? * 100).checked_div(field("MemTotal:")?)?).ok()
+}
+
+/// The hottest of the sensors that the kernel knows. A virtual machine has none.
+fn hottest() -> Option<u32> {
+    let files = |folder: &str| -> Vec<PathBuf> {
+        let entries = fs::read_dir(folder).into_iter().flatten().flatten();
+        entries.map(|entry| entry.path()).collect()
+    };
+    let mut sensors: Vec<PathBuf> =
+        files("/sys/class/thermal").into_iter().map(|zone| zone.join("temp")).filter(|file| file.exists()).collect();
+    for chip in files("/sys/class/hwmon") {
+        sensors.extend(files(&chip.to_string_lossy()).into_iter().filter(|file| {
+            let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            name.starts_with("temp") && name.ends_with("_input")
+        }));
+    }
+    let read = |file: &PathBuf| fs::read_to_string(file).ok()?.trim().parse::<u32>().ok();
+    // A sensor without a cable says the most that it can.
+    sensors.iter().filter_map(read).map(|thousandths| thousandths / 1000).filter(|degrees| *degrees < 150).max()
+}
+
+/// How what the person keeps is kept, from the list of mounts.
+fn state(mounts: &str) -> Option<&'static str> {
+    let mount = mounts.lines().rfind(|line| line.split(' ').nth(4) == Some("/var"))?;
+    let mut fields = mount.split_once(" - ")?.1.split(' ');
+    let (kind, source) = (fields.next()?, fields.next()?);
+    if kind == "tmpfs" {
+        return Some("in memory");
+    }
+    let device = fs::canonicalize(source).ok()?;
+    let name = fs::read_to_string(Path::new("/sys/class/block").join(device.file_name()?).join("dm/uuid"));
+    Some(if name.is_ok_and(|name| name.starts_with("CRYPT-")) { "encrypted" } else { "not encrypted" })
+}
+
+/// The version in the list of `baluarte update`.
+fn available(list: &str) -> Option<String> {
+    let version = list.lines().find_map(|line| line.strip_prefix("# version: "))?.trim();
+    version.bytes().all(|byte| byte.is_ascii_digit() || byte == b'.').then(|| version.to_owned())
+}
+
+/// The available version, if it is newer than the one that runs.
+fn to_install(status: &Status) -> Option<&str> {
+    let numbers = |version: &str| version.split('.').map(|part| part.parse().unwrap_or(0)).collect::<Vec<u64>>();
+    let (found, running) = (status.available.as_deref()?, status.version.as_deref()?);
+    (numbers(found) > numbers(running)).then_some(found)
+}
+
+/// The flaws of processors that the kernel knows, and what it says about each.
+fn processor() -> Option<Vec<(String, String)>> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(PROCESSOR).ok()?.flatten() {
+        let text = fs::read_to_string(entry.path()).unwrap_or_default();
+        files.push((entry.file_name().to_string_lossy().into_owned(), text));
+    }
+    files.sort();
+    Some(files)
+}
+
+/// The kernel says `Not affected`, `Mitigation: ...` or `Vulnerable...`, and the last of them also about KVM alone. A
+/// mitigation can mention `SMT vulnerable` at its end, which is a warning and not an open flaw.
+fn flaw((name, text): &(String, String)) -> Option<Flaw> {
+    let text = text.trim();
+    let open = text.strip_prefix("KVM: ").unwrap_or(text).starts_with("Vulnerable");
+    open.then(|| Flaw { name: name.to_owned(), no_microcode: text.to_lowercase().contains("no microcode") })
+}
+
+fn sessions() -> Option<Vec<Session>> {
+    let text = ask("loginctl", &["list-sessions", "--json=short"])?;
+    let mut sessions: Vec<Session> = serde_json::from_str(&text).ok()?;
+    // Each person also has a manager of services, which is no visit.
+    sessions.retain(|session| session.class.as_deref().is_none_or(|class| class.starts_with("user")));
+    for session in &mut sessions {
+        let host = ask("loginctl", &["show-session", &session.session, "--property=RemoteHost", "--value"]);
+        session.from = host.map(|host| crate::plain(host.trim())).filter(|host| !host.is_empty());
+    }
+    Some(sessions)
+}
+
+fn signals() -> Option<Vec<Signal>> {
+    let mut signals = Vec::new();
+    history::journal(&["--since=-24h", &format!("MESSAGE_ID={}", signs::ID)], |time, message| {
+        let (name, text) = message.split_once(": ").unwrap_or((message, ""));
+        signals.push(Signal { time: time.to_owned(), name: name.to_owned(), text: crate::plain(text) });
+        Ok(())
+    })
+    .ok()?;
+    Some(signals)
+}
+
+/// The one thing to do next: first what stops the machine from doing its work, then what may be an attack, then what
+/// can wait.
+fn advice(status: &Status) -> String {
+    if let Some([first, ..]) = status.failed_services.as_deref() {
+        return format!("Look at what failed: systemctl status {first}");
+    }
+    if status.firewall == Some(false) {
+        return "The firewall is off. Turn it on: systemctl restart firewall".into();
+    }
+    if let Some([.., last]) = status.signals.as_deref() {
+        let help =
+            signs::SIGNALS.iter().find(|(name, _)| *name == last.name).map_or("read the signals", |(_, help)| *help);
+        return format!("About {}: {help}.", last.name);
+    }
+    if let Some(version) = &status.came_back {
+        return format!("Version {version} did not work here. Stay on this one until there is a newer one.");
+    }
+    if status.disk_free_percent.is_some_and(|free| free < 10) {
+        return "Make room on the disk. What fills it: du --one-file-system --max-depth=2 --human-readable /var".into();
+    }
+    if status.clock_right == Some(false) {
+        return "The clock was not set by the network. Look at the network: networkctl".into();
+    }
+    if let Some(version) = &status.waiting {
+        return format!("Restart to use version {version}: systemctl reboot");
+    }
+    if let Some(version) = to_install(status) {
+        return format!("Version {version} is there to install: baluarte update");
+    }
+    if !status.as_root {
+        return "Ask again as root to see all of it: run0 baluarte status".into();
+    }
+    if status.state == Some("in memory") {
+        return "Nothing you save here outlives a restart. Install the system on a disk: baluarte install".into();
+    }
+    "Nothing to do.".into()
+}
+
+/// What to do about the processor. It stays on its own line: most machines have an open flaw for as long as they live.
+fn about_processor(status: &Status) -> String {
+    let Some(open) = &status.processor_open else { return UNKNOWN.into() };
+    let unknown = status.processor_unknown.as_deref().unwrap_or_default();
+    if open.is_empty() && !unknown.is_empty() {
+        return format!("no flaw is open that this machine can see; only the host knows about {}", unknown.join(", "));
+    }
+    if open.is_empty() {
+        return "no known flaw is open".into();
+    }
+    let name = |flaw: &Flaw| flaw.name.clone() + if flaw.no_microcode { " (no microcode)" } else { "" };
+    let names: Vec<_> = open.iter().map(name).collect();
+    let help = if status.virtual_machine == Some(true) {
+        "only whoever runs the host can close them"
+    } else {
+        "update the firmware of the board"
+    };
+    format!("open: {}; {help}", names.join(", "))
+}
+
+const UNKNOWN: &str = "not known";
+
+fn or_unknown<T: ToString>(value: Option<T>) -> String {
+    value.map_or_else(|| UNKNOWN.to_owned(), |value| value.to_string())
+}
+
+fn choice(value: Option<bool>, yes: &str, no: &str) -> String {
+    or_unknown(value.map(|value| if value { yes } else { no }))
+}
+
+fn screen(status: &Status) -> String {
+    let mut version = or_unknown(status.version.as_ref());
+    if status.on_trial == Some(true) {
+        version += ", on trial";
+    }
+    let next = match (&status.waiting, &status.came_back, &status.available) {
+        (Some(waiting), ..) => format!("{waiting} starts next"),
+        (None, Some(failed), _) => format!("{failed} did not work, and this version came back"),
+        (None, None, Some(_)) => {
+            to_install(status).map_or_else(|| "none".into(), |version| format!("{version} can be installed"))
+        }
+        (None, None, None) => UNKNOWN.into(),
+    };
+    let failed = match status.failed_services.as_deref() {
+        Some([]) => "all well".into(),
+        Some(failed) => format!("failed: {}", failed.join(" ")),
+        None => UNKNOWN.into(),
+    };
+    let percent = |value: Option<u32>| or_unknown(value.map(|value| format!("{value}% free")));
+    let mut ports = vec!["22/tcp".to_owned()];
+    ports.extend(status.open_ports.iter().cloned());
+    let firewall = choice(status.firewall, &format!("on, open: {}", ports.join(" ")), "OFF");
+    let sessions = match status.sessions.as_deref() {
+        Some([]) => "nobody".into(),
+        Some(sessions) => {
+            let place = |session: &Session| {
+                let from = session.from.clone().or_else(|| session.tty.clone());
+                format!("{} ({})", crate::plain(&session.user), from.unwrap_or_else(|| "local".into()))
+            };
+            sessions.iter().map(place).collect::<Vec<_>>().join(", ")
+        }
+        None => UNKNOWN.into(),
+    };
+    let signals = match status.signals.as_deref() {
+        Some([]) => "none in 24 hours".into(),
+        Some(signals) => format!("{} in 24 hours", signals.len()),
+        None => UNKNOWN.into(),
+    };
+    let heat = status.hottest_celsius.map(|degrees| format!("{degrees} C"));
+    let rows = [
+        ("Version", version),
+        ("Next version", next),
+        ("Services", failed),
+        ("Disk", percent(status.disk_free_percent)),
+        ("Memory", percent(status.memory_free_percent)),
+        ("Temperature", or_unknown(heat)),
+        ("Clock", choice(status.clock_right, "right", "NOT SET BY THE NETWORK")),
+        ("Your files", or_unknown(status.state)),
+        ("Secure Boot", choice(status.secure_boot, "on", "off")),
+        ("Processor", about_processor(status)),
+        ("Firewall", firewall),
+        ("Logged in", sessions),
+        ("Signals", signals),
+    ];
+    let mut lines: Vec<String> = rows.iter().map(|(name, value)| format!("{name:<13} {value}")).collect();
+    let signals = status.signals.as_deref().unwrap_or_default();
+    // The newest are last, next to the advice.
+    let hidden = signals.len().saturating_sub(SHOWN);
+    if hidden > 0 {
+        lines.push(format!("  {hidden} older ones: baluarte history"));
+    }
+    lines.extend(
+        signals.iter().skip(hidden).map(|signal| format!("  {}  {}: {}", signal.time, signal.name, signal.text)),
+    );
+    lines.push(String::new());
+    lines.push(status.advice.clone());
+    lines.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn signal(name: &str) -> Signal {
+        Signal { time: "2026-12-30T20:53:41-03:00".into(), name: name.into(), text: "text".into() }
+    }
+
+    #[test]
+    fn numbers_of_the_system() {
+        assert_eq!(free("Use%\n 77%\n"), Some(23));
+        assert_eq!(free("df: broken"), None);
+        assert_eq!(memory("MemTotal:  2000 kB\nMemFree: 1 kB\nMemAvailable:  500 kB\n"), Some(25));
+        assert_eq!(memory("MemTotal: 0 kB\nMemAvailable: 0 kB\n"), None);
+    }
+
+    #[test]
+    fn files_kept_in_memory_are_told_from_files_on_a_disk() {
+        let tmpfs = "24 1 0:22 / /var rw,relatime shared:1 - tmpfs tmpfs rw\n";
+        assert_eq!(state(tmpfs), Some("in memory"));
+        // What is mounted last is what programs see.
+        let disk = "30 1 8:1 / /var rw shared:2 - ext4 /dev/null rw\n";
+        assert_eq!(state(&format!("{tmpfs}{disk}")), Some("not encrypted"));
+        assert_eq!(state("24 1 0:22 / /run rw - tmpfs tmpfs rw\n"), None);
+    }
+
+    #[test]
+    fn only_an_open_flaw_of_the_processor_counts() {
+        let open = |text: &str| flaw(&("mds".into(), text.into())).map(|flaw| flaw.no_microcode);
+        assert_eq!(open("Not affected\n"), None);
+        assert_eq!(open("Mitigation: Clear CPU buffers; SMT vulnerable\n"), None);
+        assert_eq!(open("Vulnerable\n"), Some(false));
+        assert_eq!(open("Vulnerable: Clear CPU buffers attempted, no microcode; SMT Host state unknown\n"), Some(true));
+        assert_eq!(open("KVM: Vulnerable\n"), Some(false));
+    }
+
+    #[test]
+    fn the_processor_has_its_own_advice() {
+        let mut status = Status { processor_open: Some(Vec::new()), as_root: true, ..Status::default() };
+        assert_eq!(about_processor(&status), "no known flaw is open");
+        status.processor_unknown = Some(vec!["srbds".into()]);
+        assert!(about_processor(&status).ends_with("only the host knows about srbds"));
+        status.processor_open = Some(vec![Flaw { name: "mds".into(), no_microcode: true }]);
+        assert_eq!(about_processor(&status), "open: mds (no microcode); update the firmware of the board");
+        status.virtual_machine = Some(true);
+        assert_eq!(about_processor(&status), "open: mds (no microcode); only whoever runs the host can close them");
+        assert_eq!(advice(&status), "Nothing to do.");
+    }
+
+    #[test]
+    fn what_is_missing_is_not_known_and_breaks_nothing() {
+        let status = Status::default();
+        let screen = screen(&status);
+        assert!(screen.matches(UNKNOWN).count() >= 12, "{screen}");
+        assert!(serde_json::to_string(&status).unwrap().contains(r#""secure_boot":null"#));
+    }
+
+    #[test]
+    fn only_a_newer_version_is_there_to_install() {
+        let list = "# product: x\n# version: 2026.12.30\n0123  baluarte\n";
+        let status =
+            |version: &str| Status { version: Some(version.into()), available: available(list), ..Status::default() };
+        assert_eq!(to_install(&status("2026.9.30")), Some("2026.12.30"));
+        assert_eq!(to_install(&status("2026.12.30")), None);
+        assert_eq!(to_install(&status("2027.01.02")), None);
+        assert_eq!(available("# version: 1; reboot\n"), None);
+    }
+
+    #[test]
+    fn the_worst_comes_first() {
+        let mut status = Status { as_root: true, ..Status::default() };
+        assert_eq!(advice(&status), "Nothing to do.");
+        status.waiting = Some("3".into());
+        assert_eq!(advice(&status), "Restart to use version 3: systemctl reboot");
+        status.signals = Some(vec![signal("account-added"), signal("ssh-key-added")]);
+        assert!(advice(&status).starts_with("About ssh-key-added: if nobody here added the key"));
+        status.firewall = Some(false);
+        assert!(advice(&status).contains("firewall"));
+        status.failed_services = Some(vec!["a.service".into()]);
+        assert_eq!(advice(&status), "Look at what failed: systemctl status a.service");
+    }
+
+    #[test]
+    fn every_signal_is_on_the_screen_or_counted() {
+        let status = Status { signals: Some((0..12).map(|_| signal("ssh-key-added")).collect()), ..Status::default() };
+        let screen = screen(&status);
+        assert_eq!(screen.matches("ssh-key-added: text").count(), SHOWN);
+        assert!(screen.contains("12 in 24 hours") && screen.contains("2 older ones"));
+    }
+}

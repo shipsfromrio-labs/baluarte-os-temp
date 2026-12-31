@@ -1,0 +1,3 @@
+#!/usr/bin/bash
+# How this machine is, and what to do next. --json for programs
+exec /usr/lib/baluarte/watch status "$@"

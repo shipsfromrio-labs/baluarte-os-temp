@@ -33,6 +33,12 @@ const PRODUCT: &str = "baluarte-machine";
 /// Who may sign, in the format of ALLOWED SIGNERS in ssh-keygen(1).
 const SIGNERS: &str = "/usr/lib/baluarte/release.pub";
 const SIGNER: &str = "baluarte";
+/// What we say of a file or a list that somebody changed. Unlike a network that is down, this is worth a warning, so the
+/// program ends with a code of its own.
+const NOT_THE_FILE: &str = "is not the file that was signed";
+const NOT_SIGNED: &str = "The list of versions is not signed by a key that this machine trusts";
+const CHANGED: u8 = 3;
+
 /// What the signature is for. One that the same key made for something else does not count.
 const PURPOSE: &str = "baluarte-release";
 const LIST: &str = "SHA256SUMS";
@@ -68,6 +74,9 @@ fn main() -> ExitCode {
         }
         Err(error) => {
             eprintln!("{error}.");
+            if error == NOT_SIGNED || error.ends_with(NOT_THE_FILE) {
+                return ExitCode::from(CHANGED);
+            }
             ExitCode::FAILURE
         }
     }
@@ -128,7 +137,7 @@ fn fetch() -> Result<String> {
             remove(&part)?;
             // The first half may have come from another file. A whole one that is wrong stays wrong.
             if !resumed {
-                return Err(format!("{name} is not the file that was signed"));
+                return Err(format!("{name} {NOT_THE_FILE}"));
             }
         }
         rename(&part, &file)?;
@@ -152,7 +161,7 @@ fn check() -> Result<String> {
         let file = folder.join(name);
         let regular = fs::symlink_metadata(&file).is_ok_and(|file| file.is_file());
         if !regular || hash_of(&file)? != hash {
-            return Err(format!("{name} is not the file that was signed"));
+            return Err(format!("{name} {NOT_THE_FILE}"));
         }
     }
     Ok(format!("Version {} is complete, and the signature is right.", list.version))
@@ -187,7 +196,7 @@ fn trusted<'a>(bytes: &'a [u8], signature: &Path) -> Result<List<'a>> {
         let _ = input.write_all(bytes);
     }
     if !program.wait().is_ok_and(|status| status.success()) {
-        return Err("The list of versions is not signed by a key that this machine trusts".into());
+        return Err(NOT_SIGNED.into());
     }
     parse(bytes)
 }
