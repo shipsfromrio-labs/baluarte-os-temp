@@ -1,45 +1,40 @@
-"""Real registries: Docker Hub and GitHub. For the bench only. The steps are those of docs/machine/programs.md."""
-import subprocess, sys, tempfile, time
+"""The published first alpha, updated from the public channel to the second one, as a person would do it."""
+import subprocess, sys, tempfile
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from machine import Machine
 
-BOX = "baluarte box"
-STEPS = f"""{BOX} create db --from docker.io/postgres:18
-echo made-up | {BOX} set db POSTGRES_PASSWORD
-{BOX} service db
-{BOX} create app --from docker.io/postgres:18-alpine
-{BOX} set app PGPASSWORD=made-up
-{BOX} reach app db:5432
-for i in $(seq 40); do {BOX} run app -- psql -h db -U postgres -c 'create table t (a int); insert into t values (42)' && break; sleep 1; done
-{BOX} create web --from docker.io/nginx:1.28
-{BOX} publish web 8080:80
-{BOX} service web
-for i in $(seq 40); do curl -sI http://10.213.3.2/ | head -2 && break; sleep .5; done
-{BOX} auto web
-{BOX} auto db
-systemctl start baluarte-box-renew.service; journalctl -b -u baluarte-box-renew --no-pager --output=cat
-{BOX} renew web --from docker.io/nginx:1.29
-curl -sI http://10.213.3.2/ | head -2
-{BOX} renew db --from docker.io/postgres:18-alpine
-for i in $(seq 40); do {BOX} run app -- psql -h db -U postgres -c 'select * from t' && break; sleep 1; done
-{BOX} renew db --from docker.io/postgres:17
-for i in $(seq 40); do {BOX} run app -- psql -h db -U postgres -c 'select a, version() from t' && break; sleep 1; done
-printf 'nobody\\nmade-up\\n' | {BOX} login docker.io
-printf 'nobody\\nmade-up\\n' | {BOX} login ghcr.io
-printf 'nobody\\nmade-up\\n' | {BOX} login quay.io
-{BOX} list
-systemctl --failed --no-legend; systemctl is-system-running
-df -h /var; free -m"""
-
-with tempfile.TemporaryDirectory() as folder:
-    disk = Path(folder) / "disk.raw"
-    subprocess.run(["cp", "--sparse=always", sys.argv[1], disk], check=True)
-    with disk.open("r+b") as file:
-        file.truncate(16 << 30)
-    with Machine([(disk, "virtio")], network=True, memory=4096) as machine:
-        print(machine.ready())
-        machine.check("until grep -q $'\\t00000000\\t' /proc/net/route; do sleep 0.1; done; sleep 2")
-        for step in STEPS.splitlines():
-            start = time.monotonic()
-            print("\n$", step, "\n", *machine.run(step, 900), f"  {time.monotonic() - start:.0f} s", flush=True)
+BASE = "https://github.com/shipsfromrio-labs/baluarte-os-temp/releases/download"
+OLD, NEW = sys.argv[1], sys.argv[2]
+OWN = "$(ip -4 -o address show dev enp0s2 | grep -oP 'inet \\K[^/]+')"
+with tempfile.TemporaryDirectory(dir=".") as folder:
+    folder = Path(folder).resolve()
+    subprocess.run(["bash", "-euxo", "pipefail", "-c", f"curl -fsSL -O {BASE}/v{OLD}/baluarte-machine_{OLD}.qcow2; qemu-img convert -O raw *.qcow2 disk.raw; truncate -s 16G disk.raw"], cwd=folder, check=True)
+    bad = 0
+    with Machine([(folder / "disk.raw", "virtio")], network=True, memory=4096, cpus=4) as machine:
+        def show(command, wanted, seconds=600):
+            global bad
+            code, output = machine.run(command, seconds)
+            fine = wanted in output
+            bad += not fine
+            print(f"$ {command}\n{output}\n[{code}] {'ok' if fine else 'WRONG, wanted ' + wanted}", flush=True)
+        def again():
+            machine.run("systemctl --no-block reboot")
+            print("=====", machine.ready(), flush=True)
+        print("=====", machine.ready(), flush=True)
+        show("grep IMAGE_VERSION /etc/os-release", OLD)
+        show("baluarte box create a --from alpine && baluarte box run a -- sh -c 'apk add ripgrep && rg --version'", "ripgrep")
+        show("echo kept > /var/home/mine; baluarte update; echo code $?", NEW)
+        again()
+        show("grep IMAGE_VERSION /etc/os-release", NEW)
+        show("cat /var/home/mine", "kept")
+        show("baluarte box run a -- rg --version", "ripgrep")
+        show("sleep 5; baluarte status", "Disk")
+        show("baluarte box create web --from docker.io/nginx:1.29-alpine && baluarte box publish web 8080:80 && baluarte box service web; "
+             f"sleep 4; curl -sI http://{OWN}:8080/ | head -n 1", "200")
+        show("echo failed: $(systemctl --failed --no-legend --plain) none", "failed: none")
+        show("baluarte update; echo code $?", "code 0")
+        show("baluarte rollback; echo code $?", "code 0")
+        again()
+        show("grep IMAGE_VERSION /etc/os-release", OLD)
+    print(bad, "wrong")
+    sys.exit(bool(bad))
