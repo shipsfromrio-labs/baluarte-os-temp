@@ -111,7 +111,7 @@ file of a system works too: `create NAME --from URL --sha256 SUM`.
 - Containers in a box, and the sandbox of Chrome, Flatpak and Bazel: they make user namespaces, which a box refuses.
 - `sudo`, `su` and `ping` as a user inside: no program in a box gets more rights than who started it. You are root
   there already. systemd as the init of a box does not run either.
-- IPv6 from a box, and a port of a box that others on the network can reach.
+- IPv6 from a box, and to one of its ports.
 - Boxes have the addresses 10.213.0.0/16. If your network has them too, a box does not reach that part of it.
 - A box is as old as the list of sources until you update it from inside, and nothing updates it by itself.
 - This machine and all its boxes have one kernel. A flaw in it is a way out of a box, as with every container.
