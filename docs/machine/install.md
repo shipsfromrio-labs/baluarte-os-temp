@@ -56,7 +56,8 @@ This erases the whole stick. Look twice at its name.
   other programs.
 
 Then start the computer from the stick. The image has no signature that the firmware of a computer you bought knows, so
-turn Secure Boot off in its settings first. `baluarte install` puts the system on a disk of the computer.
+turn Secure Boot off in its settings first. `baluarte install` puts the system on a disk of the computer. After that
+[Secure Boot can be on](secure-boot.md), with a key of your machine.
 
 ## Start it in QEMU
 
