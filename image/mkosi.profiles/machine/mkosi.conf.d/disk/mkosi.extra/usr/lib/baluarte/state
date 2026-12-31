@@ -102,7 +102,8 @@ writable_etc() {
     mount -t overlay -o "nodev,nosuid,noatime,lowerdir=/etc,upperdir=$overlay/upper,workdir=$overlay/work" \
       -o index=off,metacopy=off,redirect_dir=off etc /etc ||
     { warn "/etc cannot be written."; return 1; }
-  mount --bind /run/machine-id /etc/machine-id && mount -o remount,bind,ro /etc/machine-id
+  # A copy, and not a mount: whatever is mounted inside /etc keeps it from being unmounted when the machine stops.
+  [ "$(< /run/machine-id)" = "$(< /etc/machine-id)" ] || cat /run/machine-id > /etc/machine-id
 }
 
 in_memory() {

@@ -12,6 +12,6 @@ ln -s /usr/lib/systemd/system/state.target "$2/default.target"
 
 . /usr/lib/baluarte/disks
 if disk=$(boot_disk) && part=$(state_on "$disk") && id=$(machine_id "$part"); then
-  # /etc/machine-id is this same file, mounted there.
+  # /etc/machine-id is this same file, mounted there, until /usr/lib/baluarte/state puts an /etc on top.
   echo "$id" > /run/machine-id
 fi
