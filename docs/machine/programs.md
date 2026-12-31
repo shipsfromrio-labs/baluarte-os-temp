@@ -30,8 +30,8 @@ cannot be shared. Whoever controls the box controls what is in the folder, so do
 
 - Root of a box is a user without rights outside, from a range of users that only this box has. It has no right to
   mount, to see other processes, to make devices or to load anything into the kernel, and cannot get one.
-- A box has a network of its own, and reaches the world through your machine. It cannot ask a cloud for the keys of
-  the machine.
+- A box has a network of its own, and reaches the world through your machine, over IPv4 and IPv6. It cannot ask a cloud
+  for the keys of the machine.
 - A box takes 3/4 of the memory at most. `run0 baluarte box limit dev --memory 2G --cpus 2` sets less. When it wants
   more, the kernel ends something in the box and nothing outside.
 - A box that nobody uses ends by itself after a minute, and the next command starts it again.
@@ -146,7 +146,7 @@ you installed. Update such a box from inside instead.
 `run0 baluarte box service web -- nginx -g 'daemon off;'` runs that whenever the machine is on. It has to stay in the
 foreground, starts again five seconds after a failure, and writes to `journalctl -u baluarte-box@web`. The machine
 reaches it at the address of the box, `10.213.N.2`, where N is in `/var/lib/baluarte/box/web/number`. Others reach the
-ports that you `publish`, over IPv4 and while the box is on. They need no line in the firewall. For a program that
+ports that you `publish`, while the box is on. They need no line in the firewall. For a program that
 refuses to run as root, put `setpriv --reuid=NAME --regid=NAME --init-groups` before it.
 
 ## An agent with the programs of a box
@@ -219,7 +219,7 @@ file of a system works too: `create NAME --from URL --sha256 SUM`.
 - Containers in a box, and the sandbox of Chrome, Flatpak and Bazel: they make user namespaces, which a box refuses.
 - `sudo`, `su` and `ping` as a user inside: no program in a box gets more rights than who started it. You are root
   there already. systemd as the init of a box does not run either.
-- IPv6 from a box, and to one of its ports.
+- Boxes find each other over IPv4 alone, also where the machine has IPv6.
 - Boxes have the addresses 10.213.0.0/16. If your network has them too, a box does not reach that part of it.
 - Nothing updates a box of a distribution by itself: `apt upgrade` or its like from inside.
 - This machine and all its boxes have one kernel. A flaw in it is a way out of a box, as with every container.

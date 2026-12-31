@@ -287,6 +287,34 @@ def reached():
     return "nothing"
 
 
+class ServerOfSix(ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+
+
+def six(machine):
+    """The same world over IPv6, where the machine has it. QEMU calls the host fec0::2 there."""
+    host = ServerOfSix(("::1", 0), Server)
+    threading.Thread(target=host.serve_forever, daemon=True).start()
+    url = f"http://[fec0::2]:{host.server_port}/hello"
+    fetch = f"curl --fail --silent --show-error --max-time 5 --output /dev/null --write-out '%{{local_ip}}' '{url}'"
+    machine.check(f"for i in $(seq 40); do {fetch} > /dev/null 2>&1 && break; sleep 0.5; done")
+    own = machine.check(fetch)
+    expect("the machine still gets its address from the router", own.startswith("fec0:"), own)
+    code, output = inside(machine, f"for i in 1 2 3; do {fetch} && break; sleep 1; done")
+    expect("a box reaches the world", code == 0 and output.startswith("fd62:616c:7561:"), output)
+    refused(machine, "but not what listens on the machine", f"echo > /dev/tcp/{own}/22")
+    refused(machine, "nor the cloud", f"curl --max-time 5 {url.replace('fec0::2', 'fd00:ec2::254')}")
+    # From the machine, as nothing outside gets in through QEMU this way.
+    serve = "systemd-socket-activate --accept --inetd --listen=80 /bin/sh -c 'echo the box'"
+    machine.check(f"baluarte box publish den 8080:80 && baluarte box stop den && baluarte box service den -- {serve}")
+    ask = f"exec 3<> /dev/tcp/{own}/8080 && cat <&3"
+    said = machine.run(f"for i in $(seq 20); do ({ask}) 2> /dev/null && break; sleep 0.5; done")[1]
+    detail = machine.run("nft list table ip6 io.systemd.nat; ip -6 address; ip -6 route")[1] if not said else ""
+    expect("a port that is published is there too", said == "the box", f"{said} {detail}")
+    machine.check("baluarte box unpublish den 8080 && baluarte box service den --off")
+    host.shutdown()
+
+
 def ports(machine):
     """Whoever reaches the machine from outside reaches the port of a box that was published, and no other."""
     serve = "systemd-socket-activate --accept --inetd --listen=80 /bin/sh -c 'echo the box'"
@@ -695,6 +723,7 @@ with tempfile.TemporaryDirectory() as folder:
             together,
             renewed,
             composed,
+            six,
             ports,
             stays,
             goes,

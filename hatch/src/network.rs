@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io;
-use std::net::{Ipv4Addr, UdpSocket};
+use std::net::{Ipv4Addr, Ipv6Addr, UdpSocket};
 use std::os::fd::AsRawFd;
 use std::thread;
 use std::time::Duration;
@@ -14,6 +14,35 @@ use crate::sys::check;
 const CARD: &[u8] = b"host0";
 /// Two machines share the cable, so four addresses are enough.
 const MASK: Ipv4Addr = Ipv4Addr::new(255, 255, 255, 252);
+
+/// The start of every address of a box in IPv6. It is for private networks, like 10.0.0.0/8, and the world sees the
+/// address of the machine in its place. The number of the box comes next.
+const SIX: [u16; 3] = [0xfd62, 0x616c, 0x7561];
+
+/// `in6_ifreq` and `in6_rtmsg` of the kernel, which `libc` does not have for every system.
+#[allow(dead_code, reason = "the kernel reads it")]
+#[repr(C)]
+struct AddressOfSix {
+    address: [u8; 16],
+    prefix: u32,
+    card: libc::c_int,
+}
+
+#[allow(dead_code, reason = "the kernel reads it")]
+#[repr(C)]
+#[derive(Default)]
+struct WayOfSix {
+    to: [u8; 16],
+    from: [u8; 16],
+    gateway: [u8; 16],
+    kind: u32,
+    to_length: u16,
+    from_length: u16,
+    metric: u32,
+    info: libc::c_ulong,
+    flags: u32,
+    card: libc::c_int,
+}
 
 /// Sets `address`, and sends everything that is not for this box to the address before it, which is the machine's.
 pub fn up(address: Ipv4Addr) -> io::Result<()> {
@@ -40,7 +69,28 @@ pub fn up(address: Ipv4Addr) -> io::Result<()> {
         route.rt_flags = libc::RTF_UP | libc::RTF_GATEWAY;
         check(libc::ioctl(socket.as_raw_fd(), libc::SIOCADDRT as _, &raw const route).into())?;
     }
+    // A kernel can be without it, and a box is of use with the other one alone.
+    let _ = six(address.octets()[2].into());
     meet(&socket, gateway);
+    Ok(())
+}
+
+/// The same with IPv6, for the box with this number. Its own address ends in 2, and that of the machine in 1.
+fn six(number: u16) -> io::Result<()> {
+    let [one, two, three] = SIX;
+    let end = |last: u16| Ipv6Addr::new(one, two, three, number, 0, 0, 0, last).octets();
+    let socket = UdpSocket::bind((Ipv6Addr::UNSPECIFIED, 0))?;
+    let name: Vec<libc::c_char> = CARD.iter().chain(&[0]).map(|byte| *byte as libc::c_char).collect();
+    // SAFETY: the name ends with a zero byte and outlives the call.
+    let card = unsafe { libc::if_nametoindex(name.as_ptr()) } as libc::c_int;
+    let address = AddressOfSix { address: end(2), prefix: 64, card };
+    let flags = u32::from(libc::RTF_UP | libc::RTF_GATEWAY);
+    let way = WayOfSix { gateway: end(1), metric: 1, flags, card, ..WayOfSix::default() };
+    // SAFETY: both structures are as the kernel has them, and outlive the calls, which only read them.
+    unsafe {
+        check(libc::ioctl(socket.as_raw_fd(), libc::SIOCSIFADDR as _, &raw const address).into())?;
+        check(libc::ioctl(socket.as_raw_fd(), libc::SIOCADDRT as _, &raw const way).into())?;
+    }
     Ok(())
 }
 
@@ -79,6 +129,11 @@ fn internet(address: Ipv4Addr) -> libc::sockaddr {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_structures_are_as_long_as_those_of_the_kernel() {
+        assert_eq!((size_of::<AddressOfSix>(), size_of::<WayOfSix>()), (24, 80));
+    }
 
     #[test]
     fn a_neighbour_counts_once_it_has_answered() {

@@ -144,8 +144,8 @@ set_up() {
   mkdir -p /run/systemd/network
   for name; do
     number=$(< "$state/$name/number")
-    # Only the machine and the box are on this network. Its packets go to the world as those of the machine. IPv6 would
-    # need the machine to be a router, which then stops asking other routers for its own address.
+    # Only the machine and the box are on this network. Its packets go to the world as those of the machine. `hatch` sets
+    # the other end of both addresses.
     cat > "/run/systemd/network/70-box-$name.network" << END
 [Match]
 Kind=veth
@@ -154,7 +154,8 @@ Name=ve-$name
 RequiredForOnline=no
 [Network]
 Address=10.213.$number.1/30
-IPMasquerade=ipv4
+Address=fd62:616c:7561:$(printf %x "$number")::1/64
+IPMasquerade=both
 LinkLocalAddressing=no
 IPv6AcceptRA=no
 LLDP=no
@@ -174,6 +175,8 @@ END
   done
   open_ways
   [ ${#sockets[@]} -gt 0 ] || return 0
+  # IPv6 has one switch for all cards, and systemd-networkd leaves it to us. The firewall says what may pass.
+  echo 1 > /proc/sys/net/ipv6/conf/all/forwarding
   systemctl daemon-reload
   networkctl reload || echo "baluarte box: without systemd-networkd, boxes have no network" >&2
   systemctl start "${sockets[@]}"
