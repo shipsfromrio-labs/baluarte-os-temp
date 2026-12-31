@@ -76,6 +76,29 @@ Most programs come with a file that says all this. The next part is about those.
 An image makes a box like the others, and what you change in it stays. Its program runs as the user that the image
 names. It cannot have more rights than any box, so an image that wants them, like one that runs Docker, does not work.
 
+## A Dockerfile
+
+```
+run0 baluarte box create app --from .                     # the Dockerfile of this folder
+run0 baluarte box create app --from ~/app --file Dockerfile.dev --target test --arg VERSION=3
+run0 baluarte box renew app                               # follows it again, with what is in the folder now
+```
+
+Every stage of the file is a box for as long as it takes, and the last one becomes yours. So whatever a `RUN` gets from
+the internet and starts is as closed as in any other box, and it never sees a folder of yours: `COPY` hands it files.
+A link in your folder that leads out of it leads nowhere here. Only the stages that the last one needs are made.
+
+It knows `FROM`, `RUN`, `COPY`, `ADD` of files, `ENV`, `ARG`, `WORKDIR`, `USER`, `ENTRYPOINT`, `CMD`, `SHELL`, `VOLUME`,
+texts between `<<END` and `END`, and `.dockerignore`. What it cannot do is an error with the line, and leaves nothing.
+
+- **Every step runs every time.** Docker keeps the result of each one, and this does not yet.
+- **`RUN --mount`**: a `cache` and a `tmpfs` are folders of the box, so what they get stays in it. A `bind` is a copy. A
+  `secret` or an `ssh` that the step must have is an error, and any other one is not there.
+- **`ADD` of an address or of a tar file** is an error. `RUN curl` with `sha256sum --check` says what comes, and
+  `RUN tar` what opens.
+- The value of an `--arg` stays with the box for the next `renew`, and only root reads it. It is no place for a password
+  all the same: the step that gets it can write it into the files.
+
 ## A compose.yaml
 
 Many programs come with a `compose.yaml`, which describes them and what they need for Docker Compose. Put it in a
@@ -102,11 +125,12 @@ that share a network in the file reach each other under their names, and no box 
   box only reads it if it belongs to root.
 - **A file or a folder with `:ro`** comes in as it is, and the box cannot change it.
 - **`secrets` and `configs`** come from a `file:`, and the box only reads them.
+- **`build:`** names a folder with a Dockerfile, as above. `up` makes it once, and `up --build` again.
 - **A port of 127.0.0.1** stays closed. From the machine ask the address of the box, as with any service.
 
 What a box cannot be is an error, and nothing is done: `privileged`, `devices`, the socket of Docker, the network of the
-machine, `build`. What it does without, like `healthcheck`, `show` and `up` say in one line each. Nothing is left out in
-silence, and a word that this does not know is an error too.
+machine. What it does without, like `healthcheck`, `show` and `up` say in one line each. Nothing is left out in silence,
+and a word that this does not know is an error too.
 
 The same without a file, for a box of your own:
 
@@ -233,14 +257,22 @@ file of a system works too: `create NAME --from URL --sha256 SUM`.
   has and turns it into `baluarte box`, so whatever it makes is as closed as any box. It reads YAML with
   [saphyr-parser](https://github.com/saphyr-rs/saphyr), which has no `unsafe`, and keeps every value as it is written:
   a version `1.10` is not the number 1.1.
+- **Docker** makes images with BuildKit, a service of root that every member of the group `docker` can tell what to do.
+  **Buildah** and **Podman** do it without a service, and start each `RUN` in a new container of `runc` or `crun`. Here
+  a small program, `bake`, reads the file and tells the boxes that are there anyway what to do. To copy files it runs in
+  the box that has them and in the one that gets them, and only a stream goes between the two: root of the machine never
+  opens a name that somebody else chose. With such names a Dockerfile could delete files of the machine in BuildKit
+  (CVE-2024-23652) and show them to a `RUN` in Buildah (CVE-2024-9407).
 - `machinectl shell` needs an init and D-Bus in the box. Images of distributions have neither. `nsenter` would bring a
   process of yours into the box. So the box has a small program of ours, `hatch`, as its first process. It makes the
   terminal or the pipes of a command inside, and hands out only the other ends. Nothing of yours goes in.
 
 ## What does not work yet
 
-- In a `compose.yaml`: `build`, `extends`, several files at once, and more than one box for a
-  service. `depends_on` does not wait: a program whose database is not there yet ends, and starts again.
+- In a `Dockerfile`: `ONBUILD`, `HEALTHCHECK`, `ADD` from elsewhere, `COPY --parents`, `RUN --network`, and rights
+  that belong to a file, as `setcap` gives them, when `COPY --from` takes that file along.
+- In a `compose.yaml`: `extends`, several files at once, and more than one box for a service. `depends_on` does not
+  wait: a program whose database is not there yet ends, and starts again.
 - Programs with windows, sound and the graphics card: a box has none of these.
 - Containers in a box, and the sandbox of Chrome, Flatpak and Bazel: they make user namespaces, which a box refuses.
 - `sudo`, `su` and `ping` as a user inside: no program in a box gets more rights than who started it. You are root

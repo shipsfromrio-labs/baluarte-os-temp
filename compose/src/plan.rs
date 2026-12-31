@@ -14,7 +14,12 @@ type Result<T> = std::result::Result<T, String>;
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Service {
     pub name: String,
+    /// What the box is made from: an image, or the folder of a Dockerfile.
     pub image: String,
+    /// What `box create` wants to know about that Dockerfile.
+    pub how: Vec<String>,
+    /// How others in the file call what is made from the Dockerfile.
+    tag: String,
     /// NAME and VALUE. The value can be a password.
     pub variables: Vec<(String, String)>,
     /// VOLUME, the folder in the box, and whether the box may only read.
@@ -173,6 +178,14 @@ pub fn make(file: &Node, folder: &Path, mut variables: Variables) -> Result<Plan
     if services.is_empty() {
         return Err("there are no services in this file".into());
     }
+    // One service can make an image, and another one name it.
+    let made: Vec<_> =
+        services.iter().map(|one: &Service| (one.tag.clone(), one.image.clone(), one.how.clone())).collect();
+    for service in services.iter_mut().filter(|service| service.tag.is_empty()) {
+        if let Some((_, folder, how)) = made.iter().find(|(tag, ..)| *tag == service.image) {
+            (service.image, service.how) = (folder.clone(), how.clone());
+        }
+    }
     for name in std::mem::take(&mut reader.variables.missing) {
         reader.notes.push(format!("{name} is not set, and is empty: write it to .env next to the file"));
     }
@@ -232,6 +245,9 @@ impl Reader<'_> {
         for (key, value) in entries(node)? {
             self.option(&mut service, key, value).map_err(|error| format!("{key}: {error}"))?;
         }
+        if !matches!(node.get("build"), Node::Nothing) {
+            self.build(&mut service, node.get("build")).map_err(|error| format!("build: {error}"))?;
+        }
         if service.image.is_empty() {
             return Err("it has no image".into());
         }
@@ -241,6 +257,45 @@ impl Reader<'_> {
         self.start(&mut service, node)?;
         service.aliases.dedup();
         Ok(Some(service))
+    }
+
+    /// A folder with a Dockerfile, in the place of an image.
+    fn build(&mut self, service: &mut Service, node: &Node) -> Result<()> {
+        let folder = if let Node::Map(options) = node {
+            for (key, value) in options {
+                match key.as_str() {
+                    "context" => {}
+                    "dockerfile" => {
+                        service.how.extend(self.text(value)?.map(|file| ["--file".into(), file]).into_iter().flatten())
+                    }
+                    "target" => service
+                        .how
+                        .extend(self.text(value)?.map(|stage| ["--target".into(), stage]).into_iter().flatten()),
+                    "args" => {
+                        for (name, value) in self.environment(value)? {
+                            service.how.extend(["--arg".into(), format!("{name}={value}")]);
+                        }
+                    }
+                    // About how Docker keeps the result, and where.
+                    "cache_from" | "cache_to" | "labels" | "no_cache" | "pull" | "shm_size" | "tags" => {}
+                    _ => return Err(format!("a box does not know {key}")),
+                }
+            }
+            self.text(node.get("context"))?.unwrap_or_else(|| ".".into())
+        } else {
+            self.text(node)?.unwrap_or_default()
+        };
+        if folder.is_empty() || folder.contains("://") || folder.starts_with("git@") {
+            return Err(format!("{folder:?} is no folder of this machine"));
+        }
+        let folder = resolved(&self.folder.join(folder));
+        let folder = folder.to_str().ok_or("the name of its folder is no text")?.to_owned();
+        service.tag = std::mem::replace(&mut service.image, folder);
+        if service.tag.is_empty() {
+            // Nobody can name this one, and it is still not from a registry.
+            service.tag = "-".into();
+        }
+        Ok(())
     }
 
     fn option(&mut self, service: &mut Service, key: &str, value: &Node) -> Result<()> {
@@ -333,12 +388,11 @@ impl Reader<'_> {
                 None | Some("bridge" | "default") => {}
                 Some(_) => return Err("a box has a network of its own, and no other".into()),
             },
-            // `start` reads these together.
-            "command" | "entrypoint" | "user" | "working_dir" | "profiles" => {}
+            // `start` reads these together, and `build` the last one.
+            "command" | "entrypoint" | "user" | "working_dir" | "profiles" | "build" => {}
             key if ANYWAY.contains(&key) || key.starts_with("x-") => {}
             key if WITHOUT.contains(&key) => self.notes.push(format!("{name}: {key} is left out")),
             "privileged" if value == &Node::Text("false".into()) => {}
-            "build" => return Err("a box comes from an image that is ready: build it elsewhere, and name it".into()),
             "devices" | "gpus" | "ipc" | "pid" | "privileged" | "sysctls" => {
                 return Err("this would open the machine to the box, and there is no way to ask for it".into());
             }
@@ -730,6 +784,22 @@ volumes:
     }
 
     #[test]
+    fn a_folder_with_a_dockerfile_takes_the_place_of_an_image() {
+        let file = "services:\n a: {build: .}\n b: {image: shop, build: {context: ../b, dockerfile: x/y, target: last, \
+                    args: {V: 1, PASSWORD: }, tags: [z]}}\n c: {image: shop}\n d: {image: other}\n";
+        let services = plan(file).unwrap().services;
+        let found: Vec<_> = services.iter().map(|one| (one.image.as_str(), one.how.join(" "))).collect();
+        let how = "--file x/y --target last --arg V=1 --arg PASSWORD=from .env".to_owned();
+        let wanted = [
+            ("/var/home/ana/My App", String::new()),
+            ("/var/home/ana/b", how.clone()),
+            ("/var/home/ana/b", how),
+            ("docker.io/other", String::new()),
+        ];
+        assert_eq!(found, wanted);
+    }
+
+    #[test]
     fn only_a_common_network_connects() {
         let file = "services:\n a: {image: x, networks: [front]}\n b: {image: x, networks: {front: , back: {aliases: \
                     [store]}}}\n c: {image: x, networks: [back]}\n d: {image: x}\n";
@@ -760,7 +830,8 @@ volumes:
             ("networks: {x: {ipv4_address: 1.2.3.4}}", "does not know ipv4_address"),
             ("platform: linux/arm64", "another machine"),
             ("devices: [/dev/kvm]", "open the machine"),
-            ("build: .", "build it elsewhere"),
+            ("build: https://a.b/c.git", "build: \"https://a.b/c.git\" is no folder"),
+            ("build: {context: ., ssh: default}", "build: a box does not know ssh"),
             ("volumes: [\"/var/run/docker.sock:/var/run/docker.sock\"]", "has the machine"),
             ("volumes: [\"other:/x\"]", "not under volumes"),
             ("volumes: [\"./a:/x/../etc\"]", "no folder in a box"),

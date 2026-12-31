@@ -32,7 +32,8 @@ const FIRST_MOMENTS: Duration = Duration::from_secs(3);
 const USAGE: &str = "\
 Usage: baluarte compose <command> [FOLDER or FILE]
   show              what `up` would do, as commands of `baluarte box`; it changes nothing
-  up                makes a box of each service in compose.yaml, or changes the ones that are there, and starts them
+  up [--build]      makes a box of each service in compose.yaml, or changes the ones that are there, and starts them;
+                    with --build those from a Dockerfile are made again
   down [--volumes] [--yes]
                     deletes these boxes; their volumes stay, unless you say so
   list              the projects on this machine";
@@ -44,14 +45,14 @@ fn main() -> ExitCode {
         words.retain(|word| word != name);
         words.len() < before
     };
-    let (volumes, yes) = (option("--volumes"), option("--yes"));
+    let (volumes, yes, build) = (option("--volumes"), option("--yes"), option("--build"));
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let place = || words.get(1).copied().unwrap_or(".");
     let result = match words.as_slice() {
-        ["show"] | ["show", _] if !volumes && !yes => show(place()),
-        ["up"] | ["up", _] if !volumes && !yes => up(place()),
-        ["down"] | ["down", _] => down(place(), volumes, yes),
-        ["list"] if !volumes && !yes => {
+        ["show"] | ["show", _] if !volumes && !yes => show(place(), build),
+        ["up"] | ["up", _] if !volumes && !yes => up(place(), build),
+        ["down"] | ["down", _] if !build => down(place(), volumes, yes),
+        ["list"] if !volumes && !yes && !build => {
             list();
             Ok(())
         }
@@ -87,6 +88,8 @@ struct Known {
     project: String,
     service: String,
     source: String,
+    /// What it was made with, if that was a Dockerfile, with a zero byte after each word.
+    how: String,
     made: String,
 }
 
@@ -100,6 +103,7 @@ fn known() -> BTreeMap<String, Known> {
             project: project.to_owned(),
             service: service.trim_end().to_owned(),
             source: read("source").trim_end().to_owned(),
+            how: read("how"),
             made: read("made"),
         };
         Some((folder.file_name()?.to_str()?.to_owned(), known))
@@ -176,7 +180,8 @@ struct Work {
     made: String,
 }
 
-fn work(plan: &Plan, known: &BTreeMap<String, Known>) -> Vec<Work> {
+/// With `build` even a box that is there is made from its Dockerfile again.
+fn work(plan: &Plan, known: &BTreeMap<String, Known>, build: bool) -> Vec<Work> {
     let names = names(plan, known);
     let name_of = |wanted: &str| {
         let place = plan.services.iter().position(|service| service.name == wanted).unwrap_or_default();
@@ -184,10 +189,19 @@ fn work(plan: &Plan, known: &BTreeMap<String, Known>) -> Vec<Work> {
     };
     let one = |(service, name): (&Service, &String)| {
         let there = known.get(name);
+        let how: String = service.how.iter().map(|word| format!("{word}\0")).collect();
+        let is_same = |there: &Known| {
+            there.source == service.image && there.how == how && !(build && service.image.starts_with('/'))
+        };
+        let from = |verb: &str| {
+            let mut step = step([verb, name, "--from", &service.image]);
+            step.words.extend(service.how.iter().cloned());
+            step
+        };
         let first = match there {
-            None => vec![step(["create", name, "--from", &service.image])],
-            Some(there) if there.source != service.image => vec![step(["renew", name, "--from", &service.image])],
-            Some(_) => Vec::new(),
+            None => vec![from("create")],
+            Some(there) if is_same(there) => Vec::new(),
+            Some(_) => vec![from("renew")],
         };
         let mut then = vec![step(["plain", name, &plan.project, &service.name])];
         then.extend(settings(service, name));
@@ -260,9 +274,9 @@ fn need_root() -> Result<()> {
     root.then_some(()).ok_or_else(|| "this needs root: run0 baluarte compose ...".into())
 }
 
-fn show(place: &str) -> Result<()> {
+fn show(place: &str, build: bool) -> Result<()> {
     let plan = read(place)?;
-    let work = work(&plan, &known());
+    let work = work(&plan, &known(), build);
     say(&plan);
     if need_root().is_err() {
         eprintln!("- without root this cannot tell what is there already in the same way");
@@ -313,12 +327,12 @@ fn say(plan: &Plan) {
     }
 }
 
-fn up(place: &str) -> Result<()> {
+fn up(place: &str, build: bool) -> Result<()> {
     need_root()?;
     let plan = read(place)?;
     say(&plan);
     let known = known();
-    let work = work(&plan, &known);
+    let work = work(&plan, &known, build);
     // Whatever can fail for a reason outside comes before anything stops.
     for work in &work {
         work.first.iter().try_for_each(run)?;
@@ -484,7 +498,7 @@ mod tests {
     }
 
     fn owned(project: &str, service: &str, source: &str) -> Known {
-        Known { project: project.into(), service: service.into(), source: source.into(), made: String::new() }
+        Known { project: project.into(), service: service.into(), source: source.into(), ..Known::default() }
     }
 
     const FILE: &str = "services: {web: {image: a.b/web, command: x, \
@@ -493,7 +507,7 @@ mod tests {
 
     #[test]
     fn a_project_is_a_row_of_commands() {
-        let work = work(&plan(FILE), &BTreeMap::new());
+        let work = work(&plan(FILE), &BTreeMap::new(), false);
         let lines = |steps: &[Step]| steps.iter().map(line).collect::<Vec<_>>();
         let [web, db] = work.as_slice() else { panic!("{}", work.len()) };
         assert_eq!(lines(&web.first), ["baluarte box create web --from a.b/web"]);
@@ -510,18 +524,34 @@ mod tests {
 
     #[test]
     fn what_is_as_the_file_says_stays_alone() {
-        let all = work(&plan(FILE), &BTreeMap::new());
+        let all = work(&plan(FILE), &BTreeMap::new(), false);
         let mut known = BTreeMap::new();
         for (work, source) in all.iter().zip(["a.b/web", "a.b/older"]) {
             let made = work.made.clone();
             known.insert(work.name.clone(), Known { made, ..owned("blog", &work.name, source) });
         }
-        let again = work(&plan(FILE), &known);
+        let again = work(&plan(FILE), &known, false);
         assert!(again.iter().all(|work| work.then.is_empty() && work.ways.is_empty() && work.service.is_none()));
         assert!(again[0].first.is_empty());
         assert_eq!(line(&again[1].first[0]), "baluarte box renew db --from a.b/db");
-        let other = work(&plan(&FILE.replace("it's", "else")), &known);
+        let other = work(&plan(&FILE.replace("it's", "else")), &known, false);
         assert!(other[0].service.is_some() && other[1].service.is_none());
+    }
+
+    #[test]
+    fn a_dockerfile_counts_again_when_somebody_says_so() {
+        let plan = |arg: &str| plan(&format!("services: {{a: {{build: {{context: app, args: [V={arg}]}}}}}}"));
+        let known = |how: &str| {
+            BTreeMap::from([("a".to_owned(), Known { how: how.into(), ..owned("blog", "a", "/srv/blog/app") })])
+        };
+        let first = |arg: &str, known: &BTreeMap<String, Known>, build| {
+            work(&plan(arg), known, build)[0].first.iter().map(line).collect::<String>()
+        };
+        assert_eq!(first("1", &BTreeMap::new(), false), "baluarte box create a --from /srv/blog/app --arg V=1");
+        let known = known("--arg\0V=1\0");
+        assert_eq!(first("1", &known, false), "");
+        assert_eq!(first("1", &known, true), "baluarte box renew a --from /srv/blog/app --arg V=1");
+        assert_eq!(first("2", &known, false), "baluarte box renew a --from /srv/blog/app --arg V=2");
     }
 
     #[test]
