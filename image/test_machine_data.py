@@ -1,0 +1,154 @@
+"""Gives a machine another disk for its files, pulls it out, and takes it to another machine.
+
+Usage: test_machine_data.py <image> [<update> [<test> ...]]. <image> is the one of EDITION=machine, and is only read.
+No test here takes <update>. Every test starts from new disks.
+"""
+
+import random
+import re
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from machine import Machine  # noqa: E402
+from test_machine_disk import GIB, WRONG, empty, expect, holds, restart, start_of, stop, written  # noqa: E402
+
+TROUBLE = "journalctl -b -u 'baluarte-disks*' --no-pager; ls -l /dev/mapper; findmnt; baluarte disk list"
+# A box as `box create` leaves it, without its system: enough to ask what it would see.
+BOX = """mkdir -p /var/lib/baluarte/box/den && cd /var/lib/baluarte/box/den && echo 9 > number && touch reach ports
+echo /var/srv/data/work > shares"""
+
+
+def comes(machine, what, command, seconds=40):
+    """Waits until `command` ends well."""
+    end = time.monotonic() + seconds
+    while (code := machine.run(command)[0]) and time.monotonic() < end:
+        time.sleep(1)
+    expect(what, code == 0, "" if code == 0 else machine.run(TROUBLE)[1])
+
+
+def well(machine, what):
+    comes(machine, what, "test $(systemctl is-system-running) = running")
+
+
+def add(machine, disk="nvme0n1", options=""):
+    """Makes the disk /srv/data. Returns the key for other machines."""
+    code, output = machine.run(f"baluarte disk add {disk} data --erase {disk} {options}", 300)
+    key = re.search(r"^recovery-key=(\S+)$", output, re.MULTILINE)
+    expect("the disk is added, and shows a key", code == 0 and bool(key), output)
+    return key[1] if key else ""
+
+
+def outlives(image, folder):
+    """A disk that is there after a restart, missing at another, pulled out, plugged in, and moved to a new machine."""
+    secret = random.Random().randbytes(32).hex()
+    disk, data = written(image, folder), empty(folder, 3 * GIB)
+    with Machine([(disk, "virtio"), (data, "nvme")]) as machine:
+        machine.ready()
+        listed = machine.check("baluarte disk list")
+        expect("a disk that nobody uses is on the list", re.search(r"^- +nvme0n1 +3G.*not in use$", listed), listed)
+        for words, answer in (
+            ("vda data --erase vda", "started from it"),
+            ("nvme0n1 data --erase sda", "Nothing was changed"),
+            ("nvme0n1 ../data --erase nvme0n1", "small letters"),
+            ("nvme0n1 data --erase nvme0n1 --for nobody-here", "nobody called"),
+        ):
+            code, output = machine.run(f"baluarte disk add {words}")
+            expect(f"refused: {words}", code == 1 and answer in output, output)
+        machine.check("mkdir /srv/full && touch /srv/full/file")
+        code, output = machine.run("baluarte disk add nvme0n1 full --erase nvme0n1")
+        expect("a folder with files is not hidden", code == 1 and "not empty" in output, output)
+        machine.check("sync")
+        expect("nothing was written so far", not start_of(data).strip(b"\0"))
+
+        machine.check("echo ana:x:1000:1000::/home/ana:/bin/bash >> /etc/passwd; echo ana:x:1000: >> /etc/group")
+        key = add(machine, options="--for ana")
+        room = int(machine.check("df --output=size -BM /srv/data | tail -n 1").strip(" M"))
+        expect("the folder has the room of the whole disk", room > 2900, f"{room} MiB")
+        owner = machine.check("stat -c %U:%a /srv/data")
+        expect("it belongs to who it is for, and nobody else gets in", owner == "ana:750", owner)
+        machine.check(f"echo {secret} > /srv/data/kept; mkdir /srv/data/work; chown -R 1000:1000 /srv/data; sync")
+        code, output = machine.run("baluarte disk add nvme0n1 data --erase nvme0n1")
+        expect("nothing takes the disk while it is in use", code == 1, output)
+        machine.check(BOX)
+        code, output = machine.run("/usr/lib/baluarte/commands/box mounts den")
+        expect("a box can see a folder of the disk", code == 0, output)
+
+        expect("the next start is good", (state := restart(machine)) == "running", state)
+        kept = machine.check("cat /srv/data/kept")
+        expect("the files are there again", kept == secret, kept)
+        shown = machine.check("baluarte status")
+        expect("the status has the room on it", re.search(r"^Disk .*data \d+% free", shown, re.MULTILINE), shown)
+        machine.check("baluarte disk close data")
+        time.sleep(3)
+        code, output = machine.run("ls -d /srv/data /dev/mapper/disk-data")
+        expect("a closed disk stays closed, and leaves no folder", "cannot access" in output and code, output)
+        machine.check("baluarte disk open data")
+        machine.check("cd /srv/data && systemd-run --quiet --unit=user --working-directory=/srv/data sleep 1000")
+        code, output = machine.run("baluarte disk close data")
+        expect("a disk that is in use stays", code == 1 and "still uses" in output, output)
+        expect("with its files", (kept := machine.run("cat /srv/data/kept")[1]) == secret, kept)
+        machine.check("systemctl stop user && sync")
+        stop(machine)
+    expect("the disk does not show the text", not holds(data, secret))
+
+    late = ["-drive", f"if=none,id=late,format=raw,file={data}"]
+    with Machine([(disk, "virtio")], extra=late) as machine:
+        state = machine.ready()
+        shown = machine.check("baluarte status")
+        expect("a missing disk is said", state != "running" and "status baluarte-disks" in shown, f"{state}\n{shown}")
+        expect("there is no empty folder in its place", machine.run("ls -d /srv/data")[0] != 0)
+        code, output = machine.run("/usr/lib/baluarte/commands/box mounts den")
+        expect("a box waits for it", code == 1 and "waits for the disk data" in output, output)
+        machine.ask("device_add", driver="usb-storage", drive="late", id="late")
+        comes(machine, "plugged in, it is there by itself", "mountpoint --quiet /srv/data")
+        well(machine, "and the machine is well again")
+        expect("a box goes on", machine.run("/usr/lib/baluarte/commands/box mounts den")[0] == 0)
+        expect("with the same files", (kept := machine.check("cat /srv/data/kept")) == secret, kept)
+
+        machine.check("sync")
+        machine.ask("device_del", id="late")
+        time.sleep(3)
+        machine.ask("blockdev-add", **{"driver": "raw", "node-name": "again",
+                                       "file": {"driver": "file", "filename": str(data)}})  # fmt: skip
+        machine.ask("device_add", driver="usb-storage", drive="again", id="again")
+        comes(
+            machine, "pulled out while open and back, it works", f"grep {secret} /srv/data/kept && touch /srv/data/on"
+        )
+        well(machine, "and nothing failed")
+        machine.check("rm -r /var/lib/baluarte/box/den")
+        stop(machine)
+
+    disk.unlink()
+    disk = written(image, folder)
+    with Machine([(disk, "virtio"), (data, "nvme")]) as machine:
+        expect("a new machine starts beside it", (state := machine.ready()) == "running", state)
+        code, output = machine.run("baluarte disk open data")
+        expect("which does not know it", code == 1 and "has no disk data" in output, output)
+        machine.check(f"echo {key[:-1]}x > /run/wrong; echo {key} > /run/key")
+        code, output = machine.run("baluarte disk adopt data --key /run/wrong")
+        expect("another key opens nothing", code == 1 and "does not open" in output, output)
+        machine.check("baluarte disk adopt data --key /run/key")
+        kept = machine.check("cat /srv/data/kept; stat -c %u /srv/data/kept")
+        expect("with the key the files are there", kept.split() == [secret, "1000"], kept)
+        expect("it starts again", (state := restart(machine)) == "running", state)
+        expect("and still has them", (kept := machine.run("cat /srv/data/kept")[1]) == secret, kept)
+        machine.check("baluarte disk remove data")
+        listed = machine.check("baluarte disk list; ls /srv /var/lib/baluarte/disk")
+        expect("removed, nothing is left of it here", "data" not in listed, listed)
+        machine.check("baluarte disk adopt data --key /run/key")
+        expect("and its files are as they were", (kept := machine.run("cat /srv/data/kept")[1]) == secret, kept)
+
+
+TESTS = {test.__name__: test for test in (outlives,)}
+if __name__ == "__main__":
+    for wanted in sys.argv[3:] or TESTS:
+        print(f"{wanted}: {TESTS[wanted].__doc__}", flush=True)
+        with tempfile.TemporaryDirectory() as place:
+            began = time.monotonic()
+            TESTS[wanted](Path(sys.argv[1]).resolve(), Path(place))
+            print(f"  {time.monotonic() - began:.0f} s", flush=True)
+    print(f"{len(WRONG)} wrong", *WRONG, sep="\n  ")
+    sys.exit(bool(WRONG))

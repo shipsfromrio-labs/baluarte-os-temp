@@ -1,0 +1,11 @@
+# As in baluarte-backup-plugged.service: a disk that is there from the start is too early for the rest of the system, and
+# baluarte-disks.service opens it a moment later.
+[Unit]
+Description=A disk of this machine was plugged in
+DefaultDependencies=no
+ConditionPathExists=/run/dbus/system_bus_socket
+ConditionPathExistsGlob=/var/lib/baluarte/disk/*/key
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl --no-block start baluarte-disks.service

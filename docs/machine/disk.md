@@ -49,6 +49,33 @@ If the disk has no room for your files, or they cannot be read, the machine star
 that are gone after a restart. It says so on the console and when you log in. `/run/baluarte/state` has the details.
 It never erases a partition of files that it cannot open.
 
+## Another disk
+
+For more room than the disk of the system has, or for files that should outlive it:
+
+```
+run0 baluarte disk list                 # shows those that nobody uses
+run0 baluarte disk add sdb data         # erases sdb, shows a key, and makes it /srv/data for you
+```
+
+The folder is there again after every start, and `baluarte status` tells how full it is. A [box](programs.md) can have a
+folder in it, as in `run0 baluarte box share db /srv/data/db`. The disk is encrypted with a key that lies on the disk of
+the system, so it opens by itself, and alone it says nothing. **Write down the key that `add` shows**: with it another
+machine takes the disk as it is, with `run0 baluarte disk adopt data --key FILE`.
+
+| To | Command, as root |
+| --- | --- |
+| unplug it | `baluarte disk close data` |
+| have it back | plug it in, or `baluarte disk open data` |
+| let this machine forget it, and leave the files on it | `baluarte disk remove data` |
+
+If the disk is not there, the machine starts without it, and `baluarte status` says so. There is no `/srv/data` then, so
+that nothing fills the disk of the system by mistake, and a box that shares a folder of it waits instead of starting
+from nothing.
+
+It is one disk and no mirror: when it breaks, its files are gone. `baluarte backup` leaves it out, and says so.
+Ubuntu and Fedora ask you for a partition, a `crypttab`, an `fstab` and a `nofail` for the same.
+
 ## Encryption
 
 On a computer with a TPM 2, the files that you keep are encrypted unless you say no, and open by themselves on that

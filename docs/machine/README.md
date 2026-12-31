@@ -8,6 +8,7 @@ A Linux system for a computer, a virtual machine or a cloud, on which people and
 | To | Command | More |
 | --- | --- | --- |
 | put it on a disk of the computer | `baluarte install` | [disk.md](disk.md) |
+| have more room on another disk | `baluarte disk` | [disk.md](disk.md) |
 | get in, and become administrator | `ssh`, `run0` | [login.md](login.md) |
 | bring programs of Debian, Ubuntu, Fedora, Arch, Alpine or Docker Hub | `baluarte box` | [programs.md](programs.md) |
 | join a private network, or give the machine a fixed address | `baluarte vpn` | [network.md](network.md) |

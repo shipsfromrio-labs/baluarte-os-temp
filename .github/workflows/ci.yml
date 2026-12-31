@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  KERNEL_RUN: 52888705561
+  KERNEL_RUN: 52956315854
 
 jobs:
   gate:
@@ -47,7 +47,7 @@ jobs:
           path: before
           run-id: ${{ env.KERNEL_RUN }}
           github-token: ${{ github.token }}
-      - run: tar --zstd --extract --file before/machine.tar.zst --wildcards "packages/*" && rm -r before
+      - run: tar --zstd --extract --file before/machine.tar.zst --wildcards "packages/*" "kernel/out-machine*" && rm -r before
       - run: image/build.sh
       - run: OUT=next VERSION=9999 image/build.sh
       - run: |
@@ -70,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [network, hardware]
+        test: [data, backup, programs, watch]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
