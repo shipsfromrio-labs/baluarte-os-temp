@@ -107,6 +107,13 @@ do_prepare() {
   wipefs --quiet --all "/dev/$disk"
   systemd-repart --definitions=$work/definitions --key-file=$key --seed=random --empty=force --dry-run=no \
     "/dev/$disk" > $work/log 2>&1 || { cat $work/log >&2; die "$disk could not be prepared."; }
+  # The kernel knows where the partition lies, and learns what it is called only when it reads the table itself. It does
+  # not while udev still looks at the disk.
+  for _ in {1..20}; do
+    udevadm settle --timeout=20
+    ! blockdev --rereadpt "/dev/$disk" 2> $work/log || break
+    sleep 0.5
+  done
   udevadm settle --timeout=20
   for path in $(partitions PARTNAME "$label"); do
     [ "$(disk_of "$path")" != "$disk" ] || part=$path
