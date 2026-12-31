@@ -1,0 +1,97 @@
+# Programs
+
+The system itself is read-only and has no package manager. Programs come in a box: the system of another distribution,
+with its own `apt`, `dnf`, `pacman` or `apk`, set apart from yours. Whatever happens in a box, the system around it
+stays as it was signed.
+
+```
+run0 baluarte box create dev            # Debian; or --from fedora, ubuntu, alpine, arch
+baluarte box enter dev                  # you are root in there: apt update && apt install ripgrep
+baluarte box run dev -- rg --version    # one command, from outside
+baluarte box export dev rg              # and from now on just: rg
+```
+
+Making, changing and removing a box is for root, with `run0`. Members of the group `wheel` use it as they are.
+`baluarte box` alone lists all commands, and `baluarte box list` the boxes. What you install stays after a restart and
+after an update of the system.
+
+## What a box sees
+
+Nothing of yours, until you say so:
+
+```
+run0 baluarte box share dev ~/code
+baluarte box stop dev                   # shares and limits count from the next start of the box
+```
+
+In the box the folder has its full name, `/var/home/ana/code`. A command that you run while you are in it starts there.
+What root of the box writes in it belongs to you. A folder of root, or outside `/home`, `/srv`, `/mnt` and `/media`,
+cannot be shared. Whoever controls the box controls what is in the folder, so do not share all of your home.
+
+- Root of a box is a user without rights outside, from a range of users that only this box has. It has no right to
+  mount, to see other processes, to make devices or to load anything into the kernel, and cannot get one.
+- A box has a network of its own, and reaches the world through your machine. It cannot ask a cloud for the keys of
+  the machine.
+- A box takes 3/4 of the memory at most. `run0 baluarte box limit dev --memory 2G --cpus 2` sets less. When it wants
+  more, the kernel ends something in the box and nothing outside.
+- A box that nobody uses ends by itself after a minute, and the next command starts it again.
+
+## A service in a box
+
+`run0 baluarte box service web -- nginx -g 'daemon off;'` runs that whenever the machine is on. It has to stay in the
+foreground, starts again five seconds after a failure, and writes to `journalctl -u baluarte-box@web`. The machine
+reaches it at the address of the box, `10.213.N.2`, where N is in `/var/lib/baluarte/box/web/number`. For a program that
+refuses to run as root, put `setpriv --reuid=NAME --regid=NAME --init-groups` before it.
+
+## An agent with the programs of a box
+
+An agent that writes code needs compilers, which this system does not have, and a [cell](../adr/0004-agents.md), which
+lets it touch only what it was given. This gives it both:
+
+```
+cd ~/code/project
+run0 baluarte box agent dev -- cargo test
+run0 baluarte box agent dev --connect 443 -- my-agent
+```
+
+The command runs as you and sees the files of the box, read-only, in place of those of the system. It may change the
+folder where you are and nothing else: not the box, not `.git`, which git would obey later when you run it. It has no
+network, except for the ports that `--connect` names. It gets half of the memory and none of the variables around it.
+Afterwards the report of the cell says what it was refused. For a key that the agent needs, put a file in the folder.
+
+Distrobox and Toolbx give a program everything that you have, and a container gives it everything in the container.
+Here one install of the tools serves many agents, and none of them can change the tools for the next.
+
+## Where the systems come from
+
+`/usr/lib/baluarte/box/sources` names the file, the servers and the SHA-256 for each distribution. That list is part of
+the signed system. Nothing opens a file before its sum is right, so a server cannot give you another one. Any other tar
+file of a system works too: `create NAME --from URL --sha256 SUM`.
+
+## Why it is like this
+
+- **Distrobox and Toolbx**, on Fedora Silverblue and others, are made to feel like the system: the home, the devices and
+  the network of the person are all inside. Distrobox says itself that isolation is not what it is for. Our box starts
+  from nothing and gets what you name.
+- **Bottlerocket** and **Flatcar** also have a read-only system and bring tools in a container, `admin` and `toolbox`.
+  Both are for looking after the machine, and have rights over it.
+- **NixOS** runs its containers with `systemd-nspawn`, which is what we use as well. It is part of systemd, so it adds
+  nothing to the image. podman 6.2.1 is a package of 90 MB, and needs conmon, netavark, passt and more.
+- `importctl` of systemd could fetch the systems. It needs libarchive, and with it libxml2, ICU and the library of C++:
+  50 MB, and a library that this system leaves out. We use what is there, `curl`, `sha256sum` and `zstd`, and add `tar`.
+- `machinectl shell` needs an init and D-Bus in the box. Images of distributions have neither. `nsenter` would bring a
+  process of yours into the box. So the box has a small program of ours, `hatch`, as its first process. It makes the
+  terminal or the pipes of a command inside, and hands out only the other ends. Nothing of yours goes in.
+
+## What does not work yet
+
+- Images of Docker Hub and other registries. For a program that comes only as one, install it in a box as its own
+  documentation says for that distribution.
+- Programs with windows, sound and the graphics card: a box has none of these.
+- Containers in a box, and the sandbox of Chrome, Flatpak and Bazel: they make user namespaces, which a box refuses.
+- `sudo`, `su` and `ping` as a user inside: no program in a box gets more rights than who started it. You are root
+  there already. systemd as the init of a box does not run either.
+- IPv6 from a box, and a port of a box that others on the network can reach.
+- Boxes have the addresses 10.213.0.0/16. If your network has them too, a box does not reach that part of it.
+- A box is as old as the list of sources until you update it from inside, and nothing updates it by itself.
+- This machine and all its boxes have one kernel. A flaw in it is a way out of a box, as with every container.

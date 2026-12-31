@@ -37,6 +37,8 @@ table inet baluarte {
 		ct state established,related accept
 		icmp type echo-request accept
 		icmpv6 type { echo-request, nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, mld-listener-query } accept
+		# A box gets nothing from this machine but an echo: what listens here for people is not for it.
+		iifname "ve-*" goto refuse
 		# The answer about an address can come before this machine has one, or from another address than was asked.
 		udp sport 67 udp dport 68 accept
 		ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
@@ -44,8 +46,6 @@ table inet baluarte {
 		tcp dport 22 accept
 		tcp dport @open_tcp accept
 		udp dport @open_udp accept
-		# A box asks this machine for its address.
-		iifname "ve-*" udp dport 67 accept
 	}
 
 	chain output {
@@ -58,6 +58,8 @@ table inet baluarte {
 		type filter hook forward priority filter; policy drop;
 		jump cloud
 		ct state established,related accept
+		# Out to the world, and not to another box.
+		iifname "ve-*" oifname "ve-*" goto refuse
 		iifname "ve-*" accept
 		# Ports of a box that somebody opened with the box.
 		ct status dnat accept

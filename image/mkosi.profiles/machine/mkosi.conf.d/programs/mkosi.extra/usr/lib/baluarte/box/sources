@@ -1,0 +1,11 @@
+# Where `baluarte box create NAME --from ...` takes a system from: its name, the SHA-256 of the file, and the servers
+# that have it. The sum is part of the signed image and is checked before anything opens the file, so no server is
+# trusted. A box gets newer packages from its own distribution. For another file, there is `--from URL --sha256 SUM`.
+#
+# debian is trixie 13.8, the one layer of the official container image. fedora is 45, likewise.
+# ubuntu is 26.04.1 and alpine 3.25.1, the small systems that they publish for this. arch is its bootstrap system.
+debian b0a8c25fcc4a1bd6fb20746ceefa341604da76e8a8044eb166aa1ed4933a72c4 https://mirror.gcr.io/v2/library/debian/blobs/sha256:b0a8c25fcc4a1bd6fb20746ceefa341604da76e8a8044eb166aa1ed4933a72c4
+fedora 8e175e47084c623adddcd538964b569a401efefef5c6a4a3e04b5e28245c4347 https://registry.fedoraproject.org/v2/fedora/blobs/sha256:8e175e47084c623adddcd538964b569a401efefef5c6a4a3e04b5e28245c4347 https://quay.io/v2/fedora/fedora/blobs/sha256:8e175e47084c623adddcd538964b569a401efefef5c6a4a3e04b5e28245c4347
+ubuntu a496a960472ce474a59590b8987d3a1135d3cbef1991f3b1abe8cacfea8bf85a https://cdimage.ubuntu.com/ubuntu-base/releases/26.04.1/release/ubuntu-base-26.04.1-base-amd64.tar.gz
+alpine b1382140c8e6c1b83d2aa7a1e2f1ea96d049110e9e75f79ea64af63ec0fa5a53 https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/alpine-minirootfs-3.25.1-x86_64.tar.gz
+arch 9aae9261f3cbbbec396f73ca0173834f0f451e33679ad753f1a80a0dec7eeb0c https://archive.archlinux.org/iso/2026.12.01/archlinux-bootstrap-2026.12.01-x86_64.tar.zst

@@ -1,0 +1,436 @@
+#!/usr/bin/bash
+# Programs of Debian, Fedora, Ubuntu, Alpine and Arch, in boxes apart from this system
+set -euo pipefail
+umask 022
+library=/usr/lib/baluarte
+# What a box is: its number, its source, what it shares, its limits and its service. Only root writes here, and nothing
+# in a box can. Everything that systemd reads is made from it in /run, so a box needs nothing of /etc.
+state=/var/lib/baluarte/box
+# Root of a box is user 0 in these files, as systemd-nspawn maps it. So nobody else may pass the folder above them.
+trees=/var/lib/machines
+
+usage() {
+  cat << 'END'
+Usage: baluarte box <command>
+  create NAME [--from SOURCE]        a new box from debian (the default), fedora, ubuntu, alpine or arch
+  create NAME --from URL --sha256 SUM  or from any tar file of a system
+  enter NAME                         a shell in it
+  run NAME -- COMMAND...             one command in it
+  list                               the boxes, and what they share
+  share NAME FOLDER                  lets the box read and write a folder; nothing is shared unless you say so
+  unshare NAME FOLDER                takes it back
+  limit NAME [--memory 2G] [--cpus 2]  what the box may use; without options, up to 3/4 of the memory
+  service NAME -- COMMAND...         runs this whenever the machine is on; `service NAME --off` ends that
+  export NAME PROGRAM                puts a program of the box among your own
+  agent NAME [--connect PORT]... -- COMMAND...
+                                     one command in a cell: it sees the programs of the box, and may change only the
+                                     folder where you are
+  stop NAME                          ends everything in the box; the next command starts it again
+  remove NAME [--yes]                the box and all that is in it
+END
+}
+
+die() {
+  echo "baluarte box: $*" >&2
+  exit 1
+}
+
+need_root() {
+  [ "$EUID" = 0 ] || die "this needs root: run0 baluarte box ..."
+}
+
+# One change at a time. The descriptor closes, and the lock opens, when this program ends.
+lock() {
+  need_root
+  mkdir -p /run/baluarte
+  exec 9> /run/baluarte/box.lock
+  flock 9
+}
+
+# A network card has a name of up to 15 letters, and "ve-" is part of it.
+check_name() {
+  [[ ${1-} =~ ^[a-z][a-z0-9-]{0,11}$ ]] || die "a box is named with up to 12 of a-z, 0-9 and -, a letter first"
+}
+
+check_box() {
+  check_name "${1-}"
+  [ -d "$state/$1" ] || die "there is no box $1"
+}
+
+# Whether a folder may be in a box. Root of the box writes there as the owner of the folder, so that is never root: a
+# program that it leaves there with the right to run as its owner would then be a way out. Somebody can also have put a
+# link in its place since it was shared, so this is asked again at every start.
+sound() {
+  local other='[:\"'\''[:cntrl:]]'
+  [[ ! $1 =~ $other ]] && [ "$(realpath -e -- "$1" 2> /dev/null)" = "$1" ] && [ -d "$1" ] || return 1
+  [[ $1 == /var/home/?* || $1 == /var/srv/?* || $1 == /srv/?* || $1 == /mnt/?* || $1 == /media/?* ]] || return 1
+  [ "$(stat -c %u -- "$1")" != 0 ]
+}
+unsound="it must be a folder that belongs to a person and not to root, in /home, /srv, /mnt or /media, and its name \
+may have no quote, colon or backslash"
+
+# Words as any /bin/sh reads them. The quotes that bash makes by itself are not for others.
+quote() {
+  local word one="'" four="'\\''"
+  for word; do
+    printf "'%s' " "${word//"$one"/"$four"}"
+  done
+}
+
+# Tells systemd about these boxes and opens the way into them.
+set_up() {
+  local name number dropin
+  local -a sockets=() services=()
+  mkdir -p /run/systemd/network
+  for name; do
+    number=$(< "$state/$name/number")
+    # Only the machine and the box are on this network. Its packets go to the world as those of the machine. IPv6 would
+    # need the machine to be a router, which then stops asking other routers for its own address.
+    cat > "/run/systemd/network/70-box-$name.network" << END
+[Match]
+Kind=veth
+Name=ve-$name
+[Link]
+RequiredForOnline=no
+[Network]
+Address=10.213.$number.1/30
+IPMasquerade=ipv4
+LinkLocalAddressing=no
+IPv6AcceptRA=no
+LLDP=no
+END
+    dropin=/run/systemd/system/baluarte-box@$name.service.d
+    mkdir -p "$dropin"
+    {
+      echo "[Service]"
+      [ ! -e "$state/$name/limits" ] || cat "$state/$name/limits"
+      [ ! -e "$state/$name/service" ] || printf 'Restart=on-failure\nRestartSec=5\n'
+    } > "$dropin/50-box.conf"
+    sockets+=("baluarte-box@$name.socket")
+    [ ! -e "$state/$name/service" ] || services+=("baluarte-box@$name.service")
+  done
+  [ ${#sockets[@]} -gt 0 ] || return 0
+  systemctl daemon-reload
+  networkctl reload || echo "baluarte box: without systemd-networkd, boxes have no network" >&2
+  systemctl start "${sockets[@]}"
+  # A box waits for the end of the boot, and this runs in the boot.
+  [ ${#services[@]} = 0 ] || systemctl start --no-block "${services[@]}"
+}
+
+# At boot, for every box.
+do_up() {
+  local folder
+  local -a names=()
+  need_root
+  for folder in "$state"/*/; do
+    [ ! -s "$folder/number" ] || names+=("$(basename "$folder")")
+  done
+  set_up "${names[@]}"
+}
+
+# Right before a box starts: what of outside it sees. systemd-nspawn ignores the folders of this file if its command
+# line names any, so all of them are here.
+do_mounts() {
+  local folder
+  check_box "${1-}"
+  mkdir -p /run/systemd/nspawn
+  {
+    printf '[Exec]\nParameters=/run/hatch serve 10.213.%s.2\n[Files]\n' "$(< "$state/$1/number")"
+    printf 'BindReadOnly=%s\n' "$library/hatch:/run/hatch" "$state/$1:/run/box"
+    while IFS= read -r folder; do
+      if sound "$folder"; then
+        printf 'Bind=%s:%s:rootidmap\n' "$folder" "$folder"
+      else
+        echo "$folder is not shared with box $1 this time: $unsound" >&2
+      fi
+    done < "$state/$1/shares"
+  } > "/run/systemd/nspawn/$1.nspawn"
+}
+
+do_create() {
+  local name=${1-} from=debian sum='' url got tree number=1
+  local -a source=() urls=() inner
+  check_name "$name"
+  shift
+  while [ $# -gt 0 ]; do
+    [ $# -ge 2 ] || die "$1 needs a value"
+    case $1 in
+      --from) from=$2 ;;
+      --sha256) sum=$2 ;;
+      *) die "create does not know $1" ;;
+    esac
+    shift 2
+  done
+  if [[ $from == *://* ]]; then
+    [[ $sum =~ ^[0-9a-f]{64}$ ]] || die "for a file from elsewhere, give its SHA-256 with --sha256"
+    urls=("$from")
+  else
+    [ -z "$sum" ] || die "the sum of $from is part of this system"
+    while read -r -a source && [ "${source[0]-}" != "$from" ]; do :; done < "$library/box/sources"
+    [[ $from =~ ^[a-z]+$ ]] && [ ${#source[@]} -gt 2 ] || die "the sources are $(sed -n 's/^\([a-z]*\) .*/\1/p' \
+      "$library/box/sources" | xargs), or a URL"
+    sum=${source[1]} urls=("${source[@]:2}")
+  fi
+
+  lock
+  [ ! -e "$state/$name" ] && [ ! -e "$trees/$name" ] || die "there is a box $name already"
+  while grep -qsx "$number" "$state"/*/number; do
+    number=$((number + 1))
+  done
+  [ "$number" -le 254 ] || die "there are 254 boxes already"
+  mkdir -p "$state" "$trees"
+  chmod 0700 "$trees"
+  temp=$(mktemp -d "$trees/.new-XXXXXX")
+  trap 'rm -rf --one-file-system "$temp"' EXIT
+
+  for url in "${urls[@]}"; do
+    echo "Getting $url"
+    if curl --fail --location --proto '=https,http' --retry 2 --silent --show-error --output "$temp/file" "$url"; then
+      got=$(sha256sum < "$temp/file")
+      [ "${got%% *}" != "$sum" ] || break
+      echo "It is another file: its SHA-256 is ${got%% *}, and not $sum" >&2
+    fi
+    rm -f "$temp/file"
+  done
+  [ -e "$temp/file" ] || die "no server gave the right file, and nothing was opened"
+
+  # zstd opens gzip and xz too, and lets a plain tar file through. The box gets its devices from systemd-nspawn.
+  mkdir "$temp/tree"
+  zstd -dcf "$temp/file" | tar --extract --directory "$temp/tree" --numeric-owner --anchored \
+    --exclude='dev/*' --exclude='./dev/*' --exclude='root.x86_64/dev/*'
+  tree=$temp/tree
+  if [ ! -d "$tree/usr" ]; then
+    # The one of Arch has everything in a folder, next to a list of its packages.
+    inner=("$tree"/*/usr)
+    tree=${inner[0]%/usr}
+  fi
+  [ ! -L "$tree" ] && [ -d "$tree/usr" ] && [ ! -L "$tree/usr" ] || die "there is no system in that file"
+  chmod 0755 "$tree"
+  mv "$tree" "$trees/$name"
+  mkdir "$state/$name"
+  : > "$state/$name/shares"
+  echo "$from" > "$state/$name/source"
+  echo "$number" > "$state/$name/number"
+  set_up "$name"
+  if [ "${#source[@]}" -gt 0 ] && [ -e "$library/box/$from.setup" ]; then
+    "$library/hatch" run "$name" / /bin/sh -c "$(< "$library/box/$from.setup")" \
+      || die "box $name is there, and preparing it failed: see above"
+  fi
+  echo "Box $name is ready: baluarte box enter $name"
+}
+
+# Runs a command in the folder where the person is, if the box shares it.
+run_in() {
+  local name=$1 folder=/root here share
+  shift
+  check_box "$name"
+  if [ ! -S "/run/baluarte/box/$name" ] && [ "$EUID" = 0 ]; then
+    set_up "$name"
+  fi
+  [ -w "/run/baluarte/box/$name" ] || die "box $name answers only root and members of the group wheel"
+  here=$(pwd -P) || here=/
+  while IFS= read -r share; do
+    [[ $here/ != "$share"/* ]] || folder=$here
+  done < "$state/$name/shares"
+  "$library/hatch" run "$name" "$folder" "$@"
+}
+
+do_run() {
+  local name=${1-}
+  [ $# -gt 0 ] && shift
+  [ "${1-}" != -- ] || shift
+  [ $# -gt 0 ] || die "usage: baluarte box run NAME -- COMMAND..."
+  run_in "$name" "$@"
+}
+
+do_enter() {
+  run_in "${1-}" /bin/sh -c 'exec "$(command -v bash || echo /bin/sh)" -l'
+}
+
+do_list() {
+  local folder name on shares
+  for folder in "$state"/*/; do
+    [ -e "$folder/number" ] || continue
+    name=$(basename "$folder")
+    on=$(systemctl is-active "baluarte-box@$name.service") || true
+    [ "$on" = active ] && on=on || on=off
+    [ ! -e "$folder/service" ] || on="$on, a service"
+    shares=$(paste -sd ' ' "$folder/shares")
+    printf '%-12s %-14s from %s, shares %s\n' "$name" "$on" "$(< "$folder/source")" "${shares:-nothing}"
+  done
+}
+
+# What a box is changes only between two of its starts.
+when() {
+  if systemctl --quiet is-active "baluarte-box@$1.service"; then
+    echo "Box $1 is on, and this counts from its next start: baluarte box stop $1"
+  fi
+}
+
+do_share() {
+  local folder
+  lock
+  check_box "${1-}"
+  folder=$(realpath -e -- "${2-}") && sound "$folder" || die "${2-} cannot be shared: $unsound"
+  grep -qxF -- "$folder" "$state/$1/shares" || printf '%s\n' "$folder" >> "$state/$1/shares"
+  when "$1"
+}
+
+do_unshare() {
+  local folder
+  lock
+  check_box "${1-}"
+  # The folder itself can be gone.
+  folder=$(realpath -m -- "${2-}")
+  grep -qxF -- "$folder" "$state/$1/shares" || die "box $1 does not share $folder"
+  grep -vxF -- "$folder" "$state/$1/shares" > "$state/$1/shares.new" || true
+  mv "$state/$1/shares.new" "$state/$1/shares"
+  when "$1"
+}
+
+do_limit() {
+  local name=${1-} limits=''
+  lock
+  check_box "$name"
+  shift
+  while [ $# -gt 0 ]; do
+    if [ "$1" = --memory ] && [[ ${2-} =~ ^[1-9][0-9]{0,5}[MG]$ ]]; then
+      limits+="MemoryMax=$2"$'\nMemorySwapMax=0\n'
+    elif [ "$1" = --cpus ] && [[ ${2-} =~ ^[1-9][0-9]{0,3}$ ]]; then
+      limits+="CPUQuota=${2}00%"$'\n'
+    else
+      die "usage: baluarte box limit NAME [--memory 512M or 2G] [--cpus 2]"
+    fi
+    shift 2
+  done
+  printf %s "$limits" > "$state/$name/limits"
+  set_up "$name"
+  when "$name"
+}
+
+do_service() {
+  local name=${1-}
+  lock
+  check_box "$name"
+  shift
+  systemctl --no-warn stop "baluarte-box@$name.service"
+  if [ "$*" = --off ]; then
+    rm -f "$state/$name/service"
+  else
+    [ "${1-}" != -- ] || shift
+    [ $# -gt 0 ] || die "usage: baluarte box service NAME -- COMMAND..., or --off"
+    printf 'exec %s\n' "$(quote "$@")" > "$state/$name/service"
+  fi
+  set_up "$name"
+}
+
+do_export() {
+  local name=${1-} program=${2-} file mark="# From \`baluarte box export\`."
+  [[ $program =~ ^[A-Za-z0-9_][A-Za-z0-9._+-]*$ ]] || die "usage: baluarte box export NAME PROGRAM"
+  run_in "$name" /bin/sh -c 'command -v "$1"' sh "$program" > /dev/null || die "box $name has no program $program"
+  file=$HOME/.local/bin/$program
+  [ ! -e "$file" ] || grep -qxF "$mark" "$file" || die "$file is there already, and is something else"
+  mkdir -p "$HOME/.local/bin"
+  printf '#!/usr/bin/bash\n%s\nexec baluarte box run %s -- %s "$@"\n' "$mark" "$name" "$program" > "$file"
+  chmod +x "$file"
+  echo "$program now runs in box $name"
+}
+
+# A cell needs user namespaces of its own, which a box does not give. So the cell is made outside, on the files of the
+# box, and what it runs never was in the box: it has none of the network, shares and processes of it.
+do_agent() {
+  local name=${1-} work tree uid gid folder mode=--pipe code=0 memory
+  local -a ports=() execute=() more=()
+  need_root
+  check_box "$name"
+  shift
+  while [ "${1-}" = --connect ]; do
+    [[ ${2-} =~ ^[1-9][0-9]{0,4}$ ]] || die "--connect takes the number of a port"
+    ports+=("$2")
+    shift 2
+  done
+  [ "${1-}" != -- ] || shift
+  [ $# -gt 0 ] || die "usage: baluarte box agent NAME [--connect PORT]... -- COMMAND..."
+  work=$(pwd -P)
+  sound "$work" && [[ $work != *[[:space:]]* && ! $work =~ ^/var/home/[^/]*$ ]] \
+    || die "an agent works in the folder where you are, and this cannot be one: $unsound or space. Nor all of a home"
+  read -r uid gid < <(stat -c '%u %g' "$work")
+
+  tree=$trees/$name
+  for folder in usr opt bin sbin lib lib32 lib64; do
+    [ ! -d "$tree/$folder" ] || [ -L "$tree/$folder" ] || execute+=("'/$folder'")
+  done
+  if [ ${#ports[@]} -gt 0 ]; then
+    ports+=(53)
+    more+=(--property=BindReadOnlyPaths=/run/systemd/resolve/resolv.conf:/etc/resolv.conf)
+  fi
+  memory=$(($(sed -n 's/^MemTotal: *\([0-9]*\) kB$/\1/p' /proc/meminfo) / 2048))
+  list() { local IFS=,; echo "$*"; }
+  mkdir -p /run/baluarte
+  temp=$(mktemp -d /run/baluarte/agent-XXXXXX)
+  trap 'rm -rf "$temp"' EXIT
+  {
+    echo "read = ['/etc']"
+    # What an agent builds, it also has to run.
+    echo "execute = [$(list "${execute[@]}" "'$work'")]"
+    echo "write = ['$work']"
+    # The person runs git here later, outside, and git runs what this folder says.
+    [ ! -e "$work/.git" ] || echo "keep = ['$work/.git']"
+    echo "connect = [$(list "${ports[@]}")]"
+    echo "env = ['PATH', 'HOME', 'LANG', 'TERM']"
+    printf 'uid = %s\ngid = %s\nmemory_mib = %s\nprocesses = 1024\n' "$uid" "$gid" "$memory"
+  } > "$temp/policy"
+
+  if [ -t 0 ] && [ -t 1 ]; then
+    mode=--pty
+  fi
+  systemd-run --quiet --collect --wait "$mode" --service-type=exec --expand-environment=no --slice=machine.slice \
+    --working-directory="$work" --property=RootDirectory="$tree" --property=MountAPIVFS=yes \
+    --property=BindReadOnlyPaths=/usr/bin/cell:/run/baluarte/cell --property=BindPaths="$temp:/run/baluarte/agent" \
+    --property=BindPaths="$work" "${more[@]}" --setenv=PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
+    --setenv=HOME=/tmp --setenv=LANG=C.UTF-8 --setenv=TERM="${TERM:-dumb}" \
+    /run/baluarte/cell --policy /run/baluarte/agent/policy --cgroup /sys/fs/cgroup/cells \
+    --report /run/baluarte/agent/report -- "$@" || code=$?
+  if [ -s "$temp/report" ] && ! grep -q '"refused":\[\]' "$temp/report"; then
+    echo "The cell refused some of what it tried:" >&2
+    cat "$temp/report" >&2
+  fi
+  return "$code"
+}
+
+do_stop() {
+  need_root
+  check_box "${1-}"
+  systemctl --no-warn stop "baluarte-box@$1.service"
+}
+
+do_remove() {
+  local name=${1-} answer
+  check_name "$name"
+  lock
+  [ -e "$state/$name" ] || [ -e "$trees/$name" ] || die "there is no box $name"
+  if [ "${2-}" != --yes ]; then
+    [ -t 0 ] || die "this deletes all that is in box $name; say --yes"
+    read -r -p "This deletes box $name and all that is in it. Its name again: " answer
+    [ "$answer" = "$name" ] || die "box $name stays"
+  fi
+  systemctl stop "baluarte-box@$name.socket" "baluarte-box@$name.service"
+  rm -rf --one-file-system "${trees:?}/$name"
+  rm -rf "${state:?}/$name" "/run/systemd/system/baluarte-box@$name.service.d" \
+    "/run/systemd/nspawn/$name.nspawn" "/run/systemd/network/70-box-$name.network"
+  systemctl daemon-reload
+  networkctl reload || true
+}
+
+case ${1-} in
+  create | enter | run | list | share | unshare | limit | service | export | agent | stop | remove | up | mounts)
+    command=do_$1
+    shift
+    "$command" "$@"
+    ;;
+  '' | help | --help) usage ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

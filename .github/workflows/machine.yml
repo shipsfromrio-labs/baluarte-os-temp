@@ -3,7 +3,7 @@ name: machine
 # The edition for hardware and clouds: builds it once, and tries each of its subjects on a machine of its own.
 on:
   pull_request:
-    paths: [cell/**, image/**, kernel/**, packages/**, witness/**, .github/workflows/machine.yml]
+    paths: ["*/src/**", Cargo.lock, image/**, kernel/**, packages/**, .github/workflows/machine.yml]
   workflow_dispatch:
 
 permissions: {}

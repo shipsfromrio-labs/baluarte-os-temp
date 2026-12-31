@@ -1,0 +1,38 @@
+# The system of a box, without its init: the only process that comes from here is `hatch`, which starts what the person
+# asks for and ends the box when nothing runs in it. `baluarte box` writes the rest of what a box is, in /run.
+[Unit]
+Description=Box %i
+# A box is not part of the trial of an update. Nothing that a person installs may send the machine back.
+After=boot-complete.target network.target systemd-networkd.service systemd-resolved.service
+RequiresMountsFor=/var/lib/machines/%i /var/lib/baluarte
+# One that cannot start is a matter of whoever calls it, and no failure of the machine.
+CollectMode=inactive-or-failed
+StartLimitIntervalSec=10
+StartLimitBurst=10
+
+[Service]
+Type=notify
+ExecStartPre=/usr/lib/baluarte/commands/box mounts %i
+# Root in here is a user without rights outside, from a range of 65536 that only this box has. The capabilities that are
+# dropped it does not even have over its own namespaces. NET_ADMIN sets the address, and hatch then gives it up.
+ExecStart=systemd-nspawn --quiet --keep-unit --register=no --machine=%i --directory=/var/lib/machines/%i \
+  --private-users=pick --network-veth --no-new-privileges=yes --kill-signal=SIGTERM --link-journal=no \
+  --resolv-conf=replace-uplink "--restrict-address-families=AF_INET AF_INET6 AF_UNIX AF_NETLINK" \
+  --drop-capability=CAP_AUDIT_CONTROL,CAP_AUDIT_WRITE,CAP_DAC_READ_SEARCH,CAP_IPC_OWNER,CAP_LEASE \
+  --drop-capability=CAP_LINUX_IMMUTABLE,CAP_MKNOD,CAP_NET_BROADCAST,CAP_NET_RAW,CAP_SYS_ADMIN,CAP_SYS_BOOT \
+  --drop-capability=CAP_SYS_NICE,CAP_SYS_PTRACE,CAP_SYS_RESOURCE,CAP_SYS_TTY_CONFIG
+ExecStopPost=systemd-nspawn --cleanup --machine=%i
+KillMode=mixed
+TimeoutStopSec=20
+SuccessExitStatus=133
+Slice=machine.slice
+Delegate=yes
+DelegateSubgroup=supervisor
+DevicePolicy=closed
+DeviceAllow=char-pts rw
+# `baluarte box limit` sets others. When a box is out of memory the kernel ends something in it, and nothing outside.
+MemoryMax=75%
+TasksMax=8192
+OOMPolicy=continue
+# Where clouds give the secrets of a machine to whoever asks from it.
+IPAddressDeny=link-local 168.63.129.16 fd00:ec2::254
