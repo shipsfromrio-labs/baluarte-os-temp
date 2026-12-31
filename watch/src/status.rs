@@ -34,6 +34,8 @@ struct Status {
     available: Option<String>,
     failed_services: Option<Vec<String>>,
     disk_free_percent: Option<u32>,
+    /// Those of `baluarte disk` that are open.
+    added_disks: Vec<Added>,
     /// Only disks that say how they are. A virtual one often does not.
     disks: Option<Vec<Disk>>,
     memory_free_percent: Option<u32>,
@@ -63,6 +65,12 @@ struct Flaw {
     no_microcode: bool,
 }
 
+#[derive(Debug, PartialEq, Eq, Serialize)]
+struct Added {
+    name: String,
+    free_percent: Option<u32>,
+}
+
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default)]
 struct Session {
@@ -88,6 +96,7 @@ pub fn show(json: bool) -> io::Result<()> {
 }
 
 fn look() -> Status {
+    let mounts = fs::read_to_string("/proc/self/mountinfo").ok();
     let release = fs::read_to_string("/etc/os-release").unwrap_or_default();
     let version = signs::version(&release).map(str::to_owned);
     let entries = version.as_deref().and_then(|version| Entries::read(version).ok());
@@ -102,12 +111,19 @@ fn look() -> Status {
         failed_services: ask("systemctl", &["list-units", "--failed", "--plain", "--no-legend", "--full"])
             .map(|text| text.lines().filter_map(|line| Some(line.split_whitespace().next()?.to_owned())).collect()),
         disk_free_percent: ask("df", &["--output=pcent", "/var"]).and_then(|text| free(&text)),
+        added_disks: added(mounts.as_deref().unwrap_or_default(), Path::new("/sys/class/block"))
+            .into_iter()
+            .map(|name| {
+                let used = ask("df", &["--output=pcent", &format!("/var/srv/{name}")]);
+                Added { free_percent: used.and_then(|text| free(&text)), name }
+            })
+            .collect(),
         disks: as_root.then(disks::all),
         memory_free_percent: fs::read_to_string("/proc/meminfo").ok().and_then(|text| memory(&text)),
         hottest_celsius: hottest(),
         clock_right: ask("timedatectl", &["show", "--property=NTPSynchronized", "--value"])
             .and_then(|text| yes(text.trim())),
-        state: fs::read_to_string("/proc/self/mountinfo").ok().and_then(|mounts| state(&mounts)),
+        state: mounts.as_deref().and_then(state),
         copied: as_root.then_some(copied_days_ago.is_some()),
         copied_days_ago,
         // Four bytes of attributes come first.
@@ -193,6 +209,21 @@ fn state(mounts: &str) -> Option<&'static str> {
     Some(if name.is_ok_and(|name| name.starts_with("CRYPT-")) { "encrypted" } else { "not encrypted" })
 }
 
+/// The names of the disks that `baluarte disk` opened, from the list of mounts. btrfs calls a device what it heard last,
+/// and that is /dev/mapper/disk-data or /dev/dm-1.
+fn added(mounts: &str, blocks: &Path) -> Vec<String> {
+    let name = |line: &str| {
+        let name = line.split(' ').nth(4)?.strip_prefix("/var/srv/")?;
+        let device = line.split_once(" - ")?.1.split(' ').nth(1)?;
+        let called = match device.strip_prefix("/dev/mapper/") {
+            Some(called) => called.to_owned(),
+            None => fs::read_to_string(blocks.join(device.strip_prefix("/dev/")?).join("dm/name")).ok()?,
+        };
+        (called.trim().strip_prefix("disk-") == Some(name)).then(|| name.to_owned())
+    };
+    mounts.lines().filter_map(name).collect()
+}
+
 /// The version in the list of `baluarte update`.
 fn available(list: &str) -> Option<String> {
     let version = list.lines().find_map(|line| line.strip_prefix("# version: "))?.trim();
@@ -270,6 +301,11 @@ fn advice(status: &Status) -> String {
     }
     if status.disk_free_percent.is_some_and(|free| free < 10) {
         return "Make room on the disk. What fills it: du --one-file-system --max-depth=2 --human-readable /var".into();
+    }
+    if let Some(Added { name, .. }) =
+        status.added_disks.iter().find(|disk| disk.free_percent.is_some_and(|free| free < 10))
+    {
+        return format!("Make room on the disk {name}. What fills it: du --max-depth=2 --human-readable /srv/{name}");
     }
     if status.clock_right == Some(false) {
         return "The clock was not set by the network. Look at the network: networkctl".into();
@@ -363,6 +399,8 @@ fn screen(status: &Status) -> String {
         None => UNKNOWN.into(),
     };
     let percent = |value: Option<u32>| or_unknown(value.map(|value| format!("{value}% free")));
+    let mut room = vec![percent(status.disk_free_percent)];
+    room.extend(status.added_disks.iter().map(|disk| format!("{} {}", disk.name, percent(disk.free_percent))));
     let mut ports = vec!["22/tcp".to_owned()];
     ports.extend(status.open_ports.iter().cloned());
     let firewall = choice(status.firewall, &format!("on, open: {}", ports.join(" ")), "OFF");
@@ -387,7 +425,7 @@ fn screen(status: &Status) -> String {
         ("Version", version),
         ("Next version", next),
         ("Services", failed),
-        ("Disk", percent(status.disk_free_percent)),
+        ("Disk", room.join(", ")),
         ("Disk health", about_disks(status)),
         ("Memory", percent(status.memory_free_percent)),
         ("Temperature", or_unknown(heat)),
@@ -463,6 +501,25 @@ mod tests {
         let disk = "30 1 8:1 / /var rw shared:2 - ext4 /dev/null rw\n";
         assert_eq!(state(&format!("{tmpfs}{disk}")), Some("not encrypted"));
         assert_eq!(state("24 1 0:22 / /run rw - tmpfs tmpfs rw\n"), None);
+    }
+
+    #[test]
+    fn a_disk_that_was_added_is_on_the_line_of_disks() {
+        let line = |place: &str, device: &str| format!("9 1 0:9 / {place} rw - btrfs {device} rw\n");
+        let mounts = line("/var", "/dev/mapper/state")
+            + &line("/var/srv/data", "/dev/mapper/disk-data")
+            + &line("/run/box/data", "/dev/mapper/disk-data")
+            + &line("/var/srv/other", "/dev/sdb1")
+            + &line("/var/srv/late", "/dev/dm-7");
+        let blocks = std::env::temp_dir().join(format!("baluarte-added-{}", std::process::id()));
+        fs::create_dir_all(blocks.join("dm-7/dm")).unwrap();
+        fs::write(blocks.join("dm-7/dm/name"), "disk-late\n").unwrap();
+        assert_eq!(added(&mounts, &blocks), ["data", "late"]);
+        fs::remove_dir_all(blocks).unwrap();
+        let mut status = Status { as_root: true, disk_free_percent: Some(50), ..Status::default() };
+        status.added_disks = vec![Added { name: "data".into(), free_percent: Some(9) }];
+        assert!(screen(&status).contains("50% free, data 9% free"));
+        assert!(advice(&status).starts_with("Make room on the disk data."));
     }
 
     #[test]

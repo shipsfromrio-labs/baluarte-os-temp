@@ -150,7 +150,6 @@ Version: 5.3-2
     def test_arch_is_asked_about_every_package_by_its_recipe(self):
         packages = {"libgcc": "16.2.1+r23-1", "libstdc++": "16.2.1+r23-1", "tzdata": "1:2026f-1", "perl": "5.44.0-1",
                     "glibc": "2.44+r108+gcea36da5af2b-0.1"}  # fmt: skip
-        ours = (TOML.parent.parent / "packages/glibc/base").read_text().strip().replace("+", "%2B")
         asked = []
 
         def ask(url):
@@ -158,10 +157,14 @@ Version: 5.3-2
             return packaging([("2026-12-28", "CVE-2026-1")] if "tzdata" in url else [])
 
         findings = {}
-        days = exposure.add_later(findings, packages, NAMES, date(2026, 12, 30), ask)
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(exposure, "HERE", Path(folder, "bench")):
+            Path(folder, "packages/glibc").mkdir(parents=True)
+            Path(folder, "packages/glibc/base").write_text("2.44+r95+ga19add984c22-1\n")
+            days = exposure.add_later(findings, packages, NAMES, date(2026, 12, 30), ask)
         self.assertEqual(days, {("tzdata", "CVE-2026-1"): 2})
         self.assertEqual(findings, {"tzdata": NOTHING | {"later": ["CVE-2026-1"]}})
-        tags = [("gcc", "16.2.1%2Br23-1"), ("tzdata", "1-2026f-1"), ("glibc", ours)]
+        tags = [("gcc", "16.2.1%2Br23-1"), ("tzdata", "1-2026f-1"),
+                ("glibc", "2.44%2Br95%2Bga19add984c22-1")]  # fmt: skip
         self.assertEqual(asked, [f"{name}/repository/compare?from={tag}&to=main" for name, tag in tags])
 
     def test_a_part_of_an_answer_from_arch_is_no_answer(self):

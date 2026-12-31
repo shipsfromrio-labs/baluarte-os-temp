@@ -1,0 +1,13 @@
+[Unit]
+Description=Open the disks that were added to this machine
+ConditionPathExistsGlob=/var/lib/baluarte/disk/*/key
+RequiresMountsFor=/var/lib/baluarte /var/srv
+# So that no box finds its folder empty.
+Before=baluarte-boxes.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/baluarte/commands/disk up
+
+[Install]
+WantedBy=multi-user.target

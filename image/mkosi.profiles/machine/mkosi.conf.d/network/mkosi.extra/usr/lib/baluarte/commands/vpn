@@ -1,0 +1,215 @@
+#!/usr/bin/bash
+# Private networks (VPN) with WireGuard, from the file that the other side gave you
+set -euo pipefail
+folder=/etc/systemd/network
+
+usage() {
+  cat << 'END'
+Usage: baluarte vpn <command>
+  add NAME FILE    joins the network that this file of WireGuard describes, now and at every start; - in the place of
+                   FILE reads a pipe
+  list             the networks, and when the other side was last heard
+  remove NAME      leaves it, and forgets its key
+  key              a new pair of keys, for a file that you write yourself
+END
+}
+
+die() {
+  echo "baluarte vpn: $*" >&2
+  exit 1
+}
+
+need_root() {
+  [ "$EUID" = 0 ] || die "this needs root: run0 baluarte vpn ..."
+}
+
+check_name() {
+  [[ ${1-} =~ ^[a-z][a-z0-9-]{0,14}$ && $1 != ve-* ]] \
+    || die "a network is named with up to 15 of a-z, 0-9 and -, a letter first"
+}
+
+# Whether something is an address, with or without the size of its network.
+is_address() {
+  [[ $1 =~ ^([0-9]{1,3}(\.[0-9]{1,3}){3}|[0-9a-fA-F:]*:[0-9a-fA-F:.]*)(/[0-9]{1,3})?$ ]]
+}
+
+# Reads the file of the other side, and sets `device` and `network`: what systemd-networkd wants to know. The file can
+# come from a stranger. So each value has to look like what it is, and nothing in it is ever a command.
+read_file() {
+  local name=$1 line part='' field value one number=0 whole='' search=''
+  local key='^[A-Za-z0-9+/]{43}=$' count='^[0-9]{1,5}$' end='^(\[[0-9a-fA-F:.]+\]|[A-Za-z0-9.-]+):[0-9]{1,5}$'
+  local peers='' interface='' addresses='' dns='' mtu='' private=''
+  while IFS= read -r line || [ -n "$line" ]; do
+    number=$((number + 1))
+    line=${line%%#*}
+    line=${line//[$'\r\t ']/}
+    case ${line,,} in
+      '') continue ;;
+      '[interface]')
+        part=interface
+        continue
+        ;;
+      '[peer]')
+        part=peer
+        peers+=$'\n[WireGuardPeer]\n'
+        continue
+        ;;
+    esac
+    [[ $line == *=* ]] || die "line $number makes no sense"
+    field=${line%%=*} value=${line#*=}
+    field=${field,,}
+    case $part:$field in
+      interface:privatekey) [[ $value =~ $key ]] && private=$value ;;
+      interface:listenport) [[ $value =~ $count ]] && interface+="ListenPort=$value"$'\n' ;;
+      interface:mtu) [[ $value =~ $count ]] && mtu="MTUBytes=$value"$'\n' ;;
+      interface:address)
+        for one in ${value//,/ }; do
+          is_address "$one" || die "line $number: $one is no address"
+          addresses+="Address=$one"$'\n'
+        done
+        ;;
+      interface:dns)
+        for one in ${value//,/ }; do
+          if is_address "$one"; then
+            dns+="DNS=$one"$'\n'
+          elif [[ $one =~ ^[A-Za-z0-9.-]+$ ]]; then
+            search+=" $one"
+          else
+            die "line $number: $one is no server of names"
+          fi
+        done
+        ;;
+      interface:pre* | interface:post*)
+        die "line $number wants to run a command as root, and that is never done. Take it out if you can do without it"
+        ;;
+      peer:publickey) [[ $value =~ $key ]] && peers+="PublicKey=$value"$'\n' ;;
+      peer:presharedkey) [[ $value =~ $key ]] && peers+="PresharedKey=$value"$'\n' ;;
+      peer:endpoint) [[ $value =~ $end ]] && peers+="Endpoint=$value"$'\n' ;;
+      peer:persistentkeepalive) [[ $value =~ ^([0-9]{1,5}|off)$ ]] && peers+="PersistentKeepalive=$value"$'\n' ;;
+      peer:allowedips)
+        for one in ${value//,/ }; do
+          is_address "$one" || die "line $number: $one is no address"
+          peers+="AllowedIPs=$one"$'\n'
+          [[ $one != 0.0.0.0/0 && $one != ::/0 ]] || whole=yes
+        done
+        ;;
+      *) die "line $number says $field, and this does not know what that is here" ;;
+    esac || die "line $number: the value of $field makes no sense"
+  done
+  [ -n "$private" ] || die "the file has no PrivateKey"
+  [ -n "$addresses" ] || die "the file has no Address"
+  [[ $peers == *PublicKey=* ]] || die "the file names nobody at the other side"
+
+  device="[NetDev]
+Name=$name
+Kind=wireguard
+$mtu
+[WireGuard]
+PrivateKey=$private
+$interface"
+  network="[Match]
+Name=$name
+
+[Network]
+$addresses$dns"
+  if [ -n "$whole" ]; then
+    # Everything goes through it, except its own packets, which carry a mark, and what is on a cable of this machine.
+    device+="FirewallMark=51820
+RouteTable=51820
+"
+    network+="Domains=~.$search
+
+[RoutingPolicyRule]
+Family=both
+Priority=100
+SuppressPrefixLength=0
+
+[RoutingPolicyRule]
+Family=both
+Priority=101
+FirewallMark=51820
+InvertRule=yes
+Table=51820
+"
+  else
+    device+="RouteTable=main
+"
+    [ -z "$search" ] || network+="Domains=${search# }
+"
+  fi
+  device+=$peers
+}
+
+do_add() {
+  local name=${1-} file=${2-} device='' network='' place
+  need_root
+  check_name "$name"
+  [ -n "$file" ] || die "usage: baluarte vpn add NAME FILE"
+  place=$folder/60-vpn-$name
+  [ ! -e "$place.netdev" ] && [ ! -e "/sys/class/net/$name" ] || die "there is a network $name already"
+  if [ "$file" = - ]; then
+    read_file "$name"
+  else
+    [ -r "$file" ] || die "there is no file $file"
+    read_file "$name" < "$file"
+  fi
+  if [[ $network == *RoutingPolicyRule* ]] && grep -qs '^RouteTable=51820$' "$folder"/60-vpn-*.netdev; then
+    die "another one takes everything already, and only one can"
+  fi
+  install -d -m 755 "$folder"
+  # The key is in the first one: root and the service read it, and nobody else.
+  install -m 640 -g systemd-network /dev/null "$place.netdev"
+  printf '%s' "$device" > "$place.netdev"
+  printf '%s' "$network" > "$place.network"
+  chmod 644 "$place.network"
+  networkctl reload
+  /usr/lib/systemd/systemd-networkd-wait-online --quiet --timeout=20 --interface="$name" \
+    || die "network $name did not come up: journalctl -u systemd-networkd"
+  echo "This machine is in network $name, now and after every start. If the other side answers: baluarte vpn list"
+}
+
+do_list() {
+  local file name heard
+  need_root
+  for file in "$folder"/60-vpn-*.netdev; do
+    [ -e "$file" ] || continue
+    name=${file##*/60-vpn-}
+    name=${name%.netdev}
+    heard=$(wg show "$name" latest-handshakes 2> /dev/null | cut -f 2 | sort -n | tail -n 1) || true
+    if [ "${heard:-0}" = 0 ]; then
+      heard="nobody has answered yet"
+    else
+      heard="heard $(($(date +%s) - heard)) s ago"
+    fi
+    echo "$name: $(sed -n 's/^Address=//p' "${file%.netdev}.network" | paste -sd ' '), $heard"
+  done
+}
+
+do_remove() {
+  need_root
+  check_name "${1-}"
+  [ -e "$folder/60-vpn-$1.netdev" ] || die "there is no network $1"
+  rm -f "$folder/60-vpn-$1.netdev" "$folder/60-vpn-$1.network"
+  networkctl reload
+  [ ! -e "/sys/class/net/$1" ] || networkctl delete "$1"
+}
+
+do_key() {
+  local private
+  private=$(wg genkey)
+  echo "PrivateKey = $private"
+  echo "# For the other side: PublicKey = $(wg pubkey <<< "$private")"
+}
+
+case ${1-} in
+  add | list | remove | key)
+    command=do_$1
+    shift
+    "$command" "$@"
+    ;;
+  '' | help | --help) usage ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

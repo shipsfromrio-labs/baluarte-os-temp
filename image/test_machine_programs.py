@@ -274,20 +274,75 @@ def limits(machine):
     expect("the process outside is still there", process(machine, "sleep 4321") != "")
 
 
+def reached():
+    """What port 8080 of the machine says to somebody outside."""
+    for _ in range(12):
+        try:
+            with socket.create_connection(("127.0.0.1", outside), timeout=2) as link:
+                if said := link.recv(100):
+                    return said.decode().strip()
+        except OSError:
+            pass
+        time.sleep(0.25)
+    return "nothing"
+
+
+class ServerOfSix(ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+
+
+OTHER = """ip netns add other
+ip link add near type veth peer name far netns other
+ip address add fd00:9::1/64 dev near nodad
+ip link set near up
+ip -n other address add fd00:9::2/64 dev far nodad
+ip -n other link set lo up
+ip -n other link set far up
+"""
+DETAIL = """for at in fd62:616c:7561:1::2/80 OWN/8080; do
+echo "$at:"; timeout 5 bash -c "exec 3<> /dev/tcp/$at && cat <&3"; done
+baluarte box run den -- /bin/sh -c 'cat /proc/net/tcp6 /proc/net/if_inet6'
+nft list table ip6 io.systemd.nat; nft list table inet baluarte | grep counter
+cat /proc/net/nf_conntrack; ip -6 route"""
+
+
+def six(machine):
+    """The same world over IPv6, where the machine has it. QEMU calls the host fec0::2 there."""
+    host = ServerOfSix(("::1", 0), Server)
+    threading.Thread(target=host.serve_forever, daemon=True).start()
+    url = f"http://[fec0::2]:{host.server_port}/hello"
+    fetch = f"curl --fail --silent --show-error --max-time 5 --output /dev/null --write-out '%{{local_ip}}' '{url}'"
+    machine.check(f"for i in $(seq 40); do {fetch} > /dev/null 2>&1 && break; sleep 0.5; done")
+    own = machine.check(fetch)
+    expect("the machine still gets its address from the router", own.startswith("fec0:"), own)
+    code, output = inside(machine, f"for i in 1 2 3; do {fetch} && break; sleep 1; done")
+    expect("a box reaches the world", code == 0 and output.startswith("fd62:616c:7561:"), output)
+    machine.check("systemd-run --quiet --unit=door systemd-socket-activate --listen=22 /usr/bin/cat")
+    machine.check(f"for i in $(seq 50); do (echo > /dev/tcp/{own}/22) 2> /dev/null && break; sleep 0.1; done; "
+                  f"echo > /dev/tcp/{own}/22")  # fmt: skip
+    near = machine.check("ip -6 -oneline address show dev ve-den scope link | grep -o 'fe80[^/]*'")
+    refused(machine, "but not what listens on the machine", f"echo > /dev/tcp/{own}/22")
+    # Here nobody says no: the kernel does not know on which cable to answer such an address.
+    ask = f"curl --silent --max-time 3 --write-out 'took %{{time_connect}}' 'http://[{near}%25host0]:22/'"
+    code, output = inside(machine, ask)
+    expect("nor by its address on the cable", code != 0 and output == "took 0.000000", f"{code} {output}")
+    machine.run("systemctl stop door")
+    refused(machine, "nor the cloud", f"curl --max-time 5 {url.replace('fec0::2', 'fd00:ec2::254')}")
+    serve = "systemd-socket-activate --accept --inetd --listen=80 /bin/sh -c 'echo the box'"
+    machine.check(f"baluarte box publish den 8080:80 && baluarte box stop den && baluarte box service den -- {serve}")
+    # Nothing outside gets in through QEMU this way. So a network of its own, with one cable to here, is the stranger.
+    machine.check(OTHER)
+    for who, start, there in (("others", "ip netns exec other ", "fd00:9::1"), ("this machine", "", own)):
+        ask = f"{start}timeout 5 bash -c 'exec 3<> /dev/tcp/{there}/8080 && cat <&3'"
+        said = machine.run(f"for i in $(seq 20); do {ask} && break; sleep 0.5; done")[1]
+        detail = "" if said.endswith("the box") else machine.run(DETAIL.replace("OWN", own))[1]
+        expect(f"a port that is published is there for {who}", said.endswith("the box"), f"{said} {detail}")
+    machine.check("ip netns delete other; baluarte box unpublish den 8080 && baluarte box service den --off")
+    host.shutdown()
+
+
 def ports(machine):
     """Whoever reaches the machine from outside reaches the port of a box that was published, and no other."""
-
-    def reached():
-        for _ in range(12):
-            try:
-                with socket.create_connection(("127.0.0.1", outside), timeout=2) as link:
-                    if said := link.recv(100):
-                        return said.decode().strip()
-            except OSError:
-                pass
-            time.sleep(0.25)
-        return "nothing"
-
     serve = "systemd-socket-activate --accept --inetd --listen=80 /bin/sh -c 'echo the box'"
     machine.check(f"baluarte box service den -- {serve}")
     expect("a port that is not published leads nowhere", (said := reached()) == "nothing", said)
@@ -326,12 +381,15 @@ def stays(machine):
 
 
 def pack(files):
-    """A layer with these files. A text in the place of the content is where a link leads."""
+    """A layer with these files. A text in the place of the content is where a link leads. A name that ends with a
+    slash is a folder of the user web."""
     layer = io.BytesIO()
     with tarfile.open(fileobj=layer, mode="w:gz") as tar:
         for name, content in files.items():
             entry = tarfile.TarInfo(name)
             entry.mode = 0o755
+            if name.endswith("/"):
+                entry.type, entry.mode, entry.uid = tarfile.DIRTYPE, 0o1770, 101
             if isinstance(content, str):
                 entry.type, entry.linkname, content = tarfile.SYMTYPE, content, b""
             entry.size = len(content)
@@ -352,7 +410,7 @@ def publish(new=b"new", more=None):
         "etc/passwd": b"root:x:0:0::/root:/bin/sh\nweb:x:101:102::/var/web:/bin/false\n",
         "start": b'#!/bin/sh\necho "it runs as $(id -u) for $WHO with $* at $HOME" > /dev/stdout\nexec sleep 8765\n',
         "usr/bin/.wh.uname": b"", "usr/local/.wh..wh..opq": b"", "usr/local/new": new, "out": "/etc",
-        "data/first": new, **(more or {}),
+        "data/first": new, "run/web/": b"", "run/web/kept": b"kept", **(more or {}),
     }  # fmt: skip
     layers = [put("blobs", content) for content in (FILES["/seed"], pack(first), pack({"out/hostile": b"hostile"}))]
     config = {"User": "web", "Env": ["WHO=somebody"], "Entrypoint": ["/start"], "Cmd": ["two words"]}
@@ -390,6 +448,8 @@ def images(machine):
     said = machine.check("journalctl -b -u baluarte-box@web --no-pager --output=cat")
     right = "it runs as 101 for somebody with two words at /var/web" in said
     expect("its own program runs as the user it names", runs and right, said)
+    code, output = web(machine, "stat -c '%n %a %u' /run/web; cat /run/web/kept; ls /run/hatch")
+    expect("what the image has in /run is there", output == "/run/web 1770 101\nkept/run/hatch", (code, output))
 
 
 def private(machine):
@@ -509,11 +569,18 @@ def renewed(machine):
     expect("nothing of it stays, here or in /etc", ".new" not in left and "note" not in left, left)
 
     # One whose program ends with an error. The box goes back, and what the box keeps too.
-    publish(b"broken", {"start": b"#!/bin/sh\nexit 3\n"})
+    machine.check("baluarte box volume web mine /srv/volume && baluarte box stop web")
+    machine.check("systemctl start baluarte-box@web")
+    web(machine, "chmod 777 /srv/volume; echo before > /srv/volume/note; chmod 666 /srv/volume/note")
+    publish(b"broken", {"start": b"#!/bin/sh\necho after > /srv/volume/note\nexit 3\n"})
     code, output = machine.run("baluarte box renew web")
     found = web(machine, "cat /usr/local/new /srv/mine/note /data/more; ls /lost")[1]
     right = code == 1 and "did not hold" in output and found == "newnote\nmore\n/lost"
     expect("a system whose service fails goes back by itself", right, f"{output} {found}")
+    expect("and its volume too", (note := web(machine, "cat /srv/volume/note")[1]) == "before", note)
+    listed = machine.check("baluarte box volumes")
+    expect("which is on the list", "mine" in listed and listed.endswith("web"), listed)
+    machine.check("baluarte box volume web mine --off && baluarte box volumes --remove mine")
     expect("and the old service runs", runs_again(machine))
     machine.check("baluarte box auto web")
     machine.check("systemctl start baluarte-box-renew.service")
@@ -533,7 +600,127 @@ def renewed(machine):
     runs = runs_again(machine)
     expect("its service runs again, as another process", runs and runs != before, runs)
     expect("nothing is left of the one that failed", "went back" not in machine.check("baluarte box list"))
-    machine.check("baluarte box remove web --yes && systemctl stop registry.socket registry.service")
+    machine.check("baluarte box remove web --yes")
+
+
+# As somebody writes it for Docker, with what differs between the two on purpose.
+COMPOSE = """
+services:
+  my_app:
+    image: localhost:5000/test/web:1
+    restart: unless-stopped
+    command: ["one", "it's two"]
+    environment:
+      WHO: ${WHO:-nobody}
+    volumes: ["files:/data", "./conf:/etc/app:ro", "./new:/new"]
+    depends_on: [store]
+    secrets: [word]
+  store:
+    image: localhost:5000/test/web:1
+    container_name: the_store
+    user: "0"
+    entrypoint: systemd-socket-activate --accept --inetd --listen=80 --listen=81 /bin/sh -c 'echo the store'
+    volumes: [{type: volume, source: files, target: /data, read_only: true}]
+    ports: ["8080:80"]
+    cpus: 0.5
+    mem_limit: 256m
+volumes:
+  files:
+secrets:
+  word: {file: ./conf/settings}
+"""
+
+
+def composed(machine):
+    """A file that describes two programs and what they share becomes two boxes."""
+
+    def write(name, text):
+        machine.check(f"mkdir -p /srv/blog/conf && printf %s {shlex.quote(text)} > /srv/blog/{name}")
+
+    def compose(words, timeout=120):
+        return machine.run(f"cd /srv/blog && baluarte compose {words}", timeout)
+
+    def app(script):
+        return machine.run(f"baluarte box run my-app -- /bin/sh -c {shlex.quote(script)}")
+
+    def said_by_app(text):
+        end = time.monotonic() + 20
+        while time.monotonic() < end and text not in (
+            said := machine.check("journalctl -b -u baluarte-box@my-app --no-pager --output=cat")
+        ):
+            time.sleep(0.5)
+        return said
+
+    write("compose.yaml", COMPOSE.replace("restart:", "privileged: true\n    restart:"))
+    code, output = compose("up")
+    left = machine.check("ls /var/lib/baluarte/box")
+    expect("a file that opens the machine is refused", code == 1 and "privileged" in output and left == "den", output)
+
+    write("compose.yaml", COMPOSE)
+    write(".env", "WHO='made up'\n")
+    write("conf/settings", "color = red")
+    code, output = compose("show")
+    left = machine.check("ls /var/lib/baluarte/box")
+    wanted = ["box create my-app --from localhost:5000/test/web:1", "box set my-app WHO\n", "box reach my-app store",
+              "box service my-app --arguments -- one 'it'\\''s two'"]  # fmt: skip
+    right = all(text in output for text in wanted) and "made up" not in output and left == "den"
+    expect("it shows its commands, without values, and does nothing", code == 0 and right, output)
+
+    code, output = compose("up", 300)
+    expect("it makes the boxes", code == 0 and "my-app is on" in output and "store is on" in output, output)
+    said = said_by_app("it runs as")
+    right = "it runs as 101 for made up with one it's two at /var/web" in said
+    expect("the program has its own user, its variables and other arguments", right, said)
+    said = [said for _ in range(12) if (said := app("exec 3<> /dev/tcp/the_store/80 && cat <&3")[1]) == "the store"
+            or time.sleep(0.5)]  # fmt: skip
+    expect("it reaches the other one by its other name", said, app("cat /etc/hosts; ls /run/box")[1])
+    said = app("exec 3<> /dev/tcp/store/81 && cat <&3")[1]
+    expect("and at every port", said == "the store", said)
+    expect("which is there for those outside", (said := reached()) == "the store", said)
+    code, output = app("cat /data/first /etc/app/settings; touch /data/made /new/made; touch /etc/app/made")
+    right = code != 0 and "newer" in output and "color = red" in output and "Read-only" in output
+    expect("a volume starts with the files of the image, and settings are only read", right, output)
+    said = app("cat /run/secrets/word; echo x > /run/secrets/word")[1]
+    expect("and so is a secret", "color = red" in said and "Read-only" in said, said)
+    other = machine.run("baluarte box run store -- /bin/sh -c 'ls /data; touch /data/more'")
+    expect("the other one sees them and cannot write", "made" in other[1] and "Read-only" in other[1], other)
+    found = machine.check("stat -c '%u %n' /var/lib/baluarte/volume/blog.*; stat -c %a /var/lib/baluarte/volume")
+    expect("only root of the machine gets at the volumes", found.endswith("700") and "blog.new" in found, found)
+    refused(machine, "a box that is not in the file reaches none of them",
+            f"echo > /dev/tcp/10.213.{machine.check('cat /var/lib/baluarte/box/store/number')}.2/80")  # fmt: skip
+    limits = machine.check("systemctl show --property=CPUQuotaPerSecUSec,MemoryMax baluarte-box@store")
+    expect("it has its limits", "=500ms" in limits and f"={256 << 20}" in limits, limits)
+
+    unit = "systemctl show --property=InvocationID --value baluarte-box@{}"
+    before = [machine.check(unit.format(name)) for name in ("my-app", "store")]
+    code, output = compose("up")
+    same = before == [machine.check(unit.format(name)) for name in ("my-app", "store")]
+    expect("a second time it changes nothing", same and output.count("as the file says") == 2, output)
+    write(".env", "WHO='another one'\n")
+    code, output = compose("up")
+    after = [machine.check(unit.format(name)) for name in ("my-app", "store")]
+    right = code == 0 and after[0] != before[0] and after[1] == before[1]
+    expect("what changed starts again, and nothing else", right, f"{output} {before} {after}")
+    expect("with what is new", "for another one with" in (said := said_by_app("for another one")), said)
+    listed = machine.check("baluarte compose list")
+    expect("the project is on the list", listed == "blog: my_app (my-app), store (store)", listed)
+
+    code, output = compose("down")
+    expect("nothing goes without a yes", code == 1 and "--yes" in output and app("true")[0] == 0, output)
+    code, output = compose("down --yes")
+    left = machine.check("ls /var/lib/baluarte/box; baluarte box volumes")
+    expect("the boxes go, and the volumes stay", code == 0 and "store" not in left and "blog.files" in left, left)
+    code, output = compose("up", 300)
+    expect("they come back with their files", app("ls /data/made /new/made")[0] == 0, output)
+    code, output = compose("down --volumes --yes")
+    left = machine.check("ls /var/lib/baluarte/box /var/lib/baluarte/volume")
+    expect("until somebody wants those gone too", code == 0 and "blog" not in left, f"{output} {left}")
+    write("compose.yaml", "services: {ends: {image: 'localhost:5000/test/web:1', entrypoint: [sh, -c, exit 3]}}")
+    code, output = compose("up", 300)
+    listed = machine.check("baluarte box list | grep '^ends '")
+    right = "ends ended, and starts again" in output or "ends is on, after it ended" in output
+    expect("it says when a program does not stay", code == 0 and right, f"{output} {listed}")
+    machine.check("cd /srv/blog && baluarte compose down --yes && systemctl stop registry.socket registry.service")
 
 
 def goes(machine):
@@ -576,6 +763,8 @@ with tempfile.TemporaryDirectory() as folder:
             private,
             together,
             renewed,
+            composed,
+            six,
             ports,
             stays,
             goes,

@@ -12,6 +12,8 @@ trees=/var/lib/machines
 jobs=/var/lib/baluarte/job
 # Users and passwords of registries, one file for each. `pull` reads them.
 logins=/var/lib/baluarte/registry
+# Folders that belong to no box, so they outlive each one. The users in their files are those of a box, as in $trees.
+volumes=/var/lib/baluarte/volume
 
 usage() {
   cat << 'END'
@@ -24,17 +26,27 @@ Usage: baluarte box <command>
   enter NAME                         a shell in it
   run NAME -- COMMAND...             one command in it
   list                               the boxes, and what they share
-  share NAME FOLDER                  lets the box read and write a folder; nothing is shared unless you say so
+  share NAME FOLDER [--as INSIDE] [--read-only]
+                                     lets the box read and write a folder; nothing is shared unless you say so. It has
+                                     the same name inside, or another one, and can be a file if it is only read
   unshare NAME FOLDER                takes it back
+  volume NAME VOLUME INSIDE [--read-only]
+                                     a folder for the files of programs that outlives the box, and that boxes can
+                                     share; `volume NAME VOLUME --off` takes it away
+  volumes [--remove VOLUME]          all of them, and who has them
   publish NAME PORT[:INSIDE][/udp]   whoever reaches PORT of the machine gets INSIDE of the box
   unpublish NAME PORT[/udp]          closes it again
-  reach NAME OTHER:PORT[/udp]        lets the box connect to that port of another box, which it finds as OTHER;
+  reach NAME OTHER[:PORT[/udp]]      lets the box connect to that port of another box, or to all, and find it as OTHER;
                                      `--off` after it ends that
+  alias NAME WORD [--off]            others find the box under this name too
   set NAME VARIABLE[=VALUE]          what its programs find in a variable; without =VALUE it asks, so that a password
                                      is not seen; `set NAME VARIABLE --off` takes it away
-  limit NAME [--memory 2G] [--cpus 2]  what the box may use; without options, up to 3/4 of the memory
+  limit NAME [--memory 2G] [--cpus 1.5]  what the box may use; without options, up to 3/4 of the memory
   service NAME [-- COMMAND...]       runs this whenever the machine is on, or what the image of the box says;
                                      `service NAME --off` ends that
+  service NAME [--user USER] [--folder FOLDER] [--arguments | --program] [-- WORDS...]
+                                     what the image says, but as another user, in another folder, with other arguments
+                                     or with another program
   export NAME PROGRAM                puts a program of the box among your own
   agent NAME [--connect PORT]... -- COMMAND...
                                      one command in a cell: it sees the programs of the box, and may change only the
@@ -84,13 +96,38 @@ check_box() {
 # program that it leaves there with the right to run as its owner would then be a way out. Somebody can also have put a
 # link in its place since it was shared, so this is asked again at every start.
 sound() {
-  local other='[:\"'\''[:cntrl:]]'
-  [[ ! $1 =~ $other ]] && [ "$(realpath -e -- "$1" 2> /dev/null)" = "$1" ] && [ -d "$1" ] || return 1
-  [[ $1 == /var/home/?* || $1 == /var/srv/?* || $1 == /srv/?* || $1 == /mnt/?* || $1 == /media/?* ]] || return 1
-  [ "$(stat -c %u -- "$1")" != 0 ]
+  readable "$1" && [ -d "$1" ] && [ "$(stat -c %u -- "$1")" != 0 ]
 }
 unsound="it must be a folder that belongs to a person and not to root, in /home, /srv, /mnt or /media, and its name \
 may have no quote, colon or backslash"
+
+# The same for what a box only reads. That can be a file, and belong to root.
+readable() {
+  local other='[:\"'\''[:cntrl:]]'
+  [[ ! $1 =~ $other ]] && [ "$(realpath -e -- "$1" 2> /dev/null)" = "$1" ] || return 1
+  [ -d "$1" ] || [ -f "$1" ] || return 1
+  [[ $1 == /var/home/?* || $1 == /var/srv/?* || $1 == /srv/?* || $1 == /mnt/?* || $1 == /media/?* ]]
+}
+
+# The full name of a folder in a box, where something of outside goes.
+check_inside() {
+  local other='[:\"'\''[:cntrl:]]'
+  [[ ! ${1-} =~ $other && ${1-} =~ ^(/[^/]+)+$ && $1/ != */./* && $1/ != */../* ]] \
+    || die "${1:-nothing} is not the full name of a folder in the box, without quote, colon or backslash"
+}
+
+# Takes the lines out of a file of a box that have this field, the first of which is 0. Fails if there are none.
+take_out() {
+  local file=$1 number=$2 field=$3 line code=1
+  local -a fields=()
+  [ -e "$file" ] || return 1
+  while IFS= read -r line; do
+    IFS=$'\t' read -r -a fields <<< "$line"
+    if [ "${fields[number]}" = "$field" ]; then code=0; else printf '%s\n' "$line"; fi
+  done < "$file" > "$file.new"
+  mv "$file.new" "$file"
+  return $code
+}
 
 # Words as any /bin/sh reads them. The quotes that bash makes by itself are not for others.
 quote() {
@@ -107,8 +144,9 @@ set_up() {
   mkdir -p /run/systemd/network
   for name; do
     number=$(< "$state/$name/number")
-    # Only the machine and the box are on this network. Its packets go to the world as those of the machine. IPv6 would
-    # need the machine to be a router, which then stops asking other routers for its own address.
+    # Only the machine and the box are on this network. Its packets go to the world as those of the machine. `hatch` sets
+    # the other end of both addresses. The one that starts with fe80 is there because the kernel asks from it where the
+    # box is, when a packet of somebody else comes for it.
     cat > "/run/systemd/network/70-box-$name.network" << END
 [Match]
 Kind=veth
@@ -117,8 +155,9 @@ Name=ve-$name
 RequiredForOnline=no
 [Network]
 Address=10.213.$number.1/30
-IPMasquerade=ipv4
-LinkLocalAddressing=no
+Address=fd62:616c:7561:$(printf %x "$number")::1/64
+IPMasquerade=both
+LinkLocalAddressing=ipv6
 IPv6AcceptRA=no
 LLDP=no
 END
@@ -137,6 +176,8 @@ END
   done
   open_ways
   [ ${#sockets[@]} -gt 0 ] || return 0
+  # IPv6 has one switch for all cards, and systemd-networkd leaves it to us. The firewall says what may pass.
+  echo 1 > /proc/sys/net/ipv6/conf/all/forwarding
   systemctl daemon-reload
   networkctl reload || echo "baluarte box: without systemd-networkd, boxes have no network" >&2
   systemctl start "${sockets[@]}"
@@ -152,19 +193,24 @@ open_ways() {
     [ -e "$file" ] || continue
     name=$(basename "$(dirname "$file")")
     while IFS=: read -r other kind port; do
-      echo "add element inet baluarte reach { \"ve-$name\" . \"ve-$other\" . $kind . $port }"
+      if [ "$kind" = all ]; then
+        echo "add element inet baluarte reach_all { \"ve-$name\" . \"ve-$other\" }"
+      else
+        echo "add element inet baluarte reach { \"ve-$name\" . \"ve-$other\" . $kind . $port }"
+      fi
     done < "$file"
   done > /run/baluarte/reach.nft
-  { echo "flush set inet baluarte reach"; cat /run/baluarte/reach.nft; } | nft -f - \
+  { printf 'flush set inet baluarte %s\n' reach reach_all; cat /run/baluarte/reach.nft; } | nft -f - \
     || echo "baluarte box: the firewall did not take the ways between boxes" >&2
 }
 
 # The names of the boxes that this one reaches, as a file that takes the place of its own.
 write_hosts() {
   local other
-  printf '%s\n' "127.0.0.1 localhost" "::1 localhost ip6-localhost" "10.213.$(< "$state/$1/number").2 $1"
-  cut -d : -f 1 "$state/$1/reach" | sort -u | while IFS= read -r other; do
-    [ ! -s "$state/$other/number" ] || echo "10.213.$(< "$state/$other/number").2 $other"
+  printf '%s\n' "127.0.0.1 localhost" "::1 localhost ip6-localhost"
+  { echo "$1"; cut -d : -f 1 "$state/$1/reach" | sort -u; } | while IFS= read -r other; do
+    [ -s "$state/$other/number" ] || continue
+    echo "10.213.$(< "$state/$other/number").2 $other $(cat "$state/$other/aliases" 2> /dev/null | xargs)"
   done
 }
 
@@ -182,8 +228,20 @@ do_up() {
 # Right before a box starts: what of outside it sees. systemd-nspawn ignores the folders of this file if its command
 # line names any, so all of them are here. It ignores Parameters= unless Boot= is there too.
 do_mounts() {
-  local folder
+  local folder disk kind inside
+  local -a binds=() held=()
   check_box "${1-}"
+  # Three fields each: rw or ro, what of outside, and where it goes.
+  [ ! -e "$state/$1/binds" ] || mapfile -t binds < "$state/$1/binds"
+  [ ! -e "$state/$1/volumes" ] || mapfile -t held < "$state/$1/volumes"
+  # With an empty folder in the place of a disk that is not there, a database would start again from nothing.
+  while IFS= read -r folder; do
+    [[ $folder == /var/srv/* ]] || continue
+    disk=${folder#/var/srv/}
+    disk=${disk%%/*}
+    [ ! -e "/var/lib/baluarte/disk/$disk/key" ] || mountpoint --quiet "/var/srv/$disk" ||
+      die "box $1 waits for the disk $disk: baluarte disk list"
+  done < <(cat "$state/$1/shares"; printf '%s\n' "${binds[@]}" | cut -s -f 2)
   mkdir -p /run/systemd/nspawn /run/baluarte/hosts
   {
     printf '[Exec]\nBoot=no\nParameters=/run/hatch serve 10.213.%s.2\n[Files]\n' "$(< "$state/$1/number")"
@@ -193,6 +251,10 @@ do_mounts() {
       write_hosts "$1" > "/run/baluarte/hosts/$1"
       echo "BindReadOnly=/run/baluarte/hosts/$1:/etc/hosts"
     fi
+    # An empty /run goes over the one of the image. `hatch` puts into it what is here.
+    if [ ! -L "$trees/$1/run" ] && [ -n "$(ls -A "$trees/$1/run" 2> /dev/null)" ]; then
+      echo "BindReadOnly=$trees/$1/run:/run/image:idmap"
+    fi
     while IFS= read -r folder; do
       if sound "$folder"; then
         printf 'Bind=%s:%s:rootidmap\n' "$folder" "$folder"
@@ -200,6 +262,23 @@ do_mounts() {
         echo "$folder is not shared with box $1 this time: $unsound" >&2
       fi
     done < "$state/$1/shares"
+    for folder in "${binds[@]}"; do
+      IFS=$'\t' read -r kind folder inside <<< "$folder"
+      if [ "$kind" = rw ] && sound "$folder"; then
+        printf 'Bind=%s:%s:rootidmap\n' "$folder" "$inside"
+      elif [ "$kind" = ro ] && readable "$folder"; then
+        printf 'BindReadOnly=%s:%s:rootidmap\n' "$folder" "$inside"
+      else
+        # A program that does not find its settings can start with others, and write them over what is there.
+        die "box $1 does not start without $folder, which is not there any more or is another thing now"
+      fi
+    done
+    for folder in "${held[@]}"; do
+      IFS=$'\t' read -r kind folder inside <<< "$folder"
+      [ -d "$volumes/$folder" ] || die "box $1 does not start without the volume $folder"
+      [ "$kind" = rw ] && kind=Bind || kind=BindReadOnly
+      printf '%s=%s:%s:idmap\n' "$kind" "$volumes/$folder" "$inside"
+    done
     if [ -s "$state/$1/ports" ]; then
       echo "[Network]"
       sed 's/^/Port=/' "$state/$1/ports"
@@ -301,9 +380,9 @@ settle() {
   echo "$from" > "$state/$name/source"
   sort -u "$state/$name/kept" "$temp/volumes" > "$temp/kept"
   mv "$temp/kept" "$state/$name/kept"
-  rm -f "$state/$name/image"
+  rm -f "$state/$name/image" "$state/$name/entry"
   if [ -e "$temp/image" ]; then
-    mv "$temp/image" "$state/$name/image"
+    mv "$temp/image" "$temp/entry" "$state/$name/"
     echo "This is $from as of today. For the same one again: --from ${from%@*}@$(< "$temp/digest")"
   fi
   set_up "$name"
@@ -366,7 +445,7 @@ holds() {
 }
 
 do_renew() {
-  local name=${1-} from sum='' known='' file kept
+  local name=${1-} from sum='' known='' file kept kind volume
   lock
   check_box "$name"
   shift
@@ -389,9 +468,16 @@ do_renew() {
     die "box $name stays as it was"
   fi
   mkdir "$temp/was"
-  for file in source kept image digest; do
+  for file in source kept image entry digest; do
     [ ! -e "$state/$name/$file" ] || cp "$state/$name/$file" "$temp/was/$file"
   done
+  # The volumes that are its own, for the case that the new system fails and leaves them half changed. On btrfs this
+  # takes no space. Elsewhere it could take all of it, so there they stay as the new one leaves them.
+  mkdir "$temp/held"
+  [ ! -e "$state/$name/volumes" ] || while IFS=$'\t' read -r kind volume _; do
+    [ "$kind" = rw ] && [ "$(holders "$volume")" = "$name" ] && [ ! -e "$temp/held/$volume" ] || continue
+    cp --archive --reflink=always "$volumes/$volume" "$temp/held/$volume" 2> /dev/null || rm -rf "$temp/held/$volume"
+  done < "$state/$name/volumes"
   mv --exchange --no-target-directory "$tree" "$trees/$name"
   settle "$name" "$from"
   # The old system is in $tree now, with what the box kept as it was a moment ago.
@@ -401,8 +487,11 @@ do_renew() {
     mv --exchange --no-target-directory "$tree" "$trees/$name"
     # So that `auto` does not try the same one every day.
     [ ! -e "$state/$name/digest" ] || mv "$state/$name/digest" "$state/$name/refused"
-    rm -f "$state/$name/image"
+    rm -f "$state/$name/image" "$state/$name/entry"
     mv "$temp/was"/* "$state/$name/"
+    for file in "$temp/held"/*; do
+      [ ! -d "$file" ] || mv --exchange --no-target-directory "$file" "$volumes/${file##*/}"
+    done
     set_up "$name"
     die "the service of box $name did not hold in the new system: journalctl -u baluarte-box@$name
 The old one is back, with its files as they were"
@@ -518,22 +607,30 @@ do_enter() {
 }
 
 do_list() {
-  local folder name on shares ports kept more reach variables
+  local folder name on shares ports kept more reach variables held
   for folder in "$state"/*/; do
     [ -e "$folder/number" ] || continue
     name=$(basename "$folder")
-    on=$(systemctl is-active "baluarte-box@$name.service") || true
-    [ "$on" = active ] && on=on || on=off
+    on=$(systemctl show --property=ActiveState,SubState --value "baluarte-box@$name.service" | paste -sd ' ')
+    case $on in
+      active*) on=on ;;
+      *auto-restart*) on="ended, starts again" ;;
+      activating*) on=starting ;;
+      *) on=off ;;
+    esac
     [ ! -e "$folder/service" ] || on="$on, a service"
     more=
     [ ! -e "$folder/auto" ] || more=", renews itself"
     [ ! -e "$folder/refused" ] || more+=", went back from a newer one"
-    reach=$(sed -E 's/^(.*):(.*):(.*)/\1:\3\/\2/' "$folder/reach" 2> /dev/null | paste -sd ' ') || true
+    reach=$(sed -E 's/:all:$//; s/^(.*):(.*):(.*)/\1:\3\/\2/' "$folder/reach" 2> /dev/null | paste -sd ' ') || true
     [ -z "$reach" ] || more+=", reaches $reach"
     # Their names. The values can be secret, and only root could read them here.
     variables=$(cat "$folder/variables" 2> /dev/null | tr '\n\0' ' \n' | cut -d = -f 1 | paste -sd ' ') || true
     [ -z "$variables" ] || more+=", sets $variables"
-    shares=$(paste -sd ' ' "$folder/shares")
+    held=$(cut -f 2,3 "$folder/volumes" 2> /dev/null | tr '\t' : | paste -sd ' ') || true
+    [ -z "$held" ] || more+=", has the volumes $held"
+    [ ! -s "$folder/project" ] || more+=", is part of $(head -n 1 "$folder/project")"
+    shares=$({ cat "$folder/shares"; cut -f 2,3 "$folder/binds" 2> /dev/null | tr '\t' :; } | paste -sd ' ') || true
     ports=$(sed -E 's/^(...):(.*):(.*)/\2:\3\/\1/' "$folder/ports" 2> /dev/null | paste -sd ' ') || true
     kept=$(paste -sd ' ' "$folder/kept" 2> /dev/null) || true
     printf '%-12s %-14s from %s, shares %s%s%s%s\n' "$name" "$on" "$(< "$folder/source")" "${shares:-nothing}" \
@@ -549,23 +646,121 @@ when() {
 }
 
 do_share() {
-  local folder
+  local folder name=${1-} given=${2-} kind=rw inside=
   lock
-  check_box "${1-}"
-  folder=$(realpath -e -- "${2-}") && sound "$folder" || die "${2-} cannot be shared: $unsound"
-  grep -qxF -- "$folder" "$state/$1/shares" || printf '%s\n' "$folder" >> "$state/$1/shares"
-  when "$1"
+  check_box "$name"
+  folder=$(realpath -e -- "$given") || die "there is no $given"
+  shift 2
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --read-only) kind=ro ;;
+      --as)
+        check_inside "${2-}"
+        inside=$2
+        shift
+        ;;
+      *) die "share does not know $1" ;;
+    esac
+    shift
+  done
+  if [ "$kind" = rw ]; then
+    sound "$folder" || die "$given cannot be shared: $unsound"
+  else
+    readable "$folder" || die "$given cannot be shared: it must be a file or a folder in /home, /srv, /mnt or /media, \
+and its name may have no quote, colon or backslash"
+  fi
+  if [ "$kind$inside" = rw ]; then
+    grep -qxF -- "$folder" "$state/$name/shares" || printf '%s\n' "$folder" >> "$state/$name/shares"
+  else
+    inside=${inside:-$folder}
+    free_inside "$name" "$inside"
+    printf '%s\t%s\t%s\n' "$kind" "$folder" "$inside" >> "$state/$name/binds"
+  fi
+  when "$name"
+}
+
+# Two things cannot be at the same place. The one that comes later would hide the other.
+free_inside() {
+  local other inside
+  while IFS=$'\t' read -r _ other inside; do
+    [ "$inside" != "$2" ] || die "$2 of box $1 is $other already"
+  done < <(cat "$state/$1/binds" "$state/$1/volumes" 2> /dev/null)
+}
+
+do_volume() {
+  local name=${1-} volume=${2-} inside=${3-} kind=rw from
+  lock
+  check_box "$name"
+  [[ $volume =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$ ]] \
+    || die "a volume is named with up to 100 of a-z, A-Z, 0-9, _, . and -"
+  if [ "$inside" = --off ]; then
+    take_out "$state/$name/volumes" 1 "$volume" || die "box $name has no volume $volume"
+    when "$name"
+    return
+  fi
+  check_inside "$inside"
+  [ $# = 3 ] || { [ $# = 4 ] && [ "$4" = --read-only ]; } \
+    || die "usage: baluarte box volume NAME VOLUME INSIDE [--read-only]"
+  [ $# = 3 ] || kind=ro
+  free_inside "$name" "$inside"
+  if [ ! -d "$volumes/$volume" ]; then
+    mkdir -p "$volumes"
+    chmod 0700 "$volumes"
+    rm -rf --one-file-system "$volumes"/.new-*
+    temp=$(mktemp -d "$volumes/.new-XXXXXX")
+    trap 'rm -rf --one-file-system "$temp"' EXIT
+    # It starts with what the box has there, and with the owner that its programs expect.
+    from=$(within "$trees/$name" "$inside") || die "a link of box $name leads to $inside"
+    if [ -d "$from" ]; then
+      cp --archive --reflink=auto --no-target-directory "$from" "$temp/files"
+    else
+      mkdir "$temp/files"
+    fi
+    mv --no-target-directory "$temp/files" "$volumes/$volume"
+  fi
+  printf '%s\t%s\t%s\n' "$kind" "$volume" "$inside" >> "$state/$name/volumes"
+  when "$name"
+}
+
+do_volumes() {
+  local folder volume who
+  need_root
+  if [ "${1-}" = --remove ]; then
+    lock
+    volume=${2-}
+    [[ $volume =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] && [ -d "$volumes/$volume" ] \
+      || die "there is no volume ${volume:-like that}"
+    who=$(holders "$volume")
+    [ -z "$who" ] || die "volume $volume belongs to $who"
+    rm -rf --one-file-system "${volumes:?}/$volume"
+    return
+  fi
+  [ $# = 0 ] || die "usage: baluarte box volumes [--remove VOLUME]"
+  for folder in "$volumes"/*/; do
+    [ -d "$folder" ] || continue
+    volume=$(basename "$folder")
+    who=$(holders "$volume")
+    printf '%-24s %8s  %s\n' "$volume" "$(du -sh "$folder" | cut -f 1)" "${who:-of no box now}"
+  done
+}
+
+# The boxes that have a volume.
+holders() {
+  local file
+  for file in "$state"/*/volumes; do
+    ! cut -f 2 "$file" 2> /dev/null | grep -qxF -- "$1" || basename "$(dirname "$file")"
+  done | paste -sd ' '
 }
 
 do_unshare() {
-  local folder
+  local folder found=0
   lock
   check_box "${1-}"
   # The folder itself can be gone.
   folder=$(realpath -m -- "${2-}")
-  grep -qxF -- "$folder" "$state/$1/shares" || die "box $1 does not share $folder"
-  grep -vxF -- "$folder" "$state/$1/shares" > "$state/$1/shares.new" || true
-  mv "$state/$1/shares.new" "$state/$1/shares"
+  take_out "$state/$1/shares" 0 "$folder" && found=1
+  take_out "$state/$1/binds" 1 "$folder" && found=1
+  [ "$found" = 1 ] || die "box $1 does not share $folder"
   when "$1"
 }
 
@@ -599,10 +794,14 @@ do_reach() {
   local name=${1-} other port kind line
   lock
   check_box "$name"
-  [[ ${2-} =~ ^([a-z][a-z0-9-]*):([1-9][0-9]{0,4})(/(tcp|udp))?$ ]] && [ "${BASH_REMATCH[2]}" -le 65535 ] \
-    || die "usage: baluarte box reach NAME OTHER:PORT[/udp] [--off]"
-  other=${BASH_REMATCH[1]} port=${BASH_REMATCH[2]} kind=${BASH_REMATCH[4]:-tcp}
-  line=$other:$kind:$port
+  if [[ ${2-} =~ ^[a-z][a-z0-9-]*$ ]]; then
+    other=$2 line=$2:all:
+  else
+    [[ ${2-} =~ ^([a-z][a-z0-9-]*):([1-9][0-9]{0,4})(/(tcp|udp))?$ ]] && [ "${BASH_REMATCH[2]}" -le 65535 ] \
+      || die "usage: baluarte box reach NAME OTHER[:PORT[/udp]] [--off]"
+    other=${BASH_REMATCH[1]} port=${BASH_REMATCH[2]} kind=${BASH_REMATCH[4]:-tcp}
+    line=$other:$kind:$port
+  fi
   if [ "${3-}" = --off ]; then
     grep -qsxF "$line" "$state/$name/reach" || die "box $name does not reach $2"
     sed -i "/^$line\$/d" "$state/$name/reach"
@@ -613,6 +812,41 @@ do_reach() {
   fi
   open_ways
   when "$name"
+}
+
+# The other boxes read it when they start.
+do_alias() {
+  local name=${1-} word=${2-}
+  lock
+  check_box "$name"
+  [[ $word =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$ ]] || die "usage: baluarte box alias NAME WORD [--off]"
+  if [ "${3-}" = --off ]; then
+    take_out "$state/$name/aliases" 0 "$word" || die "box $name has no other name $word"
+  else
+    grep -qsxF -- "$word" "$state/$name/aliases" || echo "$word" >> "$state/$name/aliases"
+  fi
+}
+
+# For `baluarte compose`: a box as it was right after `create`, but with its files, and what project and service it is.
+do_plain() {
+  local name=${1-} file
+  lock
+  check_box "$name"
+  systemctl --no-warn stop "baluarte-box@$name.service"
+  printf '%s\n' "${2-}" "${3-}" > "$state/$name/project"
+  for file in variables ports binds volumes aliases reach limits service start made; do
+    rm -f "$state/$name/$file"
+  done
+  : > "$state/$name/shares"
+  set_up "$name"
+}
+
+# For `baluarte compose` too: all variables at once, as NAME=VALUE with a zero byte after each. Nobody sees them here.
+do_variables() {
+  lock
+  check_box "${1-}"
+  (umask 077 && cat > "$state/$1/variables.new")
+  mv "$state/$1/variables.new" "$state/$1/variables"
 }
 
 do_set() {
@@ -643,17 +877,18 @@ do_set() {
 }
 
 do_limit() {
-  local name=${1-} limits=''
+  local name=${1-} limits='' part
   lock
   check_box "$name"
   shift
   while [ $# -gt 0 ]; do
     if [ "$1" = --memory ] && [[ ${2-} =~ ^[1-9][0-9]{0,5}[MG]$ ]]; then
       limits+="MemoryMax=$2"$'\nMemorySwapMax=0\n'
-    elif [ "$1" = --cpus ] && [[ ${2-} =~ ^[1-9][0-9]{0,3}$ ]]; then
-      limits+="CPUQuota=${2}00%"$'\n'
+    elif [ "$1" = --cpus ] && [[ ${2-} =~ [1-9] && $2 =~ ^([0-9]{1,4})([.]([0-9]{1,2}))?$ ]]; then
+      part=${BASH_REMATCH[3]}00
+      limits+="CPUQuota=$((10#${BASH_REMATCH[1]} * 100 + 10#${part:0:2}))%"$'\n'
     else
-      die "usage: baluarte box limit NAME [--memory 512M or 2G] [--cpus 2]"
+      die "usage: baluarte box limit NAME [--memory 512M or 2G] [--cpus 1.5]"
     fi
     shift 2
   done
@@ -663,22 +898,44 @@ do_limit() {
 }
 
 do_service() {
-  local name=${1-}
+  local name=${1-} user='' folder='' kind=''
   local -a image=()
   lock
   check_box "$name"
   shift
-  if [ $# = 0 ] && [ -e "$state/$name/image" ]; then
+  while [[ ${1-} == --* && $1 != -- && $1 != --off ]]; do
+    [ -e "$state/$name/image" ] \
+      || die "box $name is not from an image, so $1 changes nothing: service $name -- COMMAND..."
+    case $1 in
+      --user) user=${2:?} && shift ;;
+      --folder) folder=${2:?} && shift ;;
+      --arguments | --program) kind=${1#--} ;;
+      *) die "service does not know $1" ;;
+    esac
+    shift
+  done
+  [ -z "$folder" ] || check_inside "$folder"
+  if [ "$kind" = arguments ] && [ ! -e "$state/$name/entry" ]; then
+    die "box $name is older than --arguments. It learns that with: renew $name --from $(< "$state/$name/source")"
+  fi
+  if [ -z "$kind" ] && { [ $# = 0 ] || [ -n "$user$folder" ]; } && [ -e "$state/$name/image" ]; then
+    [ $# = 0 ] || die "say what these words are: --arguments or --program"
     # The user, the folder, how many variables, the variables, and then the command.
     mapfile -d '' image < "$state/$name/image"
     [ ${#image[@]} -gt $((3 + image[2])) ] || die "the image of box $name names no program: service $name -- COMMAND..."
   fi
   systemctl --no-warn stop "baluarte-box@$name.service"
+  rm -f "$state/$name/start"
   if [ "$*" = --off ]; then
     rm -f "$state/$name/service"
   else
     [ "${1-}" != -- ] || shift
-    if [ $# -gt 0 ]; then
+    if [ -n "$user$folder$kind" ]; then
+      [ "$kind" != program ] || [ $# -gt 0 ] || die "--program wants one: service $name --program -- COMMAND..."
+      # `hatch` reads this over what the image says. An empty field changes nothing.
+      printf '%s\0' "$user" "$folder" "$kind" "$@" > "$state/$name/start"
+      : > "$state/$name/service"
+    elif [ $# -gt 0 ]; then
       printf 'exec %s\n' "$(quote "$@")" > "$state/$name/service"
     elif [ ${#image[@]} -gt 0 ]; then
       : > "$state/$name/service"
@@ -866,7 +1123,7 @@ do_stop() {
 }
 
 do_remove() {
-  local name=${1-} answer
+  local name=${1-} answer held
   check_name "$name"
   lock
   [ -e "$state/$name" ] || [ -e "$trees/$name" ] || die "there is no box $name"
@@ -875,6 +1132,7 @@ do_remove() {
     read -r -p "This deletes box $name and all that is in it. Its name again: " answer
     [ "$answer" = "$name" ] || die "box $name stays"
   fi
+  held=$(cut -f 2 "$state/$name/volumes" 2> /dev/null | paste -sd ' ') || true
   rm -rf "${jobs:?}/$name":*
   end_jobs "$name"
   systemctl stop "baluarte-box@$name.socket" "baluarte-box@$name.service"
@@ -886,11 +1144,13 @@ do_remove() {
   open_ways
   systemctl daemon-reload
   networkctl reload || true
+  [ -z "$held" ] || echo "Its volumes stay: $held"
 }
 
 case ${1-} in
   create | enter | run | list | share | unshare | publish | unpublish | limit | service | export | agent | stop \
-    | reach | set | login | logout | keep | renew | auto | autos | job | jobs | work | remove | up | mounts)
+    | reach | set | login | logout | keep | renew | auto | autos | job | jobs | work | remove | up | mounts \
+    | volume | volumes | alias | plain | variables)
     command=do_$1
     shift
     "$command" "$@"

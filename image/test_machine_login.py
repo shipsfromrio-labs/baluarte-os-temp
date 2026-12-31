@@ -131,7 +131,7 @@ def first_console(image, folder, key, public):
     port = free_port()
     with Machine(copy(image, folder, "stranger"), ssh=port) as machine:
         console = machine.console
-        console.wait("^User name: ")
+        console.wait("^Keyboard.*: the one of the US[.] ")
         report("the console asks", True)
         report("a machine without a user is a whole one", (state := machine.ready()) == "running", state)
         report("nobody from outside", not (said := banner(port, 5)), said)
@@ -139,6 +139,13 @@ def first_console(image, folder, key, public):
         report("no password from the factory", not open_accounts, open_accounts)
         report("the screen asks too", machine.check("systemctl is-active getty@tty1.service") == "active")
 
+        console.send("br\n")
+        console.wait(r"there are:.* br-abnt2\b")
+        console.wait("^Keyboard.*: the one of the US[.] ")
+        console.send("br-abnt2\n")
+        console.wait("^User name: ")
+        said = machine.run("dumpkeys | grep -c -E 'ccedilla|U[+]00e7'; cat /etc/vconsole.conf")[1]
+        report("the keyboard counts before the password", not said.startswith("0") and "KEYMAP=br-abnt2" in said, said)
         for wrong in ["Ana", "root", "../ana"]:
             console.send(f"{wrong}\n")
             console.wait("^(a user name starts|root is a name of the system)")

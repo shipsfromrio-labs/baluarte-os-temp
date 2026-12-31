@@ -117,6 +117,6 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm --settle
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-virt-firmware swtpm qemu-utils zstd
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-virt-firmware swtpm qemu-utils zstd exfatprogs wireguard-tools
           tar --sparse --zstd --extract --file pack/machine.tar.zst
       - run: python3 "image/${{ matrix.test }}" image/out-machine/baluarte.raw image/next/update

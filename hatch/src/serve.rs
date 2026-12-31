@@ -15,7 +15,7 @@ use std::{fs, io};
 
 use crate::image::{self, Image, User};
 use crate::sys::{self, Ended};
-use crate::{confine, network};
+use crate::{confine, network, seed};
 
 /// The first descriptor that systemd hands over: the socket where callers arrive.
 const CALLERS: i32 = 3;
@@ -52,6 +52,7 @@ pub fn serve(address: Ipv4Addr) -> io::Result<u8> {
     let listener = unsafe { OwnedFd::from_raw_fd(CALLERS) };
     sys::close_on_exec(&listener)?;
 
+    seed::fill();
     let mut service = Path::new(SERVICE).exists().then(start_service).transpose()?;
     let mut callers: Vec<Caller> = Vec::new();
     loop {
@@ -184,13 +185,15 @@ fn start_service() -> io::Result<i32> {
     Ok(child.id() as i32)
 }
 
-/// The program, the folder and the user that the maker of the image chose.
+/// The program, the folder and the user that the maker of the image chose, or a person after that.
 fn program_of(image: &Image) -> io::Result<(Command, User)> {
     let [program, arguments @ ..] = image.command.as_slice() else {
         return Err(io::Error::other("the image of this box names no program"));
     };
     let user = image::user(&image.user);
     let user = user.ok_or_else(|| io::Error::other(format!("there is no user {} in this box", image.user)))?;
+    // Makers of images count on somebody to make it. If this fails, starting the program says why.
+    let _ = fs::create_dir_all(&image.folder);
     let mut command = Command::new(program);
     command.args(arguments).current_dir(&image.folder);
     if user.id != 0 {

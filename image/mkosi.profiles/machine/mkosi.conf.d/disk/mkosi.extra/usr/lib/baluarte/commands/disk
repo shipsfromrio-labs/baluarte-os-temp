@@ -1,0 +1,242 @@
+#!/usr/bin/bash
+# More room: another disk, encrypted, as a folder in /srv
+#
+#   add DISK NAME [--erase DISK] [--for PERSON]
+#                                   makes DISK the folder /srv/NAME. Everything on it will be gone
+#   list                            the disks that you added, and those that nobody uses
+#   close NAME                      before you unplug it
+#   open NAME                       and when it is back. Plugging it in does that too
+#   adopt NAME --key FILE           takes a disk that another machine made. FILE has the key that `add` showed
+#   remove NAME                     this machine forgets the disk and its key. What is on it stays there
+#
+# The folder is there again after every start. What it is for, and what it is not: docs/machine/disk.md.
+set -euo pipefail
+. /usr/lib/baluarte/disks
+mine=/var/lib/baluarte/disk
+work=/run/baluarte/add
+started=
+
+die() {
+  echo "$*" >&2
+  exit 1
+}
+
+# The functions of `disks` find a partition by $label. The name of a partition has 36 letters at most.
+name_it() {
+  [[ ${1:-} =~ ^[a-z][a-z0-9-]{0,20}$ ]] || die "A name has small letters, digits and -, 21 at most: baluarte disk"
+  name=$1
+  label=baluarte-data-$name
+  place=/var/srv/$name
+}
+
+known() { [ -s "$mine/$name/key" ] || die "This machine has no disk $name: baluarte disk list"; }
+
+room() { df --output="$1" --human-readable "$place" | tail -n 1 | tr -d ' '; }
+
+partition() { partitions PARTNAME "$label" | head -n 1; }
+
+is_open() { mountpoint --quiet "$place"; }
+
+# While the disk is not there, its folder is not there either. What somebody writes to an empty one would fill the disk
+# of the system, and be out of sight once the other disk is back.
+gone() { is_open || [ ! -d "$place" ] || rmdir "$place" 2> /dev/null; }
+
+# Whether somebody pulled the disk out while it was open. The kernel then keeps what it had, and every use of it fails.
+pulled() {
+  local device part
+  device=$(realpath "/dev/mapper/disk-$name")
+  part=$(partition)
+  [ -e "$device" ] && { [ -z "$part" ] || [ ! -e "$blocks/${device##*/}/slaves/$part" ]; }
+}
+
+attach() {
+  local part=$1
+  if ! gone; then
+    echo "Somebody wrote to /srv/$name while the disk was not there. Move that to another folder." >&2
+    return 1
+  fi
+  # A key that does not fit fails at once, instead of a question that perhaps nobody sees.
+  [ -e "/dev/mapper/disk-$name" ] ||
+    SYSTEMD_LOG_LEVEL=warning systemd-cryptsetup attach "disk-$name" "/dev/$part" "$2" headless=yes ||
+    return 1
+  mkdir -p "$place"
+  mount -t btrfs -o nodev,nosuid,noatime,compress=zstd:1 "/dev/mapper/disk-$name" "$place"
+}
+
+detach() {
+  [ ! -e "/dev/mapper/disk-$name" ] || SYSTEMD_LOG_LEVEL=warning systemd-cryptsetup detach "disk-$name"
+}
+
+do_add() {
+  local disk erase='' person=${SUDO_USER:-} why shown group
+  [ $# -ge 2 ] || die "Which disk, and what is its name? baluarte disk add DISK NAME"
+  disk=$(realpath "/dev/${1#/dev/}")
+  disk=${disk##*/}
+  name_it "$2"
+  shift 2
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --erase) erase=${2:-} ;;
+      --for) person=${2:-} ;;
+      *) die "There is no $1: baluarte disk" ;;
+    esac
+    shift $(($# > 1 ? 2 : 1))
+  done
+  [ "$(findmnt --noheadings --output FSTYPE /var)" = btrfs ] || die "This machine keeps its files in memory."
+  person=${person:-root}
+  group=$(id -g -- "$person" 2> /dev/null) || die "There is nobody called $person."
+  [ ! -e "$mine/$name/key" ] || die "There is a disk $name already: baluarte disk list"
+  [ ! -e "$place" ] || rmdir "$place" 2> /dev/null || die "/srv/$name is there, and not empty. Take another name."
+  started=$(boot_disk)
+  why=$(unfit "$disk" 1000000000)
+  [ -z "$why" ] || die "$disk: $why"
+  [ -z "$(partition)" ] || [ "$(disk_of "$(partition)")" = "$disk" ] ||
+    die "Another disk here is called $name already: baluarte disk adopt $name --key FILE"
+  agree "$disk" "$erase"
+
+  mkdir -p "$mine/$name"
+  (umask 077 && head -c 64 /dev/urandom > "$mine/$name/new")
+  sync "$mine/$name/new"
+  encrypted_disk "$disk" "$mine/$name/new" $work
+  mv "$mine/$name/new" "$mine/$name/key"
+  attach "$(partition)" "$mine/$name/key" || die "$disk could not be opened."
+  # What is yours lies in a part of its own, and is what is mounted from now on. Beside it there is room for what whoever
+  # owns the folder must not touch, like snapshots for a copy.
+  btrfs subvolume create "$place/files" > /dev/null
+  btrfs subvolume set-default "$place/files"
+  umount "$place"
+  attach "$(partition)" "$mine/$name/key" || die "$disk could not be opened again."
+  btrfs filesystem resize max "$place" > /dev/null
+  chown "$person:$group" "$place"
+  chmod 750 "$place"
+  sync --file-system "$place"
+  sync --file-system /var
+  echo "This key opens the disk on any other machine. Nobody will show it again. Write it down, and not only here:"
+  printf '\nrecovery-key=%s\n\n' "$shown"
+  echo "/srv/$name has $(room size) for $person, now and after every start."
+  [ "$person" != root ] || echo "To let somebody else write there, or to share it with a box: chown PERSON /srv/$name"
+}
+
+do_list() {
+  local path disk
+  for path in $mine/*/key; do
+    [ -e "$path" ] || continue
+    path=${path%/key}
+    name_it "${path##*/}"
+    if pulled; then
+      printf '%-12s %-10s %s\n' "$name" - "was pulled out while it was open"
+    elif is_open; then
+      printf '%-12s %-10s %s\n' "$name" "$(disk_of "$(partition)")" "/srv/$name, $(room avail) free of $(room size)"
+    elif [ -n "$(partition)" ]; then
+      printf '%-12s %-10s %s\n' "$name" "$(disk_of "$(partition)")" "closed: baluarte disk open $name"
+    else
+      printf '%-12s %-10s %s\n' "$name" - "not plugged in"
+    fi
+  done
+  started=$(boot_disk)
+  for path in /sys/block/*; do
+    disk=${path##*/}
+    [ -z "$(unfit "$disk" 1000000000)" ] || continue
+    # One of these, one for copies, or another system like this one.
+    [[ "$(lsblk --noheadings --output PARTLABEL "/dev/$disk")" != *baluarte-* ]] || continue
+    printf '%-12s %-10s %s\n' - "$disk" \
+      "$(lsblk --nodeps --noheadings --output SIZE,MODEL "/dev/$disk" | tr -s ' ' | sed 's/^ //; s/ $//'), not in use"
+  done
+}
+
+open_it() {
+  if pulled; then
+    # What still waits to be written is lost, as with any disk that is pulled out.
+    ! is_open || umount --lazy "$place"
+    detach || { echo "Something still holds the disk $name from before it was pulled out. Restart." >&2; return 1; }
+  fi
+  ! is_open || return 0
+  [ -n "$(partition)" ] || { echo "The disk $name is not plugged in, so /srv/$name is empty." >&2; return 1; }
+  attach "$(partition)" "$mine/$name/key" || { echo "The disk $name could not be opened." >&2; return 1; }
+}
+
+do_open() {
+  name_it "${1:-}"
+  known
+  open_it || exit 1
+  echo "/srv/$name is there."
+}
+
+# At every start, and whenever such a disk is plugged in.
+do_up() {
+  local path wrong=0
+  for path in $mine/*/key; do
+    [ -e "$path" ] || continue
+    path=${path%/key}
+    name_it "${path##*/}"
+    gone || true
+    # A disk on USB can take a few seconds.
+    for _ in {1..20}; do
+      [ -z "$(partition)" ] || break
+      sleep 0.5
+    done
+    open_it || wrong=1
+  done
+  return $wrong
+}
+
+do_close() {
+  name_it "${1:-}"
+  known
+  close_it
+  echo "You can unplug the disk $name."
+}
+
+close_it() {
+  if is_open; then
+    umount "$place" || die "Something still uses /srv/$name. A box does while it runs: baluarte box stop NAME"
+  fi
+  # A box that runs has the disk open too, although the folder is gone from here.
+  if ! detach 2> /dev/null; then
+    mount -t btrfs -o nodev,nosuid,noatime,compress=zstd:1 "/dev/mapper/disk-$name" "$place"
+    die "Something still uses /srv/$name. A box does while it runs: baluarte box stop NAME"
+  fi
+  gone || true
+}
+
+do_adopt() {
+  name_it "${1:-}"
+  [ "${2:-}" = --key ] && [ -s "${3:-}" ] || die "Which key? baluarte disk adopt NAME --key FILE"
+  [ ! -s "$mine/$name/key" ] || die "This machine has the disk $name already."
+  [ -n "$(partition)" ] || die "No disk $name is plugged in."
+  [ ! -e "$place" ] || rmdir "$place" 2> /dev/null || die "/srv/$name is there, and not empty."
+  mkdir -p "$mine/$name"
+  # Without the end of the line, which is no part of the key.
+  (umask 077 && printf %s "$(< "$3")" > "$mine/$name/new")
+  if ! attach "$(partition)" "$mine/$name/new"; then
+    rm -r "${mine:?}/$name"
+    die "This key does not open the disk. The one that \`baluarte disk add\` showed does."
+  fi
+  mv "$mine/$name/new" "$mine/$name/key"
+  sync --file-system /var
+  echo "/srv/$name is there, now and after every start. Its files belong to the same numbers as before:"
+  ls -lnd "$place"
+}
+
+do_remove() {
+  name_it "${1:-}"
+  known
+  close_it
+  rm -r "${mine:?}/$name"
+  echo "This machine has forgotten the disk $name. The key that \`baluarte disk add\` showed still opens it: adopt"
+}
+
+verb=${1:-list}
+[ $# -eq 0 ] || shift
+case $verb in
+  add | list | open | close | adopt | remove | up) ;;
+  *) echo "Usage: baluarte disk <what>"; sed -n 's/^#   \(.*\)/  \1/p' "$0"; exit 2 ;;
+esac
+[ "$(id -u)" = 0 ] || die "Only root can do this."
+mkdir -p /run/baluarte
+mkdir -p -m 700 $mine
+# One at a time: a disk that is plugged in is opened by itself.
+exec 9> /run/baluarte/disk.lock
+flock 9
+trap 'code=$?; rm -rf $work; exit $code' EXIT
+"do_$verb" "$@"

@@ -115,3 +115,46 @@ state_image() {
   truncate --size=128M "$1"
   mkfs.btrfs --quiet --label "$label" --rootdir "$2" "$1"
 }
+
+# Ends the program unless whoever called it agrees to lose what is on disk $1. $2 is the name of that disk if they said
+# it already, and else this asks. The program has a function `die`.
+agree() {
+  local erase=${2#/dev/}
+  if [ -z "$erase" ]; then
+    printf 'Everything on this disk will be gone:\n\n'
+    lsblk --output NAME,SIZE,FSTYPE,LABEL,PARTTYPENAME "/dev/$1"
+    echo
+    read -rp "Type $1 to erase it: " erase
+  fi
+  [ "$erase" = "$1" ] || die "That is not $1. Nothing was changed."
+}
+
+# Makes of all of disk $1 one encrypted partition called $label, with a file system in it. The file $2 has the key of
+# this machine. $shown is then the key for people. It works in the folder $3.
+encrypted_disk() {
+  local path part=''
+  rm -rf "$3"
+  mkdir -p -m 700 "$3"/{definitions,empty}
+  state_image "$3/image" "$3/empty"
+  state_definition "$(systemd-id128 --uuid new)" key-file "$3/image" > "$3/definitions/all.conf"
+  for path in "$blocks/$1/$1"*; do
+    [ ! -e "$path" ] || wipefs --quiet --all "/dev/${path##*/}"
+  done
+  wipefs --quiet --all "/dev/$1"
+  systemd-repart --definitions="$3/definitions" --key-file="$2" --seed=random --empty=force --dry-run=no \
+    "/dev/$1" > "$3/log" 2>&1 || { cat "$3/log" >&2; die "$1 could not be prepared."; }
+  # The kernel knows where the partition lies, and learns what it is called only when it reads the table itself. It does
+  # not while udev still looks at the disk.
+  for _ in {1..20}; do
+    udevadm settle --timeout=20
+    ! blockdev --rereadpt "/dev/$1" 2> "$3/log" || break
+    sleep 0.5
+  done
+  udevadm settle --timeout=20
+  for path in $(partitions PARTNAME "$label"); do
+    [ "$(disk_of "$path")" != "$1" ] || part=$path
+  done
+  [ -n "$part" ] || die "$1 could not be prepared: its partition did not come."
+  shown=$(systemd-cryptenroll --unlock-key-file="$2" --recovery-key "/dev/$part" 2> "$3/log") ||
+    { cat "$3/log" >&2; die "$1 has no key for other machines. Prepare it again."; }
+}
