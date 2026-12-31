@@ -223,9 +223,9 @@ def ports(machine):
     """Whoever reaches the machine from outside reaches the port of a box that was published, and no other."""
 
     def reached():
-        for _ in range(40):
+        for _ in range(12):
             try:
-                with socket.create_connection(("127.0.0.1", outside), timeout=5) as link:
+                with socket.create_connection(("127.0.0.1", outside), timeout=2) as link:
                     if said := link.recv(100):
                         return said.decode().strip()
             except OSError:
@@ -233,14 +233,15 @@ def ports(machine):
             time.sleep(0.25)
         return "nothing"
 
-    serve = "systemd-socket-activate --accept --inetd --listen=80 /bin/echo the box"
+    serve = "systemd-socket-activate --accept --inetd --listen=80 /bin/sh -c 'echo the box'"
     machine.check(f"baluarte box service den -- {serve}")
     expect("a port that is not published leads nowhere", (said := reached()) == "nothing", said)
     code, output = machine.run("baluarte box publish den 22")
     expect("the port of SSH cannot be taken", code == 1 and "port 22" in output, output)
     machine.check(f"baluarte box publish den 8080:80 && baluarte box stop den && baluarte box service den -- {serve}")
+    said = reached()
     log = machine.run("nft list ruleset | tail -n 30; journalctl -b -u baluarte-box@den --no-pager | tail")[1]
-    expect("one that is published leads to the box", (said := reached()) == "the box", f"{said}\n{log}")
+    expect("one that is published leads to the box", said == "the box", f"{said}\n{log}")
     listed = machine.check("baluarte box list")
     expect("and the list says so", "publishes 8080:80/tcp" in listed, listed)
     machine.check(f"baluarte box unpublish den 8080 && baluarte box stop den && baluarte box service den -- {serve}")
