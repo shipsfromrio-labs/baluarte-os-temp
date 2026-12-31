@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  KERNEL_RUN: 52871035207
+  KERNEL_RUN: 52876058260
 
 jobs:
   build:
@@ -42,7 +42,7 @@ jobs:
       - run: |
           mkdir pack
           tar --sparse --zstd --create --file pack/machine.tar.zst \
-            image/out-machine/{baluarte.raw,update,system.manifest,cmdline} image/next/update kernel/out-machine
+            image/out-machine/{baluarte.raw,update,system.manifest,cmdline} image/next/update kernel/out-machine packages/*/out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: machine
