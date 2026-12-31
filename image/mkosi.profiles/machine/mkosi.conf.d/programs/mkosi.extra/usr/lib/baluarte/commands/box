@@ -437,7 +437,7 @@ holds() {
 }
 
 do_renew() {
-  local name=${1-} from sum='' known='' file kept
+  local name=${1-} from sum='' known='' file kept kind volume
   lock
   check_box "$name"
   shift
@@ -463,6 +463,13 @@ do_renew() {
   for file in source kept image entry digest; do
     [ ! -e "$state/$name/$file" ] || cp "$state/$name/$file" "$temp/was/$file"
   done
+  # The volumes that are its own, for the case that the new system fails and leaves them half changed. On btrfs this
+  # takes no space. Elsewhere it could take all of it, so there they stay as the new one leaves them.
+  mkdir "$temp/held"
+  [ ! -e "$state/$name/volumes" ] || while IFS=$'\t' read -r kind volume _; do
+    [ "$kind" = rw ] && [ "$(holders "$volume")" = "$name" ] && [ ! -e "$temp/held/$volume" ] || continue
+    cp --archive --reflink=always "$volumes/$volume" "$temp/held/$volume" 2> /dev/null || rm -rf "$temp/held/$volume"
+  done < "$state/$name/volumes"
   mv --exchange --no-target-directory "$tree" "$trees/$name"
   settle "$name" "$from"
   # The old system is in $tree now, with what the box kept as it was a moment ago.
@@ -474,6 +481,9 @@ do_renew() {
     [ ! -e "$state/$name/digest" ] || mv "$state/$name/digest" "$state/$name/refused"
     rm -f "$state/$name/image" "$state/$name/entry"
     mv "$temp/was"/* "$state/$name/"
+    for file in "$temp/held"/*; do
+      [ ! -d "$file" ] || mv --exchange --no-target-directory "$file" "$volumes/${file##*/}"
+    done
     set_up "$name"
     die "the service of box $name did not hold in the new system: journalctl -u baluarte-box@$name
 The old one is back, with its files as they were"
@@ -607,7 +617,7 @@ do_list() {
     held=$(cut -f 2,3 "$folder/volumes" 2> /dev/null | tr '\t' : | paste -sd ' ') || true
     [ -z "$held" ] || more+=", has the volumes $held"
     [ ! -s "$folder/project" ] || more+=", is part of $(head -n 1 "$folder/project")"
-    shares=$({ cat "$folder/shares"; cut -f 2,3 "$folder/binds" 2> /dev/null | tr '\t' :; } | paste -sd ' ')
+    shares=$({ cat "$folder/shares"; cut -f 2,3 "$folder/binds" 2> /dev/null | tr '\t' :; } | paste -sd ' ') || true
     ports=$(sed -E 's/^(...):(.*):(.*)/\2:\3\/\1/' "$folder/ports" 2> /dev/null | paste -sd ' ') || true
     kept=$(paste -sd ' ' "$folder/kept" 2> /dev/null) || true
     printf '%-12s %-14s from %s, shares %s%s%s%s\n' "$name" "$on" "$(< "$folder/source")" "${shares:-nothing}" \

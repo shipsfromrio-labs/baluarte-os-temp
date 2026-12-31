@@ -510,11 +510,18 @@ def renewed(machine):
     expect("nothing of it stays, here or in /etc", ".new" not in left and "note" not in left, left)
 
     # One whose program ends with an error. The box goes back, and what the box keeps too.
-    publish(b"broken", {"start": b"#!/bin/sh\nexit 3\n"})
+    machine.check("baluarte box volume web mine /srv/volume && baluarte box stop web")
+    machine.check("systemctl start baluarte-box@web")
+    web(machine, "chmod 777 /srv/volume; echo before > /srv/volume/note; chmod 666 /srv/volume/note")
+    publish(b"broken", {"start": b"#!/bin/sh\necho after > /srv/volume/note\nexit 3\n"})
     code, output = machine.run("baluarte box renew web")
     found = web(machine, "cat /usr/local/new /srv/mine/note /data/more; ls /lost")[1]
     right = code == 1 and "did not hold" in output and found == "newnote\nmore\n/lost"
     expect("a system whose service fails goes back by itself", right, f"{output} {found}")
+    expect("and its volume too", (note := web(machine, "cat /srv/volume/note")[1]) == "before", note)
+    listed = machine.check("baluarte box volumes")
+    expect("which is on the list", "mine" in listed and listed.endswith("web"), listed)
+    machine.check("baluarte box volume web mine --off && baluarte box volumes --remove mine")
     expect("and the old service runs", runs_again(machine))
     machine.check("baluarte box auto web")
     machine.check("systemctl start baluarte-box-renew.service")

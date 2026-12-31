@@ -130,8 +130,8 @@ the image is the one that the box has, nothing happens at all. A newer database 
 one cannot read them any more: `baluarte backup now` before that, if they matter.
 
 If the box has a service, `renew` watches it for 20 seconds. One that ends with an error in the new system sends the box
-back to the old one, with its files as they were before. What it wrote in those seconds is gone,
-except in a volume, which is no part of the box.
+back to the old one, with its files as they were before. What it wrote in those seconds is gone, also
+in its volumes, except for one that another box has too.
 
 `run0 baluarte box auto web` does all this every day. A system that did not hold is not tried again, only the next one,
 and `baluarte box list` says so. This is for images whose name moves on, like `nginx:1.29`. It does not know whether you
