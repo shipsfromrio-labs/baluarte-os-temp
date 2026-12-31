@@ -12,5 +12,6 @@ Type=oneshot
 RemainAfterExit=yes
 # In case state.service was stopped halfway.
 ExecStart=/usr/lib/baluarte/state memory
-ExecStart=/usr/bin/systemctl daemon-reload
+# Not daemon-reload: systemd remembers the identity that it made up before it knew this machine.
+ExecStart=/usr/bin/systemctl daemon-reexec
 ExecStart=/usr/bin/systemctl --no-block start default.target

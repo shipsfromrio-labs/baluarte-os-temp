@@ -181,7 +181,7 @@ def from_the_host(image, folder, key, other, public):
         banner(port, 30)
         code, said = run(ssh(port, "ana", key, "id -un; hostname=$(</proc/sys/kernel/hostname); echo $hostname"))
         report("the right key", (code, said) == (0, "ana\ndesk"), said)
-        said = machine.check("readlink /etc/localtime; grep -h KEYMAP /etc/vconsole.conf; id -nG ana")
+        said = machine.check("readlink /etc/localtime; grep -h ^KEYMAP /etc/vconsole.conf; id -nG ana")
         wanted = "../usr/share/zoneinfo/America/Sao_Paulo\nKEYMAP=br-abnt2\nana wheel"
         report("zone, keyboard and groups", said == wanted, said)
 

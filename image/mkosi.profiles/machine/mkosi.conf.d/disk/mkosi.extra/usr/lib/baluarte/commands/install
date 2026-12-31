@@ -171,6 +171,16 @@ confirm() {
   [ "${answers[erase]}" = "$disk" ] || die "That is not $disk. Nothing was changed."
 }
 
+# Makes the boot partition as the file $1, with what is in the folder $2: state_image says why not on the disk.
+esp_image() {
+  truncate --size=260M "$1"
+  mkfs.vfat -F 32 -n ESP -S "$(< "/sys/block/$disk/queue/logical_block_size")" "$1" > "$work/log" 2>&1 ||
+    { cat "$work/log" >&2; return 1; }
+  mount -o loop,nodev,nosuid,noexec "$1" "$work/boot"
+  cp -r "$2/." "$work/boot/"
+  umount "$work/boot"
+}
+
 definition() { printf '%s\n' '[Partition]' "${@:2}" > "$work/definitions/$1.conf"; }
 
 # What goes to the new disk. The sizes and the empty slot are those of image/assemble.sh, but for the boot partition: on
@@ -201,7 +211,8 @@ prepare() {
   for part in "$slots"/slaves/*; do
     ! grep -qix "PARTUUID=${uuid[1]}" "$part/uevent" || hashes=${part##*/}
   done
-  definition 00-esp Type=esp Format=vfat CopyFiles=/esp:/ SizeMinBytes=260M SizeMaxBytes=260M
+  esp_image "$work/boot.image" "$work/esp"
+  definition 00-esp Type=esp "CopyBlocks=$work/boot.image" SizeMinBytes=260M SizeMaxBytes=260M
   definition 10-a Type=root "Label=baluarte_$version" "UUID=${uuid[0]}" "CopyBlocks=/dev/${root##*/}" \
     SizeMinBytes=1G SizeMaxBytes=1G
   definition 11-a-verity Type=root-verity "Label=baluarte_$version" "UUID=${uuid[1]}" "CopyBlocks=/dev/$hashes" \
@@ -225,7 +236,7 @@ prepare() {
 }
 
 partition() {
-  systemd-repart --definitions="$work/definitions" --copy-source="$work" --key-file="$work/key" --seed=random "$@" \
+  systemd-repart --definitions="$work/definitions" --key-file="$work/key" --seed=random "$@" \
     "/dev/$disk" > "$work/log" 2>&1 || { cat "$work/log" >&2; return 1; }
 }
 

@@ -26,7 +26,7 @@ mkdir -p /run/seed/{etc,root,tmp,var,usr/bin,usr/lib,usr/local/bin}
 cd /run/seed
 programs=$(command -v bash cat chmod curl head id ls mknod mount rm sleep stat touch tr uname unshare)
 cp $programs usr/bin
-cp -L $(ldd $programs | grep -o '/[^ ]*[.]so[^ ]*' | sort -u) usr/lib
+for library in $(ldd $programs | grep -o '/[^ ]*[.]so[^ ]*' | sort -u); do cp -L $library usr/lib; done
 ln -s bash usr/bin/sh
 ln -s usr/bin bin
 ln -s usr/lib lib

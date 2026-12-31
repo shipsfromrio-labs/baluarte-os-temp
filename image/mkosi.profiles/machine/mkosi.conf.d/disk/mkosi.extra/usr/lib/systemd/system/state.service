@@ -1,7 +1,7 @@
 [Unit]
 Description=Mount the state of this machine: /var, and an /etc that can be written
 DefaultDependencies=no
-Wants=systemd-udev-trigger.service systemd-journald.socket systemd-ask-password-console.path
+Wants=systemd-udev-trigger.service systemd-ask-password-console.path
 After=systemd-udevd.service systemd-udev-trigger.service systemd-journald.socket systemd-ask-password-console.path
 ConditionPathIsMountPoint=!/var
 Conflicts=shutdown.target
@@ -11,5 +11,7 @@ Before=shutdown.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/lib/baluarte/state
+# The journal is not there yet. It takes over what the kernel kept.
+StandardOutput=kmsg
 # Longer than the three times that systemd-cryptsetup waits for a password.
 TimeoutStartSec=20min
