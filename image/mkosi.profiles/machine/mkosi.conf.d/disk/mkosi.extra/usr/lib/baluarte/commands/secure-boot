@@ -132,8 +132,9 @@ write() {
 
 # The partition of the state if the TPM opens it.
 with_tpm() {
-  local part
-  part=$(state_on "$(boot_disk)") && systemd-cryptenroll "/dev/$part" 2> /dev/null | grep -q tpm2 && echo "/dev/$part"
+  local part slots
+  part=$(state_on "$(boot_disk)") && slots=$(systemd-cryptenroll "/dev/$part" 2> /dev/null) || return 1
+  [[ $slots == *tpm2* ]] && echo "/dev/$part"
 }
 
 # Has the TPM give the key of the disk while its registers $1 are as they are now.
@@ -147,7 +148,7 @@ bind() {
 # From here to the end of the next start the disk opens on this TPM whatever starts. $1 is what somebody wants.
 loosen() {
   local part
-  if part=$(with_tpm) && ! systemd-cryptenroll "$part" | grep -q recovery; then
+  if part=$(with_tpm) && [[ "$(systemd-cryptenroll "$part")" != *recovery* ]]; then
     die "First make a key that opens the disk if this goes wrong: baluarte recovery-key"
   fi
   echo "$1" > $mine/restart

@@ -100,6 +100,9 @@ fi
 # systemd-sysupdate is also content when it finds nothing to do.
 [ -n "$(find /efi/EFI/Linux -not -empty -name "baluarte_$next+*.efi")" ] ||
   { echo "Version $next is not installed: 'journalctl --unit update.service' has the reason." >&2; exit 1; }
+# The signed one lies over a file of that folder, and holds it there.
+umount --recursive /run/update
+trap 'rm -f /run/baluarte/signed.efi' EXIT
 rm -f "$folder"/baluarte_*
 tell "Version $next is installed. It starts with the next restart; 'baluarte rollback' comes back to this one."
 restart
