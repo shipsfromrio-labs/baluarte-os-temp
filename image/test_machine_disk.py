@@ -3,6 +3,7 @@
 <image> is the one of EDITION=machine, and is only read. Every test starts from new disks. swtpm has to be installed.
 """
 
+import base64
 import mmap
 import random
 import re
@@ -18,13 +19,21 @@ from machine import Machine  # noqa: E402
 GIB = 1 << 30
 SECRET = "the-text-that-nobody-may-find"
 ESP = bytes.fromhex("28732ac11ff8d211ba4b00a0c93ec93b")  # c12a7328-f81f-11d2-ba4b-00a0c93ec93b, as GPT writes it
-ANSWERS = """disk=/dev/nvme0n1
-erase={erase}
-encrypt={encrypt}
+
+
+def key(number):
+    """A public key that nobody has the other half of."""
+    parts = (b"ssh-ed25519", bytes([number]) * 32)
+    return base64.b64encode(b"".join(len(part).to_bytes(4) + part for part in parts)).decode()
+
+
+ANSWERS = f"""disk=/dev/nvme0n1
+erase={{erase}}
+encrypt={{encrypt}}
 baluarte.user=ana
-baluarte.password-hash=$6$salt$hash
-baluarte.ssh-keys=ssh-ed25519 AAAAfirst ana@one
-baluarte.ssh-keys=ssh-ed25519 AAAAsecond ana@two
+baluarte.password-hash=$6$salt${"x" * 86}
+baluarte.ssh-keys=ssh-ed25519 {key(1)} ana@one
+baluarte.ssh-keys=ssh-ed25519 {key(2)} ana@two
 baluarte.hostname=nave
 baluarte.keymap=br-abnt2
 baluarte.timezone=America/Sao_Paulo
@@ -161,7 +170,7 @@ def installs(image, folder):
         person = machine.run("getent passwd ana || cat /var/lib/baluarte/setup/baluarte.user")[1]
         expect("the person is there", person.startswith("ana"), person)
         keys = machine.run("cat /home/ana/.ssh/authorized_keys /var/lib/baluarte/setup/baluarte.ssh-keys")[1]
-        expect("both keys are there", "AAAAfirst" in keys and "AAAAsecond" in keys, keys)
+        expect("both keys are there", key(1) in keys and key(2) in keys, keys)
         slots = machine.check("lsblk --noheadings --output PARTLABEL /dev/nvme0n1").split()
         expect("the other slot is free", slots.count("_empty") == 2, slots)
         machine.check(f"echo {SECRET} > /home/kept")

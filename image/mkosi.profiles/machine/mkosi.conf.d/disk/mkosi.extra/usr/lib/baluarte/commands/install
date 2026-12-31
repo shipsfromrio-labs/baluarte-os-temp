@@ -112,19 +112,41 @@ choose_encryption() {
   esac
 }
 
+# The first boot leaves out an answer that makes no sense, and then nobody gets in. So ask_person is as strict as that.
+# People have the numbers from 1000 to 60000: whoever has a name on this stick can have the same one on the disk.
+of_the_system() {
+  local number
+  number=$(getent passwd "$1" | cut -d: -f3) || return 1
+  [ "$number" -lt 1000 ] || [ "$number" -gt 60000 ]
+}
+
+check_keys() {
+  local line
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    [[ $line =~ ^(ssh-|ecdsa-sha2-|sk-) ]] && ssh-keygen -l -f - <<< "$line" > /dev/null 2>&1 ||
+      die "This is not a public key for SSH: $line"
+  done <<< "${answers[baluarte.ssh-keys]}"
+}
+
 ask_person() {
   local secret=
   ask baluarte.user "Your name for logging in"
   [[ ${answers[baluarte.user]} =~ ^[a-z_][a-z0-9_-]{0,30}$ ]] ||
     die "A name for logging in has small letters, digits, - and _, and starts with a letter."
-  ! getent passwd "${answers[baluarte.user]}" > /dev/null || die "The system itself uses ${answers[baluarte.user]}."
+  ! of_the_system "${answers[baluarte.user]}" || die "The system itself uses ${answers[baluarte.user]}."
   if [ $asks = yes ]; then
     ask_secret "Your password, or nothing if you only log in with a key"
+    [ -z "$secret" ] || [ ${#secret} -ge 8 ] || die "A password has at least 8 characters."
     # The salt also says how often to repeat: about a third of a second for whoever tries a password.
     [ -z "$secret" ] || answers[baluarte.password-hash]=$(openssl passwd -6 -stdin \
       -salt "rounds=500000\$$(head -c 12 /dev/urandom | base64 | tr '+/' './')" <<< "$secret")
   fi
+  [[ -z ${answers[baluarte.password-hash]:-} ||
+    ${answers[baluarte.password-hash]} =~ ^\$(y|gy|7|2a|2b|2y|5|6)\$[a-zA-Z0-9./\$,=]{36,}$ ]] ||
+    die "baluarte.password-hash is not a hash like those of openssl passwd -6."
   ask baluarte.ssh-keys "Your public key for SSH, or nothing"
+  check_keys
   [ -n "${answers[baluarte.password-hash]:-}${answers[baluarte.ssh-keys]}" ] ||
     die "Without a password or a key nobody could log in."
   ask baluarte.hostname "Name of this machine" baluarte
