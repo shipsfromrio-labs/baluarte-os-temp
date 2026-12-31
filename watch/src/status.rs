@@ -19,6 +19,8 @@ const PROCESSOR: &str = "/sys/devices/system/cpu/vulnerabilities";
 const SECURE_BOOT: &str = "/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c";
 /// The newest list of versions that `baluarte update` found and checked.
 const LIST: &str = "/var/lib/baluarte/update/SHA256SUMS";
+/// `baluarte backup` writes this after each copy.
+const COPIED: &str = "/var/lib/baluarte/backup/last";
 /// Signals on the screen. All of them are in `--json` and in the history.
 const SHOWN: usize = 10;
 
@@ -38,6 +40,9 @@ struct Status {
     hottest_celsius: Option<u32>,
     clock_right: Option<bool>,
     state: Option<&'static str>,
+    /// Whether `baluarte backup` has made a copy, and how long ago.
+    copied: Option<bool>,
+    copied_days_ago: Option<u64>,
     secure_boot: Option<bool>,
     processor_open: Option<Vec<Flaw>>,
     /// Flaws about which the kernel says that only the host knows.
@@ -87,6 +92,7 @@ fn look() -> Status {
     let version = signs::version(&release).map(str::to_owned);
     let entries = version.as_deref().and_then(|version| Entries::read(version).ok());
     let processor = processor();
+    let copied_days_ago = days_since(Path::new(COPIED));
     let as_root = fs::metadata("/proc/self").is_ok_and(|process| process.uid() == 0);
     Status {
         on_trial: entries.as_ref().map(|entries| entries.on_trial),
@@ -102,6 +108,8 @@ fn look() -> Status {
         clock_right: ask("timedatectl", &["show", "--property=NTPSynchronized", "--value"])
             .and_then(|text| yes(text.trim())),
         state: fs::read_to_string("/proc/self/mountinfo").ok().and_then(|mounts| state(&mounts)),
+        copied: as_root.then_some(copied_days_ago.is_some()),
+        copied_days_ago,
         // Four bytes of attributes come first.
         secure_boot: fs::read(SECURE_BOOT).ok().and_then(|bytes| bytes.get(4).map(|on| *on == 1)),
         processor_open: processor.as_ref().map(|files| files.iter().filter_map(flaw).collect()),
@@ -164,6 +172,12 @@ fn hottest() -> Option<u32> {
     let read = |file: &PathBuf| fs::read_to_string(file).ok()?.trim().parse::<u32>().ok();
     // A sensor without a cable says the most that it can.
     sensors.iter().filter_map(read).map(|thousandths| thousandths / 1000).filter(|degrees| *degrees < 150).max()
+}
+
+/// Whole days since this file was written. A clock that went back makes it today.
+fn days_since(file: &Path) -> Option<u64> {
+    let written = fs::metadata(file).ok()?.modified().ok()?;
+    Some(written.elapsed().map_or(0, |time| time.as_secs() / 86400))
 }
 
 /// How what the person keeps is kept, from the list of mounts.
@@ -266,6 +280,9 @@ fn advice(status: &Status) -> String {
     if let Some(version) = to_install(status) {
         return format!("Version {version} is there to install: baluarte update");
     }
+    if let Some(days @ 15..) = status.copied_days_ago {
+        return format!("The last copy of your files is {days} days old. Plug in the disk for copies.");
+    }
     if !status.as_root {
         return "Ask again as root to see all of it: run0 baluarte status".into();
     }
@@ -293,6 +310,16 @@ fn about_processor(status: &Status) -> String {
         "update the firmware of the board"
     };
     format!("open: {}; {help}", names.join(", "))
+}
+
+fn about_copies(status: &Status) -> String {
+    match (status.copied, status.copied_days_ago) {
+        (_, Some(0)) => "one of today".into(),
+        (_, Some(1)) => "the last one is a day old".into(),
+        (_, Some(days)) => format!("the last one is {days} days old"),
+        (Some(_), None) => "none; to make them: baluarte backup".into(),
+        (None, None) => UNKNOWN.into(),
+    }
 }
 
 fn about_disks(status: &Status) -> String {
@@ -366,6 +393,7 @@ fn screen(status: &Status) -> String {
         ("Temperature", or_unknown(heat)),
         ("Clock", choice(status.clock_right, "right", "NOT SET BY THE NETWORK")),
         ("Your files", or_unknown(status.state)),
+        ("Copies", about_copies(status)),
         ("Secure Boot", choice(status.secure_boot, "on", "off")),
         ("Processor", about_processor(status)),
         ("Firewall", firewall),
@@ -412,6 +440,19 @@ mod tests {
         status.disks = Some(vec![disk("/dev/a", false), disk("/dev/b", true)]);
         assert_eq!(about_disks(&status), "/dev/a is well; /dev/b IS FAILING");
         assert!(advice(&status).starts_with("The disk /dev/b says"));
+    }
+
+    #[test]
+    fn an_old_copy_is_said_and_no_copy_is_no_alarm() {
+        let mut status = Status { as_root: true, copied: Some(false), ..Status::default() };
+        assert_eq!(about_copies(&status), "none; to make them: baluarte backup");
+        assert_eq!(advice(&status), "Nothing to do.");
+        status.copied_days_ago = Some(14);
+        assert_eq!(advice(&status), "Nothing to do.");
+        status.copied_days_ago = Some(15);
+        assert_eq!(about_copies(&status), "the last one is 15 days old");
+        assert!(advice(&status).starts_with("The last copy of your files is 15 days old"));
+        assert_eq!(about_copies(&Status::default()), UNKNOWN);
     }
 
     #[test]
