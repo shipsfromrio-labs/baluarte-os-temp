@@ -19,6 +19,7 @@ mod network;
 mod seed;
 mod serve;
 mod sys;
+mod user;
 
 use std::env;
 use std::ffi::OsString;
