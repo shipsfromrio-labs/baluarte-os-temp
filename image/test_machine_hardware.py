@@ -1,0 +1,140 @@
+"""Starts the edition for machines on the disks, cards, screen and keyboard that QEMU has.
+
+Usage: test_machine_hardware.py <image>
+"""
+
+import hashlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from machine import Line, Machine, connect
+
+# The disk to start from and the part of its path in /sys that names it, and the network card and its driver.
+COMPUTERS = [
+    ("nvme", r"/nvme/nvme0/", "e1000e", "e1000e"),
+    ("sata", r"/ata\d+/host\d+/", "virtio-net-pci", "virtio_net"),
+    ("usb", r"/usb\d+/.*/host\d+/", "igb", "igb"),
+    ("scsi", r"/virtio\d+/host\d+/", "vmxnet3", "vmxnet3"),
+]
+SYSTEM = "readlink -f /sys/class/block/$(ls /sys/block/dm-0/slaves | head -n 1)"
+CARDS = """for card in /sys/class/net/*; do
+  [ ! -e $card/device/driver ] || basename $(readlink $card/device/driver); done"""
+ADDRESS = "for i in $(seq 100); do grep -q '10[.]0[.]2[.]15' /proc/net/fib_trie && exit; sleep 0.1; done; exit 1"
+# Services that the base turns off, and that a computer needs.
+SERVICES = ["systemd-timesyncd.service", "systemd-vconsole-setup.service", "fstrim.timer"]
+# A processor or two with nothing to do can run this while the test presses a key: every keyboard gets a listener.
+LISTEN = """for file in /dev/input/event*; do
+  timeout 30 head -c 24 $file > /run/heard-${file##*/} 2> /dev/null & done; sleep 1"""
+# Disks that nobody starts from here, each behind another controller. Its size in MiB says which one it is, and what
+# lies on it must arrive whole. A memory card has a size that is a power of two.
+OTHERS = {
+    "pvscsi": (40, ["pvscsi,id=pv", "scsi-hd,bus=pv.0,drive={0}"]),
+    "mptsas": (48, ["mptsas1068,id=mpt", "scsi-hd,bus=mpt.0,drive={0}"]),
+    "ehci": (56, ["usb-ehci,id=ehci", "usb-storage,bus=ehci.0,drive={0}"]),
+    "mmc": (64, ["sdhci-pci", "sd-card,drive={0}"]),
+    "uas": (72, ["usb-uas,id=uas", "scsi-hd,bus=uas.0,drive={0}"]),
+}
+READ = """for i in $(seq 100); do
+  for disk in /sys/block/*; do [ $(cat $disk/size) != {sectors} ] || break 2; done; sleep 0.1; done
+[ $(cat $disk/size) = {sectors} ] && sha256sum < /dev/${{disk##*/}} | cut -d ' ' -f 1"""
+
+wrong = []
+
+
+def expect(what, true, seen):
+    print(f"{'ok ' if true else 'BAD'} {what}: {seen}")
+    if not true:
+        wrong.append(what)
+
+
+def picture(machine, folder):
+    """What the screen shows, as QEMU sees it from outside."""
+    file = Path(folder, "screen.ppm")
+    with connect(machine.control, machine.process) as link:
+        link.sendall(b'{"execute": "qmp_capabilities"}\n')
+        link.sendall(f'{{"execute": "screendump", "arguments": {{"filename": "{file}"}}}}\n'.encode())
+        Line(link).wait(r'"return"[\s\S]*"return"', 20)
+    return file.read_bytes()
+
+
+def look(machine, folder):
+    """The state of the machine, its clock, screen, keyboards and spare memory."""
+    clock = int(machine.check("date +%s")) - time.time()
+    expect("clock", abs(clock) < 5, f"{clock:+.0f} s from the host")
+    chip = int(machine.check("cat /sys/class/rtc/rtc0/since_epoch")) - time.time()
+    expect("clock on the board", abs(chip) < 5, f"{chip:+.0f} s from the host")
+    states = machine.run(f"systemctl is-active {' '.join(SERVICES)}")[1].split()
+    expect("services", states == ["active"] * len(SERVICES), dict(zip(SERVICES, states)))
+    # A quarter of the screen or so turns light. A blinking cursor is far less than that.
+    before = picture(machine, folder)
+    machine.check(r"printf '\033[2J\033[H\033[7m%2000s\033[0m' > /dev/tty0; sleep 1")
+    after = picture(machine, folder)
+    changed = sum(old != new for old, new in zip(before, after)) / len(after)
+    expect("screen", changed > 0.1, f"{changed:.0%} of it changed; {machine.run('cat /proc/fb')[1]}")
+    names = re.findall(r'Name="(.*?)"', machine.check("cat /proc/bus/input/devices"))
+    expect("keyboards", any("USB" in name for name in names) and any("AT " in name for name in names), names)
+    machine.check(LISTEN)
+    machine.press("shift")
+    heard = machine.check("sleep 1; stat -c %s /run/heard-*").split()
+    expect("a key", "24" in heard, f"bytes from each device: {heard}")
+    expect("memory for later", "/dev/zram0" in machine.run("cat /proc/swaps")[1], "/dev/zram0")
+    files = machine.check("ls /usr/lib/firmware; ls /usr/lib/firmware/rtl_nic").split()
+    small = [file for file in files[1:] if file.endswith((".fw", ".bin"))]
+    expect("firmware", files[0] == "rtl_nic" and len(small) == len(files) - 1 > 30, f"{len(small)} files, {files[:3]}")
+    aes = set(re.findall(r"^driver +: (\S*xts\S*)$", machine.check("cat /proc/crypto"), re.MULTILINE))
+    expect("AES of the processor for disks", any(name.startswith("xts-aes-") for name in aes), sorted(aes))
+
+
+def start(image, folder, bus, path, card, driver):
+    disk = Path(folder, "disk.raw")
+    subprocess.run(["cp", "--sparse=always", image, disk], check=True)
+    print(f"\n{bus} and {card}")
+    with Machine([(disk, bus)], card=card) as machine:
+        state = machine.ready()
+        expect("state", state == "running", state + " " + machine.run("systemctl --failed --no-legend --plain")[1])
+        system = machine.check(SYSTEM)
+        expect("disk", re.search(path, system), system)
+        cards = machine.check(CARDS).split()
+        expect("card", cards == [driver], cards)
+        expect("address", machine.run(ADDRESS)[0] == 0, "10.0.2.15")
+        if bus == "nvme":
+            look(machine, folder)
+
+
+def others(image, folder):
+    """The controllers that no computer above starts from, and the TPM where the host can play one."""
+    disk, extra, sums = Path(folder, "disk.raw"), [], {}
+    subprocess.run(["cp", "--sparse=always", image, disk], check=True)
+    for name, (size, devices) in OTHERS.items():
+        content = (name.encode() * 2**20)[: 2**20] * size
+        sums[name] = hashlib.sha256(content).hexdigest()
+        Path(folder, name).write_bytes(content)
+        extra += ["-drive", f"if=none,id={name},format=raw,file={Path(folder, name)}"]
+        extra += [word for device in devices for word in ("-device", device.format(name))]
+    tpm = Path(folder, "tpm") if shutil.which("swtpm") else None
+    print("\nother controllers")
+    with Machine([(disk, "virtio")], card="e1000", tpm=tpm, extra=extra) as machine:
+        print("state:", machine.ready())
+        expect("card", machine.check(CARDS).split() == ["e1000"], "e1000")
+        for name, (size, _) in OTHERS.items():
+            code, output = machine.run(READ.format(sectors=size * 2048))
+            expect(name, code == 0 and output == sums[name], output or "no such disk")
+        if tpm:
+            version = machine.run("cat /sys/class/tpm/tpm0/tpm_version_major")[1]
+            expect("TPM", version == "2", version)
+        else:
+            print("TPM: not tried, as swtpm is not installed")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(dir=Path(sys.argv[1]).resolve().parent) as folder:
+        for computer in COMPUTERS:
+            start(sys.argv[1], folder, *computer)
+        others(sys.argv[1], folder)
+    print("\nwrong:", ", ".join(wrong) or "nothing")
+    sys.exit(bool(wrong))
