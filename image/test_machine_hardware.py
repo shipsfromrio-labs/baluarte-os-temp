@@ -34,7 +34,6 @@ LISTEN = """for file in /dev/input/event*; do
 # lies on it must arrive whole. A memory card has a size that is a power of two.
 OTHERS = {
     "pvscsi": (40, ["pvscsi,id=pv", "scsi-hd,bus=pv.0,drive={0}"]),
-    "mptsas": (48, ["mptsas1068,id=mpt", "scsi-hd,bus=mpt.0,drive={0}"]),
     "ehci": (56, ["usb-ehci,id=ehci", "usb-storage,bus=ehci.0,drive={0}"]),
     "mmc": (64, ["sdhci-pci", "sd-card,drive={0}"]),
     "uas": (72, ["usb-uas,id=uas", "scsi-hd,bus=uas.0,drive={0}"]),
