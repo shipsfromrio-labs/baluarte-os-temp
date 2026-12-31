@@ -1,55 +1,71 @@
-"""What fails in a boot with a TPM, and a box of each distribution from the real servers."""
+"""What stays mounted when a machine stops, what a machine in a cloud does with the answers, and a service of a box."""
 
+import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
+import test_machine_login as login
 from machine import Machine
 
-BRING = {
-    "alpine": "apk add ripgrep",
-    "debian": "apt-get update -q && apt-get install -y -q --no-install-recommends ripgrep",
-    "ubuntu": "apt-get update -q && apt-get install -y -q --no-install-recommends ripgrep",
-    "fedora": "dnf install -y -q ripgrep",
-    "arch": "pacman -Syu --noconfirm ripgrep",
-}
-BOX = "/usr/lib/baluarte/commands/box"
 
-
-def say(machine, command, seconds=600):
-    began = time.monotonic()
+def say(machine, command, seconds=120):
     code, output = machine.run(command, seconds)
-    print(f"$ {command}\n{output[-6000:]}\n[{code}, {time.monotonic() - began:.0f} s]", flush=True)
+    print(f"$ {command}\n{output[-9000:]}\n[{code}]", flush=True)
 
 
-with tempfile.TemporaryDirectory(dir=".") as folder:
-    folder = Path(folder)
+def stop(folder):
     disk = folder / "disk.raw"
     shutil.copy(sys.argv[1], disk)
     os.truncate(disk, 8 << 30)
-    with Machine([(disk, "virtio")], tpm=folder / "tpm") as machine:
-        for turn in range(2):
-            print("===== with a TPM", turn, machine.ready(), flush=True)
-            say(machine, "cat /run/baluarte/state; systemctl --failed --no-legend --plain")
-            say(machine, "for u in $(systemctl --failed --no-legend --plain | cut -d' ' -f1); do "
-                         "systemctl status --no-pager -l $u; journalctl -b --no-pager -u $u; systemctl cat $u; done")
-            say(machine, "journalctl -b -p 4 --no-pager -o short-monotonic | tail -40; systemctl list-units '*tpm*' '*pcr*' --all")
-            machine.run('sync; systemctl --no-block reboot')
-    disk.unlink()
-    shutil.copy(sys.argv[1], disk)
-    os.truncate(disk, 24 << 30)
-    with Machine([(disk, "virtio")], network=True, memory=12288, cpus=4) as machine:
-        print("===== boxes", machine.ready(), flush=True)
-        say(machine, r"sed 's/Parameters=/Boot=no\\n&/' " + f"{BOX} > /run/box.new; diff {BOX} /run/box.new; "
-                     f"chmod 755 /run/box.new; mount --bind /run/box.new {BOX}")
-        for name, bring in BRING.items():
-            say(machine, f"baluarte box create {name}x --from {name}")
-            say(machine, f"baluarte box run {name}x -- sh -c 'id; cat /etc/os-release | head -2; exit 7'", 90)
-            say(machine, f"baluarte box run {name}x -- sh -c '{bring}' 2>&1 | tail -15")
-            say(machine, f"baluarte box run {name}x -- rg --version", 90)
-            say(machine, f"journalctl -b --no-pager -u baluarte-box@{name}x | tail -20; du -sm /var/lib/machines/{name}x")
-            say(machine, f"baluarte box remove {name}x --yes")
-        say(machine, "baluarte box list; systemctl --failed --no-legend --plain; journalctl -b -p 4 --no-pager | tail -30")
+    with Machine([(disk, "virtio")]) as machine:
+        print("===== stop", machine.ready(), flush=True)
+        say(machine, "cat /proc/self/mountinfo")
+        machine.run("systemctl log-level debug; echo 8 > /proc/sys/kernel/printk; echo on > /proc/sys/kernel/printk_devkmsg")
+        machine.run("systemctl --no-block reboot")
+        print("=====", machine.ready(), flush=True)
+        text = machine.console.text
+        start = text.find("systemd-shutdown[1]")
+        print(text[max(start - 2000, 0) : start + 14000])
+
+
+def cloud(folder):
+    key = folder / "key"
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "test", "-f", key], check=True)
+    public = key.with_suffix(".pub").read_text(encoding="utf-8").strip()
+    data = [{"name": "baluarte.user", "text": "bia"}, {"name": "network.dns", "text": "192.0.2.1"}]
+    answers = folder / "cloud.json"
+    answers.write_text(json.dumps({
+        "/1.0/meta-data/public-keys/0/openssh-key": f"{public}\n",
+        "/1.0/meta-data/hostname": "web-1.internal",
+        "/openstack/latest/user_data": json.dumps({"systemd.credentials": data}),
+    }), encoding="utf-8")
+    log = folder / "asked"
+    program = folder / "serve.sh"
+    program.write_text(f"#!/bin/bash\nexec {sys.executable} {Path(login.__file__).resolve()} --cloud {answers} 2>> {log}\n")
+    program.chmod(0o755)
+    port = login.free_port()
+    card = f"virtio-net-pci,net=169.254.169.0/24,guestfwd=tcp:{login.CLOUD_IP}:80-cmd:{program}"
+    maker = ["-smbios", "type=1,manufacturer=OpenStack Foundation"]
+    with Machine(login.copy(Path(sys.argv[1]), folder, "cloud"), card=card, ssh=port, extra=maker) as machine:
+        print("===== cloud", machine.ready(), flush=True)
+        say(machine, "sleep 10; systemctl list-jobs --no-pager; ip addr; ip route; networkctl --no-pager")
+        say(machine, "systemctl list-units --all --no-pager '*imds*' '*setup*' '*ssh*'")
+        say(machine, "journalctl -b --no-pager -o short-monotonic -u 'systemd-imds*' -u 'setup*' -u 'ssh*' -u systemd-networkd")
+        say(machine, "for u in setup-cloud.service systemd-imds-import.service systemd-imds-early-network.service; do "
+                     "systemctl cat $u; systemctl status --no-pager -l $u; done")
+        say(machine, "find /run/credstore /run/baluarte-cloud /run/systemd/imds; head -c 400 /run/baluarte-cloud/*; "
+                     "cat /etc/hostname; hostnamectl --no-pager; getent passwd 1000; ls -la /home/*/.ssh")
+        say(machine, f"curl -v --max-time 5 http://{login.CLOUD_IP}/1.0/meta-data/hostname")
+        print(log.read_text() if log.exists() else "nothing on stderr")
+
+
+with tempfile.TemporaryDirectory(dir=".") as name:
+    for step in (stop, cloud):
+        try:
+            step(Path(name).resolve())
+        except Exception as problem:  # noqa: BLE001
+            print("PROBLEM", repr(problem)[-3000:], flush=True)
