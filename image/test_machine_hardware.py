@@ -131,6 +131,11 @@ def others(image, folder):
         Path(folder, name).write_bytes(content)
         extra += ["-drive", f"if=none,id={name},format=raw,file={Path(folder, name)}"]
         extra += [word for device in devices for word in ("-device", device.format(name))]
+    stick = Path(folder, "stick")
+    with stick.open("wb") as file:
+        file.truncate(80 << 20)
+    subprocess.run(["mkfs.exfat", "--volume-label=STICK", stick], check=True, stdout=subprocess.DEVNULL)
+    extra += ["-drive", f"if=none,id=stick,format=raw,file={stick}", "-device", "usb-storage,drive=stick"]
     tpm = Path(folder, "tpm") if shutil.which("swtpm") else None
     print("\nother controllers")
     with Machine([(disk, "virtio")], card="e1000", tpm=tpm, extra=extra) as machine:
@@ -141,6 +146,10 @@ def others(image, folder):
         for name, (size, _) in OTHERS.items():
             code, output = machine.run(READ.format(sectors=size * 2048))
             expect(name, code == 0 and output == sums[name], output or "no such disk")
+        script = """mount /dev/disk/by-label/STICK /mnt && echo note > '/mnt/Olá.txt' && umount /mnt &&
+mount -o ro /dev/disk/by-label/STICK /mnt && ls /mnt && cat /mnt/*; umount /mnt"""
+        code, output = machine.run(script)
+        expect("a stick with exFAT", (code, output) == (0, "Olá.txt\nnote"), output)
         if tpm:
             version = machine.run("cat /sys/class/tpm/tpm0/tpm_version_major")[1]
             expect("TPM", version == "2", version)

@@ -47,7 +47,7 @@ jobs:
           path: before
           run-id: ${{ env.KERNEL_RUN }}
           github-token: ${{ github.token }}
-      - run: tar --zstd --extract --file before/machine.tar.zst --wildcards kernel/out-machine "packages/*" && mkdir -p kernel/out-machine/licenses && rm -r before
+      - run: tar --zstd --extract --file before/machine.tar.zst --wildcards "packages/*" && rm -r before
       - run: image/build.sh
       - run: OUT=next VERSION=9999 image/build.sh
       - run: |
@@ -70,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [programs, watch]
+        test: [network, hardware]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,6 +86,6 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm --settle
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-virt-firmware swtpm qemu-utils zstd
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-virt-firmware swtpm qemu-utils zstd exfatprogs wireguard-tools
           tar --sparse --zstd --extract --file pack/machine.tar.zst
       - run: python3 "image/test_machine_${{ matrix.test }}.py" image/out-machine/baluarte.raw image/next/update

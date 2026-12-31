@@ -442,7 +442,8 @@ def together(machine):
     code, output = machine.run("setpriv --reuid=1000 --clear-groups cat /var/lib/baluarte/box/web/variables")
     expect("nobody else reads them", code != 0 and "word" not in output, output)
     listed = machine.check("baluarte box list")
-    expect("the list has only their names", "sets WHO WORD" in listed and "pass" not in listed, listed)
+    right = "sets WHO WORD" in listed and "pass" not in listed and "No such" not in listed
+    expect("the list has only their names", right, listed)
 
     serve = "systemd-socket-activate --accept --inetd --listen=80 --listen=81 /bin/sh -c 'echo the box'"
     machine.check(f"baluarte box service den -- {serve}")

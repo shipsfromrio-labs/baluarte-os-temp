@@ -18,6 +18,7 @@ cards, a screen, two kinds of keyboard. The rest of this page is what we built i
 | | |
 | --- | --- |
 | Disks | NVMe, SATA, USB, SD cards and the eMMC of small computers, also behind Intel's VMD |
+| Sticks and cards | FAT and exFAT, as they come from the shop, ext4 and Btrfs: `run0 mount /dev/sdb1 /mnt` |
 | Network by cable | Intel from 1 to 10 Gbit/s, Realtek, and USB adapters with a Realtek chip |
 | Virtual machines | KVM; VMware with disks on NVMe, SATA, LSI Logic parallel or its own controller; Hyper-V of the second generation |
 | Clouds | the disks and network cards of AWS (Nitro), Google Cloud and Azure |

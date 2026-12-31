@@ -49,6 +49,18 @@ for recipe in */PKGBUILD; do
     export SRCDEST=$PWD/cache MAKEFLAGS=-j$(nproc) SOURCE_DATE_EPOCH
     SOURCE_DATE_EPOCH=$(date -ud "$(cat ../image/snapshot)" +%s)
     cd "/var/tmp/maker/$name"
+    # The server of the recipe drops people at times. The file `mirror` names another one with the same commits, and
+    # makepkg looks at the commit, wherever it came from.
+    from=$(source ./PKGBUILD && echo "${source[0]}")
+    from=${from#*git+} from=${from%%#*}
+    for pause in 30 90 -; do
+      runuser -u maker -- makepkg --verifysource --nodeps --noprogressbar --nocolor > ../log 2>&1 && break
+      tail -5 ../log >&2
+      [ "$pause" != - ] || exit 1
+      rm -rf "${SRCDEST:?}/$name"
+      runuser -u maker -- git clone --quiet --mirror "$(< mirror)" "$SRCDEST/$name" &&
+        runuser -u maker -- git -C "$SRCDEST/$name" remote set-url origin "$from" || sleep "$pause"
+    done
     # The authors' tests take longer than all the rest. ORIGIN.md says which of them ran, and when.
     runuser -u maker -- makepkg --nocheck --noprogressbar --nocolor > ../log 2>&1 || { tail -30 ../log >&2; exit 1; }
   )
