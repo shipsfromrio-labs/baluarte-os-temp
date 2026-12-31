@@ -53,6 +53,23 @@ if the registry takes them. Better than your password is a token that can only r
 two lines: `printf '%s\n' "$user" "$token" | baluarte box login ghcr.io`. They are in a file that only root can read,
 and no box sees it. `box logout ghcr.io` forgets them.
 
+Many images want to be told something, most of all databases. This is a program and its database, each in a box:
+
+```
+run0 baluarte box create db --from docker.io/postgres:18
+run0 baluarte box set db POSTGRES_PASSWORD      # asks for it, and nobody sees it on the screen or in a list
+run0 baluarte box service db
+run0 baluarte box create app --from ghcr.io/somebody/app:1
+run0 baluarte box set app DB_HOST=db
+run0 baluarte box reach app db:5432             # this port of that box, which it finds under its name, and no other
+run0 baluarte box service app
+run0 baluarte box publish app 8080:80 && run0 baluarte box stop app
+```
+
+No box reaches another one until you say so. Variables and ways stay through `renew`. Only root reads the value of a
+variable, outside and in the box, but every program of the box finds it. A database takes the first password that it
+sees and keeps it with its data: another one later goes the way of that database.
+
 It is a box like the others, and what you change in it stays. Its program runs as the user that the image names. It
 cannot have more rights than any box, so an image that wants them, like one that runs
 Docker, does not work.
@@ -151,12 +168,12 @@ file of a system works too: `create NAME --from URL --sha256 SUM`.
 
 ## What does not work yet
 
-- Images that need a password, and files like `compose.yaml` that start several at once.
+- Files like `compose.yaml`, which describe several boxes at once.
 - Programs with windows, sound and the graphics card: a box has none of these.
 - Containers in a box, and the sandbox of Chrome, Flatpak and Bazel: they make user namespaces, which a box refuses.
 - `sudo`, `su` and `ping` as a user inside: no program in a box gets more rights than who started it. You are root
   there already. systemd as the init of a box does not run either.
 - IPv6 from a box, and to one of its ports.
 - Boxes have the addresses 10.213.0.0/16. If your network has them too, a box does not reach that part of it.
-- Nothing updates a box by itself: `apt upgrade` or its like from inside, or `renew` for one from an image.
+- Nothing updates a box of a distribution by itself: `apt upgrade` or its like from inside.
 - This machine and all its boxes have one kernel. A flaw in it is a way out of a box, as with every container.
