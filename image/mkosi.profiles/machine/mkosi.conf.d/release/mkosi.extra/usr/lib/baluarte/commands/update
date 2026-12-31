@@ -84,7 +84,14 @@ fi
 echo "Writing version $next into the free slot."
 mkdir -p /run/update
 mount --bind -o ro "$folder" /run/update
-trap 'umount /run/update' EXIT
+trap 'umount --recursive /run/update; rm -f /run/baluarte/signed.efi' EXIT
+# Firmware that belongs to this machine starts nothing that the machine did not sign: `baluarte secure-boot`. The step
+# above has checked that the kernel comes from us. What it signs is on the disk only once it is signed.
+if [ -s /var/lib/baluarte/secure-boot/key ]; then
+  /usr/lib/baluarte/commands/secure-boot sign "$folder/baluarte_$next.efi" /run/baluarte/signed.efi ||
+    { echo "Version $next could not be signed for this machine, so it is not installed." >&2; exit 1; }
+  mount --bind -o ro /run/baluarte/signed.efi "/run/update/baluarte_$next.efi"
+fi
 if ! systemctl start update.service 2> /dev/null; then
   journalctl --quiet --unit update.service --lines 8 --output cat >&2
   echo "Version $next is not installed." >&2
@@ -93,6 +100,9 @@ fi
 # systemd-sysupdate is also content when it finds nothing to do.
 [ -n "$(find /efi/EFI/Linux -not -empty -name "baluarte_$next+*.efi")" ] ||
   { echo "Version $next is not installed: 'journalctl --unit update.service' has the reason." >&2; exit 1; }
+# The signed one lies over a file of that folder, and holds it there.
+umount --recursive /run/update
+trap 'rm -f /run/baluarte/signed.efi' EXIT
 rm -f "$folder"/baluarte_*
 tell "Version $next is installed. It starts with the next restart; 'baluarte rollback' comes back to this one."
 restart

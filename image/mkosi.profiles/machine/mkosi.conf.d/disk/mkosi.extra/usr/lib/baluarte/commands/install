@@ -223,7 +223,7 @@ prepare() {
 }
 
 partition() {
-  systemd-repart --definitions="$work/definitions" --key-file="$work/key" --seed=random "$@" \
+  systemd-repart --definitions="$work/definitions" --key-file="$work/key" --seed=random --tpm2-pcrlock= "$@" \
     "/dev/$disk" > "$work/log" 2>&1 || { cat "$work/log" >&2; return 1; }
 }
 
