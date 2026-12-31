@@ -49,7 +49,7 @@ class Check(unittest.TestCase):
 class Build(unittest.TestCase):
     def test_security_is_the_last_word(self):
         script = (HERE / "build.sh").read_text(encoding="utf-8")
-        self.assertEqual(re.findall(r'"\$here/(\S+)\.config"', script), ["base", "$EDITION", "security"])
+        self.assertEqual(re.findall(r'"\$here/(\S+)\.config"', script), ["base", "$EDITION", "$EXTRA", "security"])
 
     def test_no_fragment_asks_for_what_security_refuses(self):
         security = check_config.options(HERE / "security.config")

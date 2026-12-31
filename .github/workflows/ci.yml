@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  KERNEL_RUN: 52956315854
+  KERNEL_RUN: 53037576499
 
 jobs:
   gate:
@@ -48,7 +48,7 @@ jobs:
           path: before
           run-id: ${{ env.KERNEL_RUN }}
           github-token: ${{ github.token }}
-      - run: tar --zstd --extract --file before/machine.tar.zst --wildcards "packages/*" && rm -r before
+      - run: tar --zstd --extract --file before/machine.tar.zst --wildcards "packages/*" "kernel/out-machine*" && rm -r before
       - run: image/build.sh
       - run: mkdir -p image/next && touch image/next/update
       - run: |
