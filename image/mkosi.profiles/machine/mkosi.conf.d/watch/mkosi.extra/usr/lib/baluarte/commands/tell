@@ -1,0 +1,52 @@
+#!/usr/bin/bash
+# Tell somebody elsewhere when something goes wrong here
+#
+#   ADDRESS     from now on this address is told, and gets a first message at once
+#   try         sends that message again
+#   off         nobody is told any more
+#
+# ADDRESS is a topic of ntfy (https://ntfy.sh/a-long-name-nobody-guesses), a webhook of Slack or Discord, a bot of
+# Telegram (https://api.telegram.org/botTOKEN/sendMessage?chat_id=ID), or any other that takes a text by POST. With -
+# it is read from the keyboard, and stays out of the history of the shell.
+#
+# What is told, and what goes out with it: docs/machine/watch.md.
+set -euo pipefail
+address=/etc/baluarte/tell
+state=/var/lib/baluarte/tell
+
+die() {
+  echo "$*" >&2
+  exit 1
+}
+
+if [ $# -ne 1 ]; then
+  echo "Usage: baluarte tell <what>"
+  sed -n 's/^#   \(.*\)/  \1/p' "$0"
+  [ $# -eq 0 ] || exit 2
+  exit 0
+fi
+[ "$(id -u)" = 0 ] || die "Only root can do this."
+mkdir -p /run/baluarte
+# One at a time: the timer does the same every five minutes.
+exec 9> /run/baluarte/tell.lock
+flock 9
+case $1 in
+  try) ;;
+  off)
+    rm -rf $address $state
+    echo "Nobody is told any more."
+    exit 0
+    ;;
+  --timer) exec /usr/lib/baluarte/watch tell ;;
+  *)
+    to=$1
+    [ "$to" != - ] || read -r -p "Address: " to
+    [[ $to =~ ^https?://[^[:space:]\"\\]+$ ]] || die "An address begins with https:// or http://, and has no spaces."
+    (umask 077 && echo "$to" > $address.new)
+    mv $address.new $address
+    rm -rf $state
+    ;;
+esac
+/usr/lib/baluarte/watch tell --try ||
+  die "Nothing arrived there. It is tried again every five minutes, until: baluarte tell off"
+echo "Told. Look whether it arrived."

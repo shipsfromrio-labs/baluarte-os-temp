@@ -1,0 +1,11 @@
+[Unit]
+Description=Read all that the disks of this machine keep, every month
+
+[Timer]
+OnCalendar=monthly
+Persistent=true
+# So that the machines of one owner do not all begin at once.
+RandomizedDelaySec=1d
+
+[Install]
+WantedBy=timers.target

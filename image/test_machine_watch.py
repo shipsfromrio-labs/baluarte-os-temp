@@ -3,12 +3,14 @@
 Every signal is caused once and must come alone. Before that the machine is used as people use it, and none may come.
 """
 
+import http.server
 import json
 import shlex
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from contextlib import suppress
 from pathlib import Path
@@ -204,6 +206,78 @@ def screen(m):
     expect(code == 0 and "not known" in text, "a user gets a status with less in it")
 
 
+class Told(http.server.BaseHTTPRequestHandler):
+    """The server of whoever is told: keeps what arrives, and refuses it while it is `away`."""
+
+    messages, away = [], False
+
+    def do_POST(self):  # noqa: N802
+        text = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        self.send_response(503 if Told.away else 200)
+        self.end_headers()
+        if not Told.away:
+            Told.messages.append((self.path, self.headers["Title"], text))
+
+    def log_message(self, *_):
+        pass
+
+
+def tell(m):
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Told)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    address = f"http://10.0.2.2:{server.server_port}/ana?key=%22{SECRET}"
+    look = "systemctl start baluarte-tell.service"
+
+    def got():
+        messages, Told.messages = Told.messages, []
+        return messages
+
+    m.check(look)
+    expect(got() == [], "without an address nobody is told")
+    code, said = m.run("baluarte tell 'https://a b'")
+    expect(code == 1 and "no spaces" in said, f"what is no address is refused: {said}")
+    code, said = m.run("baluarte tell http://10.0.2.2:9/x")
+    expect(code == 1 and "Nothing arrived" in said, f"a place where nobody listens is said at once: {said}")
+    now = status(m)
+    expect(now["tells"]["place"] == "10.0.2.2:9" and now["tells"]["fails"], f"and the status has it: {now['tells']}")
+    expect(now["failed_services"] == [], f"which is no failure of the machine: {now['failed_services']}")
+
+    m.check(f"baluarte tell '{address}'")
+    first = got()
+    expect(len(first) == 1 and first[0][0] == f"/ana?key=%22{SECRET}" and "from now on" in first[0][2],
+           f"the first message: {first}")  # fmt: skip
+    expect(first[0][1] == m.check("uname -n"), "it has the name of the machine")
+    expect(status(m)["tells"]["fails"] is None, "and the status is content")
+    expect(m.check("stat -c %a%U /etc/baluarte/tell") == "600root", "only root can read the address")
+    m.check(look)
+    expect(got() == [], "what was told is not told again")
+    m.run("systemd-run --unit=broken --wait /usr/bin/false")
+    m.check(look)
+    said = got()
+    expect(len(said) == 1 and "\n- broken.service failed\n" in said[0][2], f"a service that failed is told: {said}")
+    m.check(look)
+    expect(got() == [], "once")
+    Told.away = True
+    m.check(f"systemctl reset-failed; echo '{KEY.replace('VYQU', 'WmFu')} zoe' >> /root/.ssh/authorized_keys")
+    time.sleep(ROUNDS)
+    m.check(look)
+    now = status(m)
+    expect("503" in (now["tells"]["fails"] or ""), f"a server that is away is on the status: {now['tells']}")
+    Told.away = False
+    m.check(look)
+    said = got()
+    text = said[0][2] if said else ""
+    expect("could not reach you" in text and "- over: broken.service failed" in text and "ssh-key-added" in text,
+           f"back again, it hears of all it missed: {said}")  # fmt: skip
+    expect("zoe" not in text and "/root" not in text, "and of no file or name")
+    logged = m.run("journalctl --output=cat --no-pager --boot --grep='10.0.2.2:[0-9]+/ana'")[1]
+    expect(SECRET not in logged, f"the address is in no log: {logged}")
+    m.check("baluarte tell off")
+    m.check(f"systemd-run --unit=broken --wait /usr/bin/false; {look}; systemctl reset-failed")
+    expect(got() == [] and status(m)["tells"] is None, "off is off")
+    server.shutdown()
+
+
 with tempfile.TemporaryDirectory(dir=Path(sys.argv[1]).resolve().parent) as folder:
     disk = Path(folder) / "disk.raw"
     subprocess.run(["cp", "--sparse=always", "--reflink=auto", sys.argv[1], disk], check=True)
@@ -214,7 +288,7 @@ with tempfile.TemporaryDirectory(dir=Path(sys.argv[1]).resolve().parent) as fold
         verdict = m.ready()
         expect(verdict == "running", f"the machine is {verdict}")
         # The disk is filled last: until then a signal needs nothing of it.
-        for part in (sign, record, firewall, screen, logs):
+        for part in (sign, record, tell, firewall, screen, logs):
             print(f"-- {part.__name__}")
             part(m)
 print(*problems, sep="\n")

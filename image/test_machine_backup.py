@@ -17,7 +17,7 @@ from test_machine_disk import GIB, WRONG, empty, expect, facts, holds, restart, 
 
 PLACE = "/run/baluarte/backup"
 TROUBLE = "systemctl list-jobs --no-pager; journalctl -b -u 'baluarte-backup*' --no-pager; ps ax -o pid,stat,wchan:20,args | tail"
-COPY = r"[\w-]+-[0-9a-f]{8}/\d{4}-\d\d-\d\dT\d{6}Z"
+COPY = r"[\w-]+-[0-9a-f]{8}(\.data)?/\d{4}-\d\d-\d\dT\d{6}Z"
 
 
 def listed(machine, *options):
@@ -38,6 +38,14 @@ def same(machine, copy, file):
     """Whether the copy has the file as it is here."""
     sums = machine.check(f"baluarte backup open > /dev/null; sha256sum < {PLACE}/{copy}{file}; sha256sum < {file}; "
                          "baluarte backup close")  # fmt: skip
+    first, second = sums.splitlines()
+    return first == second
+
+
+def same_at(machine, copy, folder, file):
+    """The same for a copy of the folder of an added disk."""
+    sums = machine.check(f"baluarte backup open > /dev/null; sha256sum < {PLACE}/{copy}{file}; "
+                         f"sha256sum < {folder}{file}; baluarte backup close")  # fmt: skip
     first, second = sums.splitlines()
     return first == second
 
@@ -160,9 +168,72 @@ def full(image, folder):
         code, output = machine.run("baluarte backup now", 600)
         expect("what does not fit is said", code == 1 and "did not work" in output, output)
         expect("and a copy is still there", listed(machine), output)
+        stop(machine)
+
+    more = empty(folder / "more", 4 * GIB) if not (folder / "more").mkdir() else None
+    with Machine([(disk, "virtio"), (copies, "nvme"), (more, "nvme")]) as machine:
+        machine.ready()
+        machine.check("rm /srv/much; baluarte disk add nvme1n1 data --erase nvme1n1", 300)
+        machine.check("head -c 2500M /dev/urandom > /srv/data/much; sync")
+        code, output = machine.run("baluarte backup now", 600)
+        expect("a disk that does not fit is said, and how to leave it out", code == 1 and "skip data" in output, output)
+        expect("and the rest is copied", "Copied, as" in output, output)
+        code, output = machine.run("baluarte backup skip data && baluarte backup now", 600)
+        expect("left out, all is well", code == 0 and "because you said so: /srv/data" in output, output)
+        before = len(listed(machine))
+        code, output = machine.run("for turn in 1 2 3; do baluarte backup now || exit; done", 600)
+        expect("three copies in a row are three", len(listed(machine)) == before + 3 and code == 0, output)
 
 
-TESTS = {test.__name__: test for test in (comes_back, full)}
+def added(image, folder):
+    """The disks that somebody added are in the copy too, and come back on a new one."""
+    secret = random.Random().randbytes(32).hex()
+    disk, copies = written(image, folder), empty(folder, 6 * GIB)
+    one, two = (empty(folder / name, 3 * GIB) for name in ("one", "two") if not (folder / name).mkdir())
+    with Machine([(disk, "virtio"), (copies, "nvme"), (one, "nvme")]) as machine:
+        machine.ready()
+        machine.check("baluarte disk add nvme1n1 data --erase nvme1n1", 300)
+        machine.check(f"echo {secret} > /srv/data/kept; head -c 300M /dev/urandom > /srv/data/much; chown -R 1234:4321 /srv/data; "
+                      "chmod 710 /srv/data; sync")  # fmt: skip
+        key = prepare(machine)
+        first = [name for name in listed(machine) if ".data/" in name]
+        expect("the added disk has a copy of its own", len(first) == 1, listed(machine))
+        expect("with its files", same_at(machine, first[0], "/srv/data", "/much"))
+        before = used(machine)
+        machine.check("echo second > /srv/data/kept; baluarte backup now", 300)
+        expect("a second one has only what changed", (more := used(machine) - before) < 40, f"{more} MiB more")
+        shown = machine.check("ls -A /srv/data")
+        expect("the folder shows nothing of it", shown.split() == ["kept", "much"], shown)
+        machine.check("baluarte disk close data")
+        output = machine.check("baluarte backup now", 300)
+        expect("a closed one is named", "is not there: /srv/data" in output, output)
+        machine.check("baluarte disk open data; baluarte backup skip data; baluarte backup take data")
+        output = machine.check("baluarte backup now", 300)
+        expect("taken again, it is copied again", ".data/" in output, output)
+        stop(machine)
+
+    disk.unlink()
+    disk = written(image, folder)
+    with Machine([(disk, "virtio"), (copies, "nvme"), (two, "nvme")]) as machine:
+        machine.ready()
+        machine.check(f"echo {key} > /run/key")
+        ask = f"baluarte backup restore {first[0]} --key /run/key"
+        code, output = machine.run(ask)
+        expect("without a disk for it nothing happens", code == 1 and "baluarte disk add DISK data" in output, output)
+        machine.check("baluarte disk add nvme1n1 data --erase nvme1n1 && touch /srv/data/mine", 300)
+        code, output = machine.run(ask)
+        expect("a folder with files is not overwritten", code == 1 and "not empty" in output, output)
+        machine.check("rm /srv/data/mine")
+        machine.check(ask, 300)
+        said = machine.check("cat /srv/data/kept; stat -c %u:%g:%a /srv/data /srv/data/much; ls -A /srv/data")
+        wanted = [secret, "1234:4321:710", "1234:4321:644", "kept", "much"]
+        expect("the new disk has the files", said.split() == wanted, said)
+        expect("it starts again", (state := restart(machine)) == "running", state)
+        expect("and has them still", machine.check("cat /srv/data/kept") == secret)
+        machine.check("touch /srv/data/new")
+
+
+TESTS = {test.__name__: test for test in (comes_back, full, added)}
 if __name__ == "__main__":
     for wanted in sys.argv[3:] or TESTS:
         print(f"{wanted}: {TESTS[wanted].__doc__}", flush=True)

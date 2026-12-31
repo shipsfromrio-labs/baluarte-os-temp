@@ -3,11 +3,16 @@
 #
 #   add DISK NAME [--erase DISK] [--for PERSON]
 #                                   makes DISK the folder /srv/NAME. Everything on it will be gone
+#   mirror NAME DISK [--erase DISK] makes DISK hold the same files as NAME, also in place of one that broke
 #   list                            the disks that you added, and those that nobody uses
+#   check                           reads all that is on the disks, and mends what it can. Every month it runs by itself
 #   close NAME                      before you unplug it
 #   open NAME                       and when it is back. Plugging it in does that too
 #   adopt NAME --key FILE           takes a disk that another machine made. FILE has the key that `add` showed
 #   remove NAME                     this machine forgets the disk and its key. What is on it stays there
+#
+# With `mirror` a disk has two halves, `data` and `twin`: a mirror of btrfs, each half encrypted, and one key for both.
+# The half that lacks something is named in $mine/NAME/behind, and is never opened without the other.
 #
 # The folder is there again after every start. What it is for, and what it is not: docs/machine/disk.md.
 set -euo pipefail
@@ -15,25 +20,55 @@ set -euo pipefail
 mine=/var/lib/baluarte/disk
 work=/run/baluarte/add
 started=
+options=nodev,nosuid,noatime,compress=zstd:1
 
 die() {
   echo "$*" >&2
   exit 1
 }
 
-# The functions of `disks` find a partition by $label. The name of a partition has 36 letters at most.
+# The name of a partition has 36 letters at most.
 name_it() {
   [[ ${1:-} =~ ^[a-z][a-z0-9-]{0,20}$ ]] || die "A name has small letters, digits and -, 21 at most: baluarte disk"
   name=$1
-  label=baluarte-data-$name
   place=/var/srv/$name
+}
+
+# The partition of the half $1. When another disk took the place of one that broke, only the new one counts.
+partition() {
+  local part only=
+  [ ! -s "$mine/$name/$1" ] || only=$(< "$mine/$name/$1")
+  for part in $(partitions PARTNAME "baluarte-$1-$name"); do
+    [ -z "$only" ] || grep -qix "PARTUUID=$only" "$blocks/$part/uevent" || continue
+    echo "$part"
+    return
+  done
+}
+
+# What the half $1 is called once it is open.
+mapper() { if [ "$1" = data ]; then echo "disk-$name"; else echo "$1-$name"; fi; }
+
+other_than() { if [ "$1" = data ]; then echo twin; else echo data; fi; }
+
+plugged_in() { [ -n "$(partition data)$(partition twin)" ]; }
+
+all_plugged_in() { [ -n "$(partition data)" ] && { [ ! -e "$mine/$name/twin-is" ] || [ -n "$(partition twin)" ]; }; }
+
+# The disks that the halves are on, as in sdb+sdc.
+disks_of() {
+  local half part all=
+  for half in data twin; do
+    part=$(partition $half)
+    [ -z "$part" ] || all+=+$(disk_of "$part")
+    # A mirror that never came to be left a half behind that is none.
+    [ -z "$all" ] || [ ! -s "$mine/$name/key" ] || [ -e "$mine/$name/twin-is" ] || break
+  done
+  echo "${all#+}"
 }
 
 known() { [ -s "$mine/$name/key" ] || die "This machine has no disk $name: baluarte disk list"; }
 
 room() { df --output="$1" --human-readable "$place" | tail -n 1 | tr -d ' '; }
-
-partition() { partitions PARTNAME "$label" | head -n 1; }
 
 is_open() { mountpoint --quiet "$place"; }
 
@@ -41,30 +76,111 @@ is_open() { mountpoint --quiet "$place"; }
 # of the system, and be out of sight once the other disk is back.
 gone() { is_open || [ ! -d "$place" ] || rmdir "$place" 2> /dev/null; }
 
-# Whether somebody pulled the disk out while it was open. The kernel then keeps what it had, and every use of it fails.
+# Whether somebody pulled the half $1 out while it was open. The kernel then keeps what it had, and every use of it
+# fails.
 pulled() {
   local device part
-  device=$(realpath "/dev/mapper/disk-$name")
-  part=$(partition)
+  device=$(realpath "/dev/mapper/$(mapper "$1")")
+  part=$(partition "$1")
   [ -e "$device" ] && { [ -z "$part" ] || [ ! -e "$blocks/${device##*/}/slaves/$part" ]; }
 }
 
+# Whether nothing is left of an open disk.
+all_pulled() {
+  local half none=1
+  for half in data twin; do
+    [ -e "/dev/mapper/$(mapper $half)" ] || continue
+    pulled $half || return 1
+    none=0
+  done
+  return $none
+}
+
+# Whether the half $1 is a part of the open folder, and still plugged in.
+works() {
+  btrfs filesystem show "$place" 2> /dev/null | grep -q " /dev/mapper/$(mapper "$1")\$" && ! pulled "$1"
+}
+
+# What the file system on the open half $1 says of itself: $2.
+says() { btrfs inspect-internal dump-super "/dev/mapper/$(mapper "$1")" | sed -n "s/^$2[[:space:]]*//p"; }
+
+# Writes down that the half $1 lacks something: `new` when it never had it, `old` when it was not there.
+write_behind() {
+  echo "$1 $2" > "$mine/$name/behind"
+  sync "$mine/$name/behind"
+}
+
+# Opens what is there of the disk, with the key in the file $1.
 attach() {
-  local part=$1
+  local half behind='' first='' here=() more='' many
   if ! gone; then
     echo "Somebody wrote to /srv/$name while the disk was not there. Move that to another folder." >&2
     return 1
   fi
-  # A key that does not fit fails at once, instead of a question that perhaps nobody sees.
-  [ -e "/dev/mapper/disk-$name" ] ||
-    SYSTEMD_LOG_LEVEL=warning systemd-cryptsetup attach "disk-$name" "/dev/$part" "$2" headless=yes ||
+  [ ! -s "$mine/$name/behind" ] || read -r behind _ < "$mine/$name/behind"
+  for half in data twin; do
+    [ -n "$(partition $half)" ] || continue
+    # A key that does not fit fails at once, instead of a question that perhaps nobody sees.
+    [ -e "/dev/mapper/$(mapper $half)" ] ||
+      SYSTEMD_LOG_LEVEL=warning systemd-cryptsetup attach "$(mapper $half)" "/dev/$(partition $half)" "$1" \
+        headless=yes || { detach; return 1; }
+    here+=("$half")
+    [ $half = "$behind" ] || first=${first:-$half}
+  done
+  if [ -z "$first" ]; then
+    detach
+    echo "Of the disk $name only the half is here that lacks the newest files. Plug in the other one." >&2
     return 1
+  fi
+  half=$(other_than "$first")
+  if [ "${#here[@]}" = 2 ]; then
+    if [ "$(says "$half" fsid)" != "$(says "$first" fsid)" ]; then
+      # The power went before this half became one.
+      detach "$half"
+      here=("$first")
+    elif [ -z "$behind" ] && [ "$(says "$half" generation)" != "$(says "$first" generation)" ]; then
+      # One was not there for a while, or the power went between the two.
+      [ "$(says "$half" generation)" -lt "$(says "$first" generation)" ] || first=$half
+      write_behind "$(other_than "$first")" old
+    fi
+  fi
+  many=$(says "$first" num_devices)
+  if [ "$many" = 1 ]; then
+    rm -f "$mine/$name/"{twin-is,behind}
+  else
+    touch "$mine/$name/twin-is"
+    [ "$many" -le "${#here[@]}" ] || more=,degraded
+    [ "${#here[@]}" = 2 ] || write_behind "$half" old
+  fi
+  for half in "${here[@]}"; do more+=,device=/dev/mapper/$(mapper "$half"); done
   mkdir -p "$place"
-  mount -t btrfs -o nodev,nosuid,noatime,compress=zstd:1 "/dev/mapper/disk-$name" "$place"
+  mount -t btrfs -o "$options$more" "/dev/mapper/$(mapper "$first")" "$place" || { detach; return 1; }
+  mend
 }
 
+# Brings the half that is behind up to date, while the folder is in use.
+mend() { [ ! -s "$mine/$name/behind" ] || systemctl --no-block start "baluarte-disk-mend@$name.service"; }
+
+# Closes both halves, or only $1.
 detach() {
-  [ ! -e "/dev/mapper/disk-$name" ] || SYSTEMD_LOG_LEVEL=warning systemd-cryptsetup detach "disk-$name"
+  local half wrong=0
+  for half in ${1:-data twin}; do
+    [ ! -e "/dev/mapper/$(mapper "$half")" ] ||
+      SYSTEMD_LOG_LEVEL=warning systemd-cryptsetup detach "$(mapper "$half")" || wrong=1
+  done
+  return $wrong
+}
+
+# Reads what is left on the line: [--erase DISK] [--for PERSON]
+words() {
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --erase) erase=${2:-} ;;
+      --for) person=${2:-} ;;
+      *) die "There is no $1: baluarte disk" ;;
+    esac
+    shift $(($# > 1 ? 2 : 1))
+  done
 }
 
 do_add() {
@@ -74,14 +190,7 @@ do_add() {
   disk=${disk##*/}
   name_it "$2"
   shift 2
-  while [ $# -gt 0 ]; do
-    case $1 in
-      --erase) erase=${2:-} ;;
-      --for) person=${2:-} ;;
-      *) die "There is no $1: baluarte disk" ;;
-    esac
-    shift $(($# > 1 ? 2 : 1))
-  done
+  words "$@"
   [ "$(findmnt --noheadings --output FSTYPE /var)" = btrfs ] || die "This machine keeps its files in memory."
   person=${person:-root}
   group=$(id -g -- "$person" 2> /dev/null) || die "There is nobody called $person."
@@ -90,22 +199,23 @@ do_add() {
   started=$(boot_disk)
   why=$(unfit "$disk" 1000000000)
   [ -z "$why" ] || die "$disk: $why"
-  [ -z "$(partition)" ] || [ "$(disk_of "$(partition)")" = "$disk" ] ||
+  ! plugged_in || [ "$(disks_of)" = "$disk" ] ||
     die "Another disk here is called $name already: baluarte disk adopt $name --key FILE"
   agree "$disk" "$erase"
 
   mkdir -p "$mine/$name"
   (umask 077 && head -c 64 /dev/urandom > "$mine/$name/new")
   sync "$mine/$name/new"
+  label=baluarte-data-$name
   encrypted_disk "$disk" "$mine/$name/new" $work
   mv "$mine/$name/new" "$mine/$name/key"
-  attach "$(partition)" "$mine/$name/key" || die "$disk could not be opened."
+  attach "$mine/$name/key" || die "$disk could not be opened."
   # What is yours lies in a part of its own, and is what is mounted from now on. Beside it there is room for what whoever
   # owns the folder must not touch, like snapshots for a copy.
   btrfs subvolume create "$place/files" > /dev/null
   btrfs subvolume set-default "$place/files"
   umount "$place"
-  attach "$(partition)" "$mine/$name/key" || die "$disk could not be opened again."
+  attach "$mine/$name/key" || die "$disk could not be opened again."
   btrfs filesystem resize max "$place" > /dev/null
   chown "$person:$group" "$place"
   chmod 750 "$place"
@@ -117,18 +227,162 @@ do_add() {
   [ "$person" != root ] || echo "To let somebody else write there, or to share it with a box: chown PERSON /srv/$name"
 }
 
+do_mirror() {
+  local disk erase='' person='' half='' other why part shown used
+  [ $# -ge 2 ] || die "Of what, and on which disk? baluarte disk mirror NAME DISK"
+  name_it "$1"
+  disk=$(realpath "/dev/${2#/dev/}")
+  disk=${disk##*/}
+  shift 2
+  words "$@"
+  [ -z "$person" ] || die "The files stay with whom they belong to."
+  known
+  is_open || die "The disk $name is closed: baluarte disk open $name"
+  for part in data twin; do works $part || half=$part; done
+  [ -n "$half" ] || die "The disk $name has a mirror already: baluarte disk list"
+  other=$(other_than "$half")
+  works "$other" || die "The disk $name was pulled out: baluarte disk open $name"
+  [ ! -e "/dev/mapper/$(mapper "$half")" ] ||
+    die "One half was pulled out while it was open: baluarte disk close $name, then open, and this again"
+  started=$(boot_disk)
+  used=$(df --output=used --block-size=1 "$place" | tail -n 1)
+  # A mirror has as much room as the smaller of the two.
+  why=$(unfit "$disk" $((used + used / 10 + 1000000000)))
+  [ -z "$why" ] || die "$disk: $why"
+  part=$(partition "$half")
+  [ -z "$part" ] || [ ! -e "$mine/$name/twin-is" ] || [ "$(disk_of "$part")" = "$disk" ] ||
+    die "The half that was missing is back on $(disk_of "$part"): baluarte disk close $name, then open"
+  agree "$disk" "$erase"
+
+  label=baluarte-$half-$name
+  encrypted_disk "$disk" "$mine/$name/key" $work
+  for part in $(partitions PARTNAME "$label"); do
+    [ "$(disk_of "$part")" != "$disk" ] || sed -n 's/^PARTUUID=//p' "$blocks/$part/uevent" > "$mine/$name/$half"
+  done
+  part=$(partition "$half")
+  # One key for people opens both. The one from before still opens the half that was there.
+  NEWPASSWORD=$shown SYSTEMD_LOG_LEVEL=warning systemd-cryptenroll --unlock-key-file="$mine/$name/key" --password \
+    "/dev/$(partition "$other")" > /dev/null || die "The other half did not take the new key. Nothing was mirrored."
+  SYSTEMD_LOG_LEVEL=warning systemd-cryptsetup attach "$(mapper "$half")" "/dev/$part" "$mine/$name/key" \
+    headless=yes || die "$disk could not be opened."
+  write_behind "$half" new
+  touch "$mine/$name/twin-is"
+  sync --file-system /var
+  btrfs device add --force "/dev/mapper/$(mapper "$half")" "$place" > /dev/null || die "$disk could not be added."
+  mend
+  echo "This key opens both disks on any other machine. Nobody will show it again. Write it down:"
+  printf '\nrecovery-key=%s\n\n' "$shown"
+  echo "The files are now copied to $disk, while you use them. To see when it has them all: baluarte disk list"
+}
+
+# Started by `mend`, and not by people: it can take hours, so nobody waits for it.
+do_mend() {
+  local why
+  name_it "${1:-}"
+  known
+  is_open && [ -s "$mine/$name/behind" ] && works data && works twin || return 0
+  read -r _ why < "$mine/$name/behind"
+  flock --unlock 9
+  # One that a restart interrupted goes on by itself, and perhaps does not know of the new half.
+  btrfs balance cancel "$place" 2> /dev/null || true
+  # The half that broke, once another disk took its place.
+  ! btrfs filesystem show "$place" 2>&1 | grep -qi missing || btrfs device remove missing "$place"
+  # Reads everything on both, and mends what one lacks with what the other has.
+  [ "$why" = new ] || btrfs scrub start -B "$place" ||
+    die "Something cannot be read on either disk of $name. The files: journalctl -k -g 'checksum error'"
+  # What was written while there was only one half is on that one alone.
+  btrfs balance start -dconvert=raid1,soft -mconvert=raid1,soft "$place" > /dev/null
+  btrfs device stats --reset "$place" > /dev/null
+  sync --file-system "$place"
+  rm "$mine/$name/behind"
+  sync --file-system /var
+  echo "Both disks of $name have all the files."
+  systemctl reset-failed baluarte-disks-pulled.service 2> /dev/null || true
+  systemctl --no-block restart baluarte-disks.service
+}
+
+# When a disk is pulled out: the other half goes on, and the one that is gone lacks what is written from now on.
+do_pulled() {
+  local path half wrong=0
+  for path in $mine/*/twin-is; do
+    [ -e "$path" ] || continue
+    path=${path%/twin-is}
+    name_it "${path##*/}"
+    is_open && ! all_pulled || continue
+    for half in data twin; do
+      pulled $half || continue
+      write_behind $half old
+      echo "One of the two disks of $name was pulled out, and /srv/$name goes on with the other. Once it is back, or" \
+        "for good without it: baluarte disk close $name, then open. For another in its place, then mirror." >&2
+      wrong=1
+    done
+  done
+  return $wrong
+}
+
+# The errors that the open folder $1 ever had, one on each line, as in [/dev/mapper/disk-data].read_io_errs 3
+errors_of() { btrfs device stats "$1" | grep -v ' 0$' || true; }
+
+# Reads all there is, and compares it with its checksums. Where there are two halves, the good one mends the other.
+# Where there is one, it says which files are lost, while a copy may still have them.
+do_check() {
+  local path before places=() wrong=0
+  [ "$(findmnt --noheadings --output FSTYPE /var)" != btrfs ] || places=(/var)
+  for path in $mine/*/key; do
+    [ -e "$path" ] || continue
+    path=${path%/key}
+    name_it "${path##*/}"
+    # One that is being mended is read anyway.
+    ! is_open || all_pulled || [ -s "$mine/$name/behind" ] || places+=("$place")
+  done
+  flock --unlock 9
+  for path in "${places[@]}"; do
+    before=$(errors_of "$path")
+    if btrfs scrub start -B "$path"; then
+      # What went wrong once and never again is forgotten.
+      [ -z "$before" ] || [ "$before" != "$(errors_of "$path")" ] || btrfs device stats --reset "$path" > /dev/null
+    else
+      echo "Something on ${path#/var} cannot be read any more. The files: journalctl -k -g 'checksum error'" >&2
+      wrong=1
+    fi
+  done
+  return $wrong
+}
+
+# How it is with the halves of an open disk, for people. Nothing when it is one disk.
+about_halves() {
+  local behind half
+  [ -e "$mine/$name/twin-is" ] || return 0
+  if ! works data || ! works twin; then
+    echo ", ON ONE DISK OF TWO"
+  elif [ -s "$mine/$name/behind" ]; then
+    read -r behind _ < "$mine/$name/behind"
+    echo ", still copying to $(disk_of "$(partition "$behind")")"
+  else
+    for half in data twin; do
+      ! errors_of "$place" | grep -qF "[/dev/mapper/$(mapper $half)]" || {
+        echo ", on both disks, but $(disk_of "$(partition $half)") gave errors. If it does again after" \
+          "\`baluarte disk check\`, take another"
+        return
+      }
+    done
+    echo ", on both disks"
+  fi
+}
+
 do_list() {
   local path disk
   for path in $mine/*/key; do
     [ -e "$path" ] || continue
     path=${path%/key}
     name_it "${path##*/}"
-    if pulled; then
+    if all_pulled; then
       printf '%-12s %-10s %s\n' "$name" - "was pulled out while it was open"
     elif is_open; then
-      printf '%-12s %-10s %s\n' "$name" "$(disk_of "$(partition)")" "/srv/$name, $(room avail) free of $(room size)"
-    elif [ -n "$(partition)" ]; then
-      printf '%-12s %-10s %s\n' "$name" "$(disk_of "$(partition)")" "closed: baluarte disk open $name"
+      printf '%-12s %-10s %s\n' "$name" "$(disks_of)" \
+        "/srv/$name, $(room avail) free of $(room size)$(about_halves)"
+    elif plugged_in; then
+      printf '%-12s %-10s %s\n' "$name" "$(disks_of)" "closed: baluarte disk open $name"
     else
       printf '%-12s %-10s %s\n' "$name" - "not plugged in"
     fi
@@ -144,22 +398,36 @@ do_list() {
   done
 }
 
+# Whether the folder is open with one half, and the other is plugged in now. Yes once for each pair of partitions: a
+# half that btrfs does not take would otherwise close and open the folder without end, since that wakes udev.
+came_late() {
+  local seen=/run/baluarte/disk-$name.late now
+  is_open && [ -e "$mine/$name/twin-is" ] && all_plugged_in && ! { works data && works twin; } || return 1
+  now="$(partition data) $(partition twin)"
+  [ "$now" != "$(cat "$seen" 2> /dev/null)" ] || return 1
+  echo "$now" > "$seen"
+}
+
 open_it() {
-  if pulled; then
+  if all_pulled; then
     # What still waits to be written is lost, as with any disk that is pulled out.
     ! is_open || umount --lazy "$place"
     detach || { echo "Something still holds the disk $name from before it was pulled out. Restart." >&2; return 1; }
+  elif came_late; then
+    # btrfs takes a half in when the folder is opened, and that can be done by itself while nobody uses it.
+    ! umount "$place" 2> /dev/null || detach 2> /dev/null || true
   fi
   ! is_open || return 0
-  [ -n "$(partition)" ] || { echo "The disk $name is not plugged in, so /srv/$name is empty." >&2; return 1; }
-  attach "$(partition)" "$mine/$name/key" || { echo "The disk $name could not be opened." >&2; return 1; }
+  plugged_in || { echo "The disk $name is not plugged in, so /srv/$name is empty." >&2; return 1; }
+  attach "$mine/$name/key" || { echo "The disk $name could not be opened." >&2; return 1; }
+  ! { works data && works twin; } || rm -f "/run/baluarte/disk-$name.late"
 }
 
 do_open() {
   name_it "${1:-}"
   known
   open_it || exit 1
-  echo "/srv/$name is there."
+  echo "/srv/$name is there$(about_halves)."
 }
 
 # At every start, and whenever such a disk is plugged in.
@@ -172,10 +440,15 @@ do_up() {
     gone || true
     # A disk on USB can take a few seconds.
     for _ in {1..20}; do
-      [ -z "$(partition)" ] || break
+      ! all_plugged_in || break
       sleep 0.5
     done
-    open_it || wrong=1
+    open_it || { wrong=1; continue; }
+    [[ "$(about_halves)" != *"ONE DISK"* ]] || {
+      echo "The disk $name works with one of its two disks. If the other is there: baluarte disk close $name, then" \
+        "open. For another in its place: baluarte disk mirror $name DISK" >&2
+      wrong=1
+    }
   done
   return $wrong
 }
@@ -188,12 +461,15 @@ do_close() {
 }
 
 close_it() {
-  if is_open; then
-    umount "$place" || die "Something still uses /srv/$name. A box does while it runs: baluarte box stop NAME"
+  systemctl stop "baluarte-disk-mend@$name.service"
+  systemctl reset-failed "baluarte-disk-mend@$name.service" 2> /dev/null || true
+  if is_open && ! umount "$place"; then
+    mend
+    die "Something still uses /srv/$name. A box does while it runs: baluarte box stop NAME"
   fi
   # A box that runs has the disk open too, although the folder is gone from here.
   if ! detach 2> /dev/null; then
-    mount -t btrfs -o nodev,nosuid,noatime,compress=zstd:1 "/dev/mapper/disk-$name" "$place"
+    attach "$mine/$name/key" || true
     die "Something still uses /srv/$name. A box does while it runs: baluarte box stop NAME"
   fi
   gone || true
@@ -203,12 +479,12 @@ do_adopt() {
   name_it "${1:-}"
   [ "${2:-}" = --key ] && [ -s "${3:-}" ] || die "Which key? baluarte disk adopt NAME --key FILE"
   [ ! -s "$mine/$name/key" ] || die "This machine has the disk $name already."
-  [ -n "$(partition)" ] || die "No disk $name is plugged in."
+  plugged_in || die "No disk $name is plugged in."
   [ ! -e "$place" ] || rmdir "$place" 2> /dev/null || die "/srv/$name is there, and not empty."
   mkdir -p "$mine/$name"
   # Without the end of the line, which is no part of the key.
   (umask 077 && printf %s "$(< "$3")" > "$mine/$name/new")
-  if ! attach "$(partition)" "$mine/$name/new"; then
+  if ! attach "$mine/$name/new"; then
     rm -r "${mine:?}/$name"
     die "This key does not open the disk. The one that \`baluarte disk add\` showed does."
   fi
@@ -229,7 +505,7 @@ do_remove() {
 verb=${1:-list}
 [ $# -eq 0 ] || shift
 case $verb in
-  add | list | open | close | adopt | remove | up) ;;
+  add | mirror | list | open | close | adopt | remove | up | mend | pulled | check) ;;
   *) echo "Usage: baluarte disk <what>"; sed -n 's/^#   \(.*\)/  \1/p' "$0"; exit 2 ;;
 esac
 [ "$(id -u)" = 0 ] || die "Only root can do this."

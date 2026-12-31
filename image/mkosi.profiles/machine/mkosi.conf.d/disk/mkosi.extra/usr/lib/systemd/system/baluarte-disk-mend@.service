@@ -1,0 +1,14 @@
+# Started by `baluarte disk` for a mirror, once both halves are there and one lacks something.
+[Unit]
+Description=Copy to the other disk of %i what it lacks
+RequiresMountsFor=/var/lib/baluarte /var/srv
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/baluarte/commands/disk mend %i
+# Neither ends when its program does.
+ExecStop=-/usr/bin/btrfs scrub cancel /var/srv/%i
+ExecStop=-/usr/bin/btrfs balance cancel /var/srv/%i
+# Whoever uses the machine comes first.
+Nice=19
+IOSchedulingClass=idle

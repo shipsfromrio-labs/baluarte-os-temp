@@ -1,0 +1,33 @@
+# Sends one message of `baluarte tell`. This is what speaks to a server and reads what it answers, so it is nobody, and
+# sees nothing of the machine but the one request.
+[Unit]
+Description=Send a message to whoever is told about this machine
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+LoadCredential=request:/run/baluarte/tell.request
+# Not a failure of the machine, so that no version on trial is blamed for a server that is away.
+ExecStart=-/usr/bin/curl --disable --config ${CREDENTIALS_DIRECTORY}/request
+StandardError=truncate:/run/baluarte/tell.answer
+TimeoutStartSec=2min
+# This also makes the system read-only and gives it a /tmp of its own.
+DynamicUser=yes
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+PrivateDevices=yes
+ProcSubset=pid
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

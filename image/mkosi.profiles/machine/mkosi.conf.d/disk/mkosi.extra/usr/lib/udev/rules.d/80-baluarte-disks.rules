@@ -1,3 +1,6 @@
-# A disk of `baluarte disk` that comes back is opened by itself.
-ACTION!="remove", SUBSYSTEM=="block", ENV{ID_PART_ENTRY_NAME}=="baluarte-data-?*", TAG+="systemd", \
-  ENV{SYSTEMD_WANTS}+="baluarte-disks-plugged.service"
+# A disk of `baluarte disk` that comes back is opened by itself. When half of a mirror goes, that is written down.
+SUBSYSTEM!="block", GOTO="end"
+ENV{ID_PART_ENTRY_NAME}!="baluarte-data-?*|baluarte-twin-?*", GOTO="end"
+ACTION!="remove", TAG+="systemd", ENV{SYSTEMD_WANTS}+="baluarte-disks-plugged.service"
+ACTION=="remove", RUN+="/usr/bin/systemctl --no-block start baluarte-disks-pulled.service"
+LABEL="end"
