@@ -94,6 +94,7 @@ def main():
         return 2
     for metric, (mean, low, high) in table.items():
         limit = "" if metric == plan.get("primary") else f"  may be {plan['no_worse'][metric]:.0%} worse"
+        mean, low, high = map(math.expm1, (mean, low, high))
         print(f"{metric:<18}{mean:+7.1%}  {low:+7.1%} .. {high:+7.1%}{limit}")
     for metric in worse:
         print(f"{metric} is not shown to hold")

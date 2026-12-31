@@ -84,13 +84,24 @@ have no `machines` are from before that, and their intervals are about one machi
 
 ## What was measured this way
 
-Both runs are of 2026-12-30, on twelve machines, and none of them failed. The interval is of 95%.
+The runs are of 2026-12-30, on twelve machines each and the last on twenty, and none of them failed. The interval
+is of 95%.
 
 | Plan | Run | Answer |
 |---|---|---|
-| `2026-12-29-one-piece` | [52693188567](https://github.com/shipsfromrio-labs/baluarte-os-temp/actions/runs/52693188567) | A gain: the median sandboxed command, with every CPU busy, takes 5.8% less time (3.1 to 8.6). |
+| `2026-12-29-one-piece` | [52693188567](https://github.com/shipsfromrio-labs/baluarte-os-temp/actions/runs/52693188567) | A gain: the median sandboxed command, with every CPU busy, takes 5.6% less time (3.1 to 8.2). |
 | `2026-12-29-five-doors` | [52707891750](https://github.com/shipsfromrio-labs/baluarte-os-temp/actions/runs/52707891750) | It costs nothing by the margins of the plan: a build takes 0.3% more time (-0.1 to 0.7). |
+| `2026-12-30-wake-at-once` | [52803406154](https://github.com/shipsfromrio-labs/baluarte-os-temp/actions/runs/52803406154) | No gain, and a loss: with `PREEMPT` and without `RUN_TO_PARITY`, the median sandboxed command takes 12.3% more time (8.8 to 16.0), and the slowest 1% 5.4% more (4.4 to 6.5). A build takes the same. |
+| `2026-12-30-longer-turns` | [52825899732](https://github.com/shipsfromrio-labs/baluarte-os-temp/actions/runs/52825899732) | No gain: with longer turns for work that has run for 10 ms, a build takes 1.0% less time (0.7 to 1.2), but the median sandboxed command 27% more (23 to 31), and the slowest 1% 53% more (48 to 58). The plan allowed 5%. |
 
-The gain is an average of what the runners happen to be. Each of the eight AMD machines gained, by 5.6% to 9.4%. The
-four of Intel were between 3.3% less and 1.3% more, which are too few to say anything. The plan did not ask about
-processors, so this gives an idea and is not a result.
+The gain of `one-piece` is an average of what the runners happen to be. Each of the eight AMD machines gained, by 5.4%
+to 9.0%. The four of Intel were between 3.2% less and 1.3% more, which are too few to say anything. The plan did not ask
+about processors, so this gives an idea and is not a result.
+
+We expected `wake-at-once` to win, because a command that wakes up would no longer wait for the turn of another program.
+Its median was slower on each of the twelve machines, by 0.8% to 27.9%. Why was not measured. The system stays as it
+was, and the change is kept in the branch `kernel/wake-at-once`.
+
+`longer-turns` did what it was made for: the build ended sooner on each of the twenty machines. The price was
+paid by the commands, also on each of the twenty, whatever the processor. An agent waits for commands far more
+often than for builds, so the system stays as it was. The change is kept in the branch `kernel/longer-turns`.
