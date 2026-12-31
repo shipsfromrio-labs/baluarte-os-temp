@@ -49,9 +49,29 @@ there, and `latest` is what you get without a version. A name can move to anothe
 digest: `--from docker.io/nginx@sha256:...` is the same one for ever. Every part has to have the SHA-256 that the list
 of the image names.
 
-It is a box like the others. What you change in it stays, and it has no volumes: share a folder. Its program runs as
-the user that the image names. It cannot have more rights than any box, so an image that wants them, like one that runs
+It is a box like the others, and what you change in it stays. Its program runs as the user that the image names. It
+cannot have more rights than any box, so an image that wants them, like one that runs
 Docker, does not work.
+
+## A newer system for a box
+
+```
+run0 baluarte box renew web                               # the same name as before, as it is now
+run0 baluarte box renew web --from docker.io/nginx:1.30   # or another one
+run0 baluarte box keep web /etc/nginx                     # this folder outlives the system of the box
+```
+
+`renew` puts another system in the place of the one in the box. All that you changed in the old one is gone, except for
+the folders that the box keeps, its ports, limits, shares and service. The folders that the image calls volumes, like
+the one with the files of a database, are kept without asking. `baluarte box list` names them all.
+
+The new system comes and opens while the old one works. Then the box stops for the copy of what it keeps, which on btrfs
+takes no space, and the two change places in one step. If something fails before that step, the box is what it was. If
+the image is the one that the box has, nothing happens at all. A newer database can change its files so that the older
+one cannot read them any more: `baluarte backup now` before that, if they matter.
+
+For a box of Debian or another distribution `renew` starts again from the list of this system, without the packages that
+you installed. Update such a box from inside instead.
 
 ## A service in a box
 
@@ -113,5 +133,5 @@ file of a system works too: `create NAME --from URL --sha256 SUM`.
   there already. systemd as the init of a box does not run either.
 - IPv6 from a box, and to one of its ports.
 - Boxes have the addresses 10.213.0.0/16. If your network has them too, a box does not reach that part of it.
-- A box is as old as the list of sources until you update it from inside, and nothing updates it by itself.
+- Nothing updates a box by itself: `apt upgrade` or its like from inside, or `renew` for one from an image.
 - This machine and all its boxes have one kernel. A flaw in it is a way out of a box, as with every container.
