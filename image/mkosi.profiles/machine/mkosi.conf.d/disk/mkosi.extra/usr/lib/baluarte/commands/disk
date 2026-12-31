@@ -100,6 +100,12 @@ do_add() {
   encrypted_disk "$disk" "$mine/$name/new" $work
   mv "$mine/$name/new" "$mine/$name/key"
   attach "$(partition)" "$mine/$name/key" || die "$disk could not be opened."
+  # What is yours lies in a part of its own, and is what is mounted from now on. Beside it there is room for what whoever
+  # owns the folder must not touch, like snapshots for a copy.
+  btrfs subvolume create "$place/files" > /dev/null
+  btrfs subvolume set-default "$place/files"
+  umount "$place"
+  attach "$(partition)" "$mine/$name/key" || die "$disk could not be opened again."
   btrfs filesystem resize max "$place" > /dev/null
   chown "$person:$group" "$place"
   chmod 750 "$place"

@@ -69,6 +69,8 @@ def outlives(image, folder):
         expect("the folder has the room of the whole disk", room > 2900, f"{room} MiB")
         owner = machine.check("stat -c %U:%a /srv/data")
         expect("it belongs to who it is for, and nobody else gets in", owner == "ana:750", owner)
+        part = machine.check("findmnt --noheadings --output FSROOT /srv/data; ls -A /srv/data")
+        expect("whose part of the disk is not all of it", part == "/files", part)
         machine.check(f"echo {secret} > /srv/data/kept; mkdir /srv/data/work; chown -R 1000:1000 /srv/data; sync")
         code, output = machine.run("baluarte disk add nvme0n1 data --erase nvme0n1")
         expect("nothing takes the disk while it is in use", code == 1, output)
