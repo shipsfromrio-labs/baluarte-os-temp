@@ -1,0 +1,94 @@
+# The disk: installing, what stays, encryption
+
+## Install
+
+Start the computer from a stick ([install.md](install.md)), log in, and run `baluarte install` as root. It lists the
+disks, asks which one, and shows what is on it. Nothing changes before you type the name of that disk. It never offers
+the one it started from. The disk needs 4 GB, and everything on it will be gone.
+
+When it is done, turn the computer off, **take out the stick**, and turn it on again. The stick and the disk hold the
+same version, and with both present the kernel cannot tell them apart.
+
+If it stops halfway, the disk does not start, and you run it again.
+
+To answer without being asked, write a file and run `baluarte install <file>`:
+
+```ini
+disk=/dev/nvme0n1
+# The same name again, without /dev/: the disk that you agree to lose.
+erase=nvme0n1
+# tpm2, password or no. With password also disk-password=
+encrypt=tpm2
+baluarte.user=ana
+# From openssl passwd -6. Leave it out to log in only with a key.
+baluarte.password-hash=$6$...
+# As many of these as you have keys.
+baluarte.ssh-keys=ssh-ed25519 AAAA... ana@laptop
+baluarte.hostname=ship
+baluarte.keymap=us
+baluarte.timezone=America/Sao_Paulo
+```
+
+With `encrypt=tpm2` it prints a line `recovery-key=`. Keep that line, and delete the file: it may hold a password.
+
+You can also write the image straight to the disk, with `dd` or as the disk of a cloud machine. The first start then
+takes the rest of the disk for your files, and does so again whenever the disk has grown.
+
+## What stays
+
+| Folder | What happens to it |
+| --- | --- |
+| `/home`, `/root`, `/srv`, `/var` | they are on the disk, and no update touches them |
+| `/etc` | it is the one of the system, with your changes on top; the changes are in `/var/lib/overlays/etc` |
+| everything else | it belongs to the system, and nobody can write to it |
+
+A file in `/etc` that you changed stays as you left it, also when an update brings a newer one. Delete your copy from
+`/var/lib/overlays/etc` and restart to see the one of the system again.
+
+If the disk has no room for your files, or they cannot be read, the machine starts anyway, with empty folders in memory
+that are gone after a restart. It says so on the console and when you log in. `/run/baluarte/state` has the details.
+It never erases a partition of files that it cannot open.
+
+## Encryption
+
+On a computer with a TPM 2, the files that you keep are encrypted unless you say no, and open by themselves on that
+computer only. The disk alone, taken out, says nothing. Without a TPM they are not encrypted unless you ask for a
+password, which the console then wants at every start, as typed on a US keyboard.
+
+What this alpha does not protect from: **somebody who has the whole computer**. The key is bound to whether and how
+Secure Boot is on (register 7 of the TPM), and not to our system. While Secure Boot is off, as it is with this alpha,
+whoever starts another system on the same computer can open the disk. Choose `password` if that matters to you.
+
+The recovery key opens the disk when the TPM does not: in another computer, or after somebody turned Secure Boot on or
+off or changed its keys, as some firmware updates do. Updates of Baluarte OS do not change that register. The console
+then asks for the key at every start, until you bind the disk to the TPM as it is now:
+
+```sh
+systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 /dev/disk/by-partlabel/baluarte-state
+```
+
+`baluarte recovery-key` makes a new recovery key, and the old one stops working.
+
+A disk that came from `dd` or from a cloud has no recovery key until you run that command, and the machine reminds you.
+The credential `baluarte.encrypt=no` of systemd keeps such a disk from being encrypted. Give it to machines whose disk
+you want to copy to others.
+
+## Limits of the alpha
+
+- Copies of a disk that has already started have the same machine identity. Copy the image, not a machine.
+- An image written with `dd` does not start from a disk with sectors of 4096 bytes. `baluarte install` works there.
+- With the disk full to the last block, `/etc` can be read-only until you delete something.
+
+## Why like this
+
+- The state is one btrfs partition. After a power cut it needs no repair, and it notices when a disk gives back
+  something other than what was written, where ext4 only checks its own records.
+- There is no initrd, so systemd reads `/etc` before the disk is open. The machine starts into a small target that opens
+  it, and then reads everything again and starts the rest. That is also how the machine gets its identity: it is the
+  UUID of the partition.
+- [Bottlerocket](https://github.com/bottlerocket-os/bottlerocket/blob/develop/SECURITY_FEATURES.md) keeps `/etc` in
+  memory, and has settings instead. That is stricter, and a person who edits a file would lose it.
+- [Fedora CoreOS](https://docs.fedoraproject.org/en-US/fedora-coreos/storage/) also binds the disk to register 7.
+  [ParticleOS](https://github.com/systemd/particleos) binds it to signed measurements of the system, which would close
+  the gap above. That needs a signing key beside the build, and ours must not live in CI. It is what comes next.
+- systemd has an installer, `systemd-sysinstall`. It hands the answers over through an initrd, which we do not have.
