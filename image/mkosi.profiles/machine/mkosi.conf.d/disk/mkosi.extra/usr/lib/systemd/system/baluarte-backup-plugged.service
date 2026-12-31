@@ -1,0 +1,13 @@
+# udev finds a disk that is there from the start in the first of the two steps of the boot (state.target), before /var is
+# mounted. Whatever it wants then may not want the rest of the system, or that starts without the files of this machine.
+# So this is a step in between that wants nothing, and does nothing until D-Bus is there, in the second step. The timer
+# comes a minute later for the disk that was too early.
+[Unit]
+Description=A disk for copies was plugged in
+DefaultDependencies=no
+ConditionPathExists=/run/dbus/system_bus_socket
+ConditionPathExists=/var/lib/baluarte/backup/key
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl --no-block start baluarte-backup.service

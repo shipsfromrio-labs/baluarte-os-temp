@@ -16,7 +16,7 @@ from machine import Machine  # noqa: E402
 from test_machine_disk import GIB, WRONG, empty, expect, facts, holds, restart, start_of, stop, written  # noqa: E402
 
 PLACE = "/run/baluarte/backup"
-TROUBLE = "systemctl list-jobs --no-pager; journalctl -b -u baluarte-backup --no-pager; ps ax -o pid,stat,wchan:20,args | tail"
+TROUBLE = "systemctl list-jobs --no-pager; journalctl -b -u 'baluarte-backup*' --no-pager; ps ax -o pid,stat,wchan:20,args | tail"
 COPY = r"[\w-]+-[0-9a-f]{8}/\d{4}-\d\d-\d\dT\d{6}Z"
 
 
@@ -48,6 +48,13 @@ def prepare(machine, disk="nvme0n1"):
     key = re.search(r"^recovery-key=(\S+)$", output, re.MULTILINE)
     expect("the disk is prepared, and shows a key", code == 0 and bool(key), output)
     return key[1] if key else ""
+
+
+def by_itself(machine, what):
+    end = time.monotonic() + 120
+    while not machine.check("find /var/lib/baluarte/backup/last -mmin -60") and time.monotonic() < end:
+        time.sleep(1)
+    expect(what, time.monotonic() < end, "" if time.monotonic() < end else machine.run(TROUBLE)[1])
 
 
 def comes_back(image, folder):
@@ -82,14 +89,10 @@ def comes_back(image, folder):
         expect("only root gets in", (mode := machine.check(f"stat -c %a {PLACE}/..  {PLACE}")).endswith("700"), mode)
         machine.check("baluarte backup close && test ! -e /dev/mapper/copies")
 
-        # The disk is there at the start of the machine, or comes later: udev sees no difference.
         machine.check("touch -d '2 days ago' /var/lib/baluarte/backup/last")
         expect("the next start is good", (state := restart(machine)) == "running", state)
-        end = time.monotonic() + 90
-        while not machine.check("find /var/lib/baluarte/backup/last -mmin -60") and time.monotonic() < end:
-            time.sleep(1)
-        said = machine.run(TROUBLE)[1] if time.monotonic() > end else ""
-        expect("a disk that comes gets a copy by itself", not said and len(now := listed(machine)) == 3, said or now)
+        by_itself(machine, "a disk that was there from the start gets a copy by itself")
+        expect("so there are three", len(three := listed(machine)) == 3, three)
 
         machine.check("head -c 900M /dev/urandom > /srv/more; sync")
         machine.check("systemd-run --quiet --unit=copy baluarte backup now")
@@ -97,12 +100,15 @@ def comes_back(image, folder):
         machine.cut()
     expect("the disk of the machine shows the text", holds(disk, secret))
     expect("the disk for copies hides it", not holds(copies, secret))
-    with Machine([(disk, "virtio"), (copies, "nvme")]) as machine:
+    late = ["-drive", f"if=none,id=late,format=raw,file={copies}"]
+    with Machine([(disk, "virtio")], extra=late) as machine:
         expect("after a power cut it starts", (state := machine.ready()) == "running", state)
-        now = listed(machine)
-        expect("the copies from before are there", now[:3] == copied + now[2:3] and len(now) in (3, 4), now)
-        machine.check("baluarte backup now", 600)
-        expect("and the next one works", len(after := listed(machine)) == len(now) + 1, after)
+        machine.check("systemctl stop baluarte-backup.timer")
+        machine.check("touch -d '2 days ago' /var/lib/baluarte/backup/last")
+        machine.ask("device_add", driver="usb-storage", drive="late", id="late")
+        by_itself(machine, "a disk that is plugged in gets one too")
+        after = listed(machine)
+        expect("the copies from before are there", after[:3] == three and len(after) in (4, 5), after)
         expect("with the same file in it", same(machine, after[-1], "/srv/more"))
         failed = machine.check("systemctl --failed --no-legend --plain")
         expect("nothing failed", not failed, failed)
@@ -111,7 +117,7 @@ def comes_back(image, folder):
     disk.unlink()
     disk = written(image, folder)
     with Machine([(disk, "virtio"), (copies, "nvme")]) as machine:
-        machine.ready()
+        expect("a new machine starts beside that disk", (state := machine.ready()) == "running", state)
         machine.check("echo other > /home/other")
         machine.check(f"echo {key[:-1]}x > /run/wrong; echo {key} > /run/key")
         code, output = machine.run("baluarte backup list --key /run/wrong")
