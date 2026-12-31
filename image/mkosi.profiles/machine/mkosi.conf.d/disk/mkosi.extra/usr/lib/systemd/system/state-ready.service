@@ -14,4 +14,9 @@ RemainAfterExit=yes
 ExecStart=/usr/lib/baluarte/state memory
 # Not daemon-reload: systemd remembers the identity that it made up before it knew this machine.
 ExecStart=/usr/bin/systemctl daemon-reexec
+# The devices that had to wait: udev/rules.d/99-z-baluarte-later.rules. One that udev is still busy with gets its turn
+# again after that.
+ExecStart=/usr/bin/touch /run/baluarte/second-step
+ExecStart=-/usr/bin/udevadm trigger --subsystem-match=backlight --subsystem-match=leds --subsystem-match=misc \
+  --subsystem-match=net --subsystem-match=rfkill
 ExecStart=/usr/bin/systemctl --no-block start default.target

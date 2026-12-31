@@ -10,9 +10,10 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=exec
-# Before the first `join` there is no such file, and then the second line counts.
+# Before the first `join` there is no such file, and then the second line counts: one empty line, since systemd leaves
+# out a credential without anything in it.
 LoadCredential=networks:/var/lib/baluarte/wifi/networks
-SetCredential=networks:
+SetCredential=networks:\n
 ExecStartPre=+-/usr/lib/baluarte/radio country
 ExecStart=/usr/bin/wpa_supplicant -i %i -D nl80211 -c /usr/lib/baluarte/wifi.conf -I ${CREDENTIALS_DIRECTORY}/networks
 Restart=on-failure
