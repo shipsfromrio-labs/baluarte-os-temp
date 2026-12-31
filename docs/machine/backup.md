@@ -17,6 +17,7 @@ last one is, and reminds you after two weeks.
 | get a file back | `baluarte backup open`, copy it from `/run/baluarte/backup`, `baluarte backup close` |
 | make this machine what it was | `baluarte backup restore COPY`, and restart |
 | delete what was there before the restore | `baluarte backup forget` |
+| leave out a disk that you added, or not any more | `baluarte backup skip data`, `baluarte backup take data` |
 
 ## A new machine from a copy
 
@@ -31,10 +32,20 @@ run0 systemctl reboot
 It has the people, the settings, the files and the boxes of the old one, and goes on with copies to the same disk. Until
 the restart nothing changes, and after it the files from before are still on the disk until you `forget` them.
 
+A disk that you had [added](disk.md#another-disk) comes by itself if you still have it. If not, take a new one for its
+files:
+
+```
+run0 baluarte disk remove data          # the one that is gone
+run0 baluarte disk add sdc data
+run0 baluarte backup restore ship-0a1b2c3d.data/2026-12-31T031500Z
+```
+
 ## What is in a copy
 
-All that is not the system: `/home`, `/root`, `/srv`, `/etc` as you changed it, `/var` with the boxes and the logs. A
-copy is of one moment, although programs go on writing. A database in it looks like after a power cut, which databases
+All that is not the system: `/home`, `/root`, `/srv`, `/etc` as you changed it, `/var` with the boxes and the logs. The
+disks that you [added](disk.md#another-disk) and that are open get a copy each, called `ship-0a1b2c3d.data`. A copy is
+of one moment, although programs go on writing. A database in it looks like after a power cut, which databases
 are made for.
 
 The first one takes as long as your files are big. After that only what changed goes over, and still each copy is
@@ -48,8 +59,7 @@ disks.
   [box](programs.md): `baluarte box create backup --from docker.io/restic/restic`, with the folders that you share.
 - Whoever is root on this machine can also erase the copies on a disk that is plugged in. Unplug it: that is what helps
   against a program that encrypts your files for ransom.
-- Another disk that you [added](disk.md#another-disk), and subvolumes of btrfs that you made yourself, are left out, and
-  `now` names them.
+- Subvolumes of btrfs that you made yourself, and an added disk that is closed, are left out, and `now` names them.
 - A copy has the logins and keys of the machine. After a restore, do not let both machines run.
 - It needs the files on a disk, and not in memory as on the stick.
 
