@@ -1,10 +1,10 @@
-//! `pull IMAGE FOLDER [DIGEST]` gets an image of Docker Hub or another registry, and makes the files of a box from it.
+//! `pull IMAGE FOLDER [DIGEST]...` gets an image of Docker Hub or another registry, and makes a box from it.
 //!
 //! An image is a list of tar files, each with what changed since the one before, and a description of what to run. The
 //! list has a digest, and names every other part by its own, so nothing is opened that is not what the list says. Into
 //! FOLDER, which must be empty, go `tree` with the files, `image` with the description for `hatch`, `volumes` with the
-//! folders where the image keeps what must not get lost, and `digest`. If the image still has DIGEST, nothing is there
-//! and the code is 3.
+//! folders where the image keeps what must not get lost, and `digest`. If the image has one of these digests, nothing
+//! is there and the code is 3.
 //!
 //! `pull --login HOST FILE FOLDER` says whether that registry takes the user and the password in the two lines of FILE.
 //!
@@ -27,9 +27,8 @@ fn main() -> ExitCode {
         [option, host, file, folder] if option == "--login" => {
             registry::check(host, Path::new(file), Path::new(folder)).map(|()| true)
         }
-        [image, folder] => pull(image, Path::new(folder), None),
-        [image, folder, known] => pull(image, Path::new(folder), Some(known)),
-        _ => Err(io::Error::other("usage: pull IMAGE FOLDER [DIGEST]")),
+        [image, folder, known @ ..] => pull(image, Path::new(folder), known),
+        _ => Err(io::Error::other("usage: pull IMAGE FOLDER [DIGEST]...")),
     };
     match result {
         Ok(true) => ExitCode::SUCCESS,
@@ -42,14 +41,14 @@ fn main() -> ExitCode {
 }
 
 /// Whether there was something to get.
-fn pull(image: &str, folder: &Path, known: Option<&str>) -> io::Result<bool> {
+fn pull(image: &str, folder: &Path, known: &[String]) -> io::Result<bool> {
     let image = registry::parse(image)
         .ok_or_else(|| io::Error::other(format!("{image} is not the name of an image, like docker.io/nginx:1.29")))?;
     eprintln!("Getting {}/{}", image.host, image.path);
     fs::create_dir_all(folder)?;
     let mut registry = Registry::new(&image, folder)?;
     let (digest, manifest) = registry.manifest()?;
-    if known == Some(digest.as_str()) {
+    if known.contains(&digest) {
         return Ok(false);
     }
     let parts = manifest["layers"].as_array().filter(|parts| !parts.is_empty());

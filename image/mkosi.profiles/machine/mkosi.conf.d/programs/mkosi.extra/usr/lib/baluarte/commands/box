@@ -43,6 +43,8 @@ Usage: baluarte box <command>
   keep NAME FOLDER [--off]           this folder of the box outlives its system: see renew
   renew NAME [--from SOURCE]         the newest system from where the box came, or from another source; all is
                                      gone except what the box keeps, its ports, limits, shares and service
+  auto NAME [--off]                  renews it every day, if it is from an image; one whose service does not hold
+                                     goes back, as with `renew`
   remove NAME [--yes]                the box and all that is in it
 END
 }
@@ -172,10 +174,11 @@ do_mounts() {
 }
 
 # Gets the system from a source, with this sum if it is a file from elsewhere, into the folder $tree within $temp. If it
-# is an image that still has the third digest, there is nothing to get and $tree is empty.
+# is an image that has one of the digests in the third word, there is nothing to get and $tree is empty.
 fetch() {
-  local from=$1 sum=$2 known=$3 url got code=0
-  local -a source=() urls=() inner
+  local from=$1 sum=$2 url got code=0
+  local -a source=() urls=() inner have=()
+  read -r -a have <<< "$3"
   if [[ $from == *://* ]]; then
     [[ $sum =~ ^[0-9a-f]{64}$ ]] || die "for a file from elsewhere, give its SHA-256 with --sha256"
     urls=("$from")
@@ -206,7 +209,7 @@ fetch() {
     rm -f "$temp/file"
   done
   if [ ${#urls[@]} = 0 ]; then
-    "$library/pull" "$from" "$temp" ${known:+"$known"} || code=$?
+    "$library/pull" "$from" "$temp" "${have[@]}" || code=$?
     if [ "$code" = 3 ]; then
       tree=
       return
@@ -318,13 +321,26 @@ do_create() {
 
 # Everything comes and opens while the box still runs, so it is off only for the copy of what it keeps. Until the two
 # systems change places, which is one step for the kernel, the box is the one before.
+# Whether the service of a box still works after a while, and never had to start again.
+holds() {
+  local second found
+  for ((second = 0; second < 20; second++)); do
+    sleep 1
+    found=$(systemctl show --property=NRestarts,Result "baluarte-box@$1.service")
+    [[ $found == *NRestarts=0* && $found == *Result=success* ]] || return 1
+  done
+}
+
 do_renew() {
-  local name=${1-} from sum='' known=''
+  local name=${1-} from sum='' known='' file
   lock
   check_box "$name"
   shift
   from=$(< "$state/$name/source")
-  [ $# -gt 0 ] || known=$(cat "$state/$name/digest" 2> /dev/null) || true
+  if [ $# = 0 ] || [ "$1" = --auto ]; then
+    known=$(cat "$state/$name/digest" ${1:+"$state/$name/refused"} 2> /dev/null | xargs) || true
+    set --
+  fi
   read_source renew "$@"
   [ -e "$state/$name/kept" ] || : > "$state/$name/kept"
   fetch "$from" "$sum" "$known"
@@ -338,9 +354,53 @@ do_renew() {
     set_up "$name"
     die "box $name stays as it was"
   fi
+  mkdir "$temp/was"
+  for file in source kept image digest; do
+    [ ! -e "$state/$name/$file" ] || cp "$state/$name/$file" "$temp/was/$file"
+  done
   mv --exchange --no-target-directory "$tree" "$trees/$name"
   settle "$name" "$from"
+  # The old system is in $tree now, with what the box kept as it was a moment ago.
+  if [ -e "$state/$name/service" ] && ! holds "$name"; then
+    end_jobs "$name"
+    systemctl --no-warn stop "baluarte-box@$name.socket" "baluarte-box@$name.service"
+    mv --exchange --no-target-directory "$tree" "$trees/$name"
+    # So that `auto` does not try the same one every day.
+    [ ! -e "$state/$name/digest" ] || mv "$state/$name/digest" "$state/$name/refused"
+    rm -f "$state/$name/image"
+    mv "$temp/was"/* "$state/$name/"
+    set_up "$name"
+    die "the service of box $name did not hold in the new system: journalctl -u baluarte-box@$name
+The old one is back, with its files as they were"
+  fi
+  rm -f "$state/$name/refused"
   echo "Box $name is new, with what it keeps: $(paste -sd ' ' "$state/$name/kept")"
+}
+
+do_auto() {
+  local name=${1-} source
+  lock
+  check_box "$name"
+  if [ "${2-}" = --off ]; then
+    rm -f "$state/$name/auto"
+    return
+  fi
+  source=$(< "$state/$name/source")
+  [[ $source == */* && $source != *://* ]] || die "box $name is not from an image: update it from inside"
+  [[ $source != *@* ]] || die "box $name is from an image that never changes: renew $name --from ${source%@*}"
+  : > "$state/$name/auto"
+}
+
+# Every day, for every box that wants it. One that fails does not keep the others from theirs.
+do_autos() {
+  local folder name code=0
+  need_root
+  for folder in "$state"/*/; do
+    [ -e "$folder/auto" ] || continue
+    name=$(basename "$folder")
+    "$library/commands/box" renew "$name" --auto || code=1
+  done
+  return $code
 }
 
 do_keep() {
@@ -423,18 +483,21 @@ do_enter() {
 }
 
 do_list() {
-  local folder name on shares ports kept
+  local folder name on shares ports kept more
   for folder in "$state"/*/; do
     [ -e "$folder/number" ] || continue
     name=$(basename "$folder")
     on=$(systemctl is-active "baluarte-box@$name.service") || true
     [ "$on" = active ] && on=on || on=off
     [ ! -e "$folder/service" ] || on="$on, a service"
+    more=
+    [ ! -e "$folder/auto" ] || more=", renews itself"
+    [ ! -e "$folder/refused" ] || more+=", went back from a newer one"
     shares=$(paste -sd ' ' "$folder/shares")
     ports=$(sed -E 's/^(...):(.*):(.*)/\2:\3\/\1/' "$folder/ports" 2> /dev/null | paste -sd ' ') || true
     kept=$(paste -sd ' ' "$folder/kept" 2> /dev/null) || true
-    printf '%-12s %-14s from %s, shares %s%s%s\n' "$name" "$on" "$(< "$folder/source")" "${shares:-nothing}" \
-      "${ports:+, publishes $ports}" "${kept:+, keeps $kept}"
+    printf '%-12s %-14s from %s, shares %s%s%s%s\n' "$name" "$on" "$(< "$folder/source")" "${shares:-nothing}" \
+      "${ports:+, publishes $ports}" "${kept:+, keeps $kept}" "$more"
   done
 }
 
@@ -737,7 +800,7 @@ do_remove() {
 
 case ${1-} in
   create | enter | run | list | share | unshare | publish | unpublish | limit | service | export | agent | stop \
-    | login | logout | keep | renew | job | jobs | work | remove | up | mounts)
+    | login | logout | keep | renew | auto | autos | job | jobs | work | remove | up | mounts)
     command=do_$1
     shift
     "$command" "$@"

@@ -386,9 +386,7 @@ def images(machine):
     expect("its layers hide and add", output == "/out:\nhostile\n\n/usr/local:\nnew\nsomebody hostile", output)
     expect("and write nothing outside", machine.run("ls /etc/hostile")[0] != 0)
     machine.check("baluarte box service web")
-    end = time.monotonic() + 20
-    while not (runs := process(machine, "sleep 8765")) and time.monotonic() < end:
-        time.sleep(0.5)
+    runs = runs_again(machine)
     said = machine.check("journalctl -b -u baluarte-box@web --no-pager --output=cat")
     right = "it runs as 101 for somebody with two words at /var/web" in said
     expect("its own program runs as the user it names", runs and right, said)
@@ -432,6 +430,13 @@ def web(machine, script):
     return machine.run(f"baluarte box run web -- /bin/sh -c {shlex.quote(script)}")
 
 
+def runs_again(machine):
+    end = time.monotonic() + 20
+    while not (runs := process(machine, "sleep 8765")) and time.monotonic() < end:
+        time.sleep(0.5)
+    return runs
+
+
 def renewed(machine):
     """The box of an image gets the next system, and what it keeps is as before."""
     found = web(machine, "ls -d '/var/not there' && cat /data/first")[1]
@@ -456,16 +461,31 @@ def renewed(machine):
     left = machine.check("ls -A /etc/mine /var/lib/machines 2> /dev/null; true")
     expect("nothing of it stays, here or in /etc", ".new" not in left and "note" not in left, left)
 
+    # One whose program ends with an error. The box goes back, and what the box keeps too.
+    publish(b"broken", {"start": b"#!/bin/sh\nexit 3\n"})
+    code, output = machine.run("baluarte box renew web")
+    found = web(machine, "cat /usr/local/new /srv/mine/note /data/more; ls /lost")[1]
+    right = code == 1 and "did not hold" in output and found == "newnote\nmore\n/lost"
+    expect("a system whose service fails goes back by itself", right, f"{output} {found}")
+    expect("and the old service runs", runs_again(machine))
+    machine.check("baluarte box auto web")
+    machine.check("systemctl start baluarte-box-renew.service")
+    listed = machine.check("baluarte box list")
+    right = "renews itself, went back from a newer one" in listed
+    expect("by itself it does not try that one again", right and web(machine, "ls /lost")[0] == 0, listed)
+    expect("it looks every day", machine.run("systemctl is-active baluarte-box-renew.timer")[0] == 0)
+
+    before = runs_again(machine)
     publish(b"newer")
-    output = machine.check("baluarte box renew web")
+    machine.check("systemctl start baluarte-box-renew.service")
+    output = machine.check("journalctl -b -u baluarte-box-renew --no-pager --output=cat")
     expect("the newer one comes", "is new, with what it keeps: /data /srv/mine /var/not there" in output, output)
     found = web(machine, "cat /usr/local/new /data/first /srv/mine/note /data/more; stat -c %a /data/more")[1]
     expect("the system is new, and what it keeps is as before", found == "newernewnote\nmore\n600", found)
     expect("the rest is gone", web(machine, "ls /lost")[0] != 0)
-    end = time.monotonic() + 20
-    while not (runs := process(machine, "sleep 8765")) and time.monotonic() < end:
-        time.sleep(0.5)
+    runs = runs_again(machine)
     expect("its service runs again, as another process", runs and runs != before, runs)
+    expect("nothing is left of the one that failed", "went back" not in machine.check("baluarte box list"))
     machine.check("baluarte box remove web --yes && systemctl stop registry.socket registry.service")
 
 

@@ -1,0 +1,9 @@
+[Unit]
+Description=Newer systems for the boxes that want them
+ConditionPathExistsGlob=/var/lib/baluarte/box/*/auto
+RequiresMountsFor=/var/lib/baluarte /var/lib/machines
+After=baluarte-boxes.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/baluarte/commands/box autos
