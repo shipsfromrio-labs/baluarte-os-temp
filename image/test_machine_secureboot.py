@@ -132,17 +132,18 @@ def owned(image, update, folder):
 
 def published(image, update, folder):
     """A release of the next version, as test_machine_release.py makes it."""
-    place, safe = folder / "release", folder / "safe"
+    place = folder / "release"
     place.mkdir()
-    safe.mkdir()
     if update is None:
         update = place / "next"
         releases.next_version(image.parent / "update", update)
-    key, signers = safe / "key", safe / "who"
-    signer = f'baluarte namespaces="baluarte-release" {releases.new_key(key)}'
-    signers.write_text(signer + "\n")
-    site = releases.Site(place / "site", releases.release(image, Path(update), place, key, signers), key)
-    site.restore()
+    # The key is elsewhere: image/release.sh takes none from the folder of the project.
+    with tempfile.TemporaryDirectory() as safe:
+        key, signers = Path(safe, "key"), Path(safe, "who")
+        signer = f'baluarte namespaces="baluarte-release" {releases.new_key(key)}'
+        signers.write_text(signer + "\n")
+        site = releases.Site(place / "site", releases.release(image, Path(update), place, key, signers), key)
+        site.restore()
     return site, signer
 
 
