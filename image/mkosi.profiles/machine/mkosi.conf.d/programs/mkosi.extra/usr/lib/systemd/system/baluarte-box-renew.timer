@@ -1,0 +1,11 @@
+[Unit]
+Description=Look for newer systems for the boxes every day
+
+[Timer]
+# Later than the one for the system itself, which may want the network first.
+OnBootSec=30min
+OnUnitActiveSec=1d
+RandomizedDelaySec=2h
+
+[Install]
+WantedBy=timers.target

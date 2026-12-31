@@ -6,6 +6,8 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
 
 const IMAGE: &str = "/run/box/image";
+/// What a person set for this box, as NAME=VALUE with a zero byte after each. It can be a password: only root reads it.
+const VARIABLES: &str = "/run/box/variables";
 
 pub struct Image {
     pub user: String,
@@ -27,17 +29,26 @@ pub fn read() -> Option<Image> {
     parse(&fs::read(IMAGE).ok()?)
 }
 
+/// What every program of the box finds around it: what the maker of its image chose, and then what a person did.
+pub fn environment() -> Vec<(OsString, OsString)> {
+    let mut all = read().map(|image| image.environment).unwrap_or_default();
+    let own = fs::read(VARIABLES).unwrap_or_default();
+    all.extend(own.split(|byte| *byte == 0).map(OsStr::from_bytes).filter_map(variable));
+    all
+}
+
+fn variable(field: &OsStr) -> Option<(OsString, OsString)> {
+    let bytes = field.as_bytes();
+    let end = bytes.iter().position(|byte| *byte == b'=')?;
+    Some((OsStr::from_bytes(&bytes[..end]).to_owned(), OsStr::from_bytes(&bytes[end + 1..]).to_owned()))
+}
+
 /// The user, the folder, how many variables, the variables, and the command, with a zero byte after each.
 fn parse(text: &[u8]) -> Option<Image> {
     let mut fields = text.strip_suffix(b"\0")?.split(|byte| *byte == 0).map(OsStr::from_bytes);
     let user = fields.next()?.to_str()?.to_owned();
     let folder = fields.next().filter(|folder| !folder.is_empty()).unwrap_or(OsStr::new("/")).into();
     let count: usize = fields.next()?.to_str()?.parse().ok()?;
-    let variable = |field: &OsStr| {
-        let bytes = field.as_bytes();
-        let end = bytes.iter().position(|byte| *byte == b'=')?;
-        Some((OsStr::from_bytes(&bytes[..end]).to_owned(), OsStr::from_bytes(&bytes[end + 1..]).to_owned()))
-    };
     let environment = fields.by_ref().take(count).filter_map(variable).collect();
     Some(Image { user, folder, environment, command: fields.map(OsStr::to_owned).collect() })
 }

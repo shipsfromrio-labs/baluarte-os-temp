@@ -44,14 +44,62 @@ run0 baluarte box publish web 8080:80   # port 8080 of the machine leads to port
 run0 baluarte box service web           # runs what the image says, whenever the machine is on
 ```
 
-Any registry works whose images are for everybody: `ghcr.io/...`, `quay.io/...`. The name of the registry has to be
-there, and `latest` is what you get without a version. A name can move to another image, so `create` tells you the
+Any registry works: `ghcr.io/...`, `quay.io/...`. The name of the registry has to be there, and `latest` is what you get without a version. A name can move to another image, so `create` tells you the
 digest: `--from docker.io/nginx@sha256:...` is the same one for ever. Every part has to have the SHA-256 that the list
 of the image names.
 
-It is a box like the others. What you change in it stays, and it has no volumes: share a folder. Its program runs as
-the user that the image names. It cannot have more rights than any box, so an image that wants them, like one that runs
+For images that are not for everybody, `run0 baluarte box login ghcr.io` asks for your user and password, and keeps them
+if the registry takes them. Better than your password is a token that can only read images. A script writes the two in
+two lines: `printf '%s\n' "$user" "$token" | baluarte box login ghcr.io`. They are in a file that only root can read,
+and no box sees it. `box logout ghcr.io` forgets them.
+
+Many images want to be told something, most of all databases. This is a program and its database, each in a box:
+
+```
+run0 baluarte box create db --from docker.io/postgres:18
+run0 baluarte box set db POSTGRES_PASSWORD      # asks for it, and nobody sees it on the screen or in a list
+run0 baluarte box service db
+run0 baluarte box create app --from ghcr.io/somebody/app:1
+run0 baluarte box set app DB_HOST=db
+run0 baluarte box reach app db:5432             # this port of that box, which it finds under its name, and no other
+run0 baluarte box service app
+run0 baluarte box publish app 8080:80 && run0 baluarte box stop app
+```
+
+No box reaches another one until you say so. Variables and ways stay through `renew`. Only root reads the value of a
+variable, outside and in the box, but every program of the box finds it. A database takes the first password that it
+sees and keeps it with its data: another one later goes the way of that database.
+
+It is a box like the others, and what you change in it stays. Its program runs as the user that the image names. It
+cannot have more rights than any box, so an image that wants them, like one that runs
 Docker, does not work.
+
+## A newer system for a box
+
+```
+run0 baluarte box renew web                               # the same name as before, as it is now
+run0 baluarte box renew web --from docker.io/nginx:1.30   # or another one
+run0 baluarte box keep web /etc/nginx                     # this folder outlives the system of the box
+```
+
+`renew` puts another system in the place of the one in the box. All that you changed in the old one is gone, except for
+the folders that the box keeps, its ports, limits, shares and service. The folders that the image calls volumes, like
+the one with the files of a database, are kept without asking. `baluarte box list` names them all.
+
+The new system comes and opens while the old one works. Then the box stops for the copy of what it keeps, which on btrfs
+takes no space, and the two change places in one step. If something fails before that step, the box is what it was. If
+the image is the one that the box has, nothing happens at all. A newer database can change its files so that the older
+one cannot read them any more: `baluarte backup now` before that, if they matter.
+
+If the box has a service, `renew` watches it for 20 seconds. One that ends with an error in the new system sends the box
+back to the old one, with its files as they were before. What it wrote in those seconds is gone.
+
+`run0 baluarte box auto web` does all this every day. A system that did not hold is not tried again, only the next one,
+and `baluarte box list` says so. This is for images whose name moves on, like `nginx:1.29`. It does not know whether you
+want the next great version of a database: name the version as far as you trust it. `box auto web --off` ends it.
+
+For a box of Debian or another distribution `renew` starts again from the list of this system, without the packages that
+you installed. Update such a box from inside instead.
 
 ## A service in a box
 
@@ -76,6 +124,20 @@ The command runs as you and sees the files of the box, read-only, in place of th
 folder where you are and nothing else: not the box, not `.git`, which git would obey later when you run it. It has no
 network, except for the ports that `--connect` names. It gets half of the memory and none of the variables around it.
 Afterwards the report of the cell says what it was refused. For a key that the agent needs, put a file in the folder.
+
+An agent that takes a night should not need you, nor lose its work to a restart:
+
+```
+run0 baluarte box job dev fix-tests --connect 443 -- my-agent
+run0 baluarte box jobs                  # works, done, tries again soon, or gave up
+journalctl -u baluarte-job@dev:fix-tests
+```
+
+A job works in the same cell and folder. If the machine restarts, it starts again, so the command has to go on from what
+is in the folder. If it fails, it starts again after 5 seconds, later after up to 10 minutes, and gives up after 5
+failures or as many as `--tries` says. A restart of the machine is no failure. Its home is empty at every start: for an
+agent that keeps its session there, use `-- sh -c 'HOME=$PWD/.home exec my-agent --continue'`. Nobody but root sees what
+a job was told. `job dev fix-tests --off` ends and forgets it.
 
 Distrobox and Toolbx give a program everything that you have, and a container gives it everything in the container.
 Here one install of the tools serves many agents, and none of them can change the tools for the next.
@@ -106,12 +168,12 @@ file of a system works too: `create NAME --from URL --sha256 SUM`.
 
 ## What does not work yet
 
-- Images that need a password, and files like `compose.yaml` that start several at once.
+- Files like `compose.yaml`, which describe several boxes at once.
 - Programs with windows, sound and the graphics card: a box has none of these.
 - Containers in a box, and the sandbox of Chrome, Flatpak and Bazel: they make user namespaces, which a box refuses.
 - `sudo`, `su` and `ping` as a user inside: no program in a box gets more rights than who started it. You are root
   there already. systemd as the init of a box does not run either.
 - IPv6 from a box, and to one of its ports.
 - Boxes have the addresses 10.213.0.0/16. If your network has them too, a box does not reach that part of it.
-- A box is as old as the list of sources until you update it from inside, and nothing updates it by itself.
+- Nothing updates a box of a distribution by itself: `apt upgrade` or its like from inside.
 - This machine and all its boxes have one kernel. A flaw in it is a way out of a box, as with every container.

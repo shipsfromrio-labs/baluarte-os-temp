@@ -49,6 +49,22 @@ boot_disk() {
   [ -n "$disk" ] && echo "$disk"
 }
 
+# Why disk $1 cannot be written over by something that needs $2 bytes. Says nothing when it can. $started is what
+# boot_disk said.
+unfit() {
+  case $1 in loop* | ram* | zram* | dm-* | md* | sr* | fd* | nbd*) echo "not a disk"; return ;; esac
+  [ -d "/sys/block/$1" ] || { echo "not a disk"; return; }
+  if [ "$1" = "$started" ]; then echo "this system started from it"
+  elif [ "$1" = "$(root_disk)" ]; then echo "this system is read from it"
+  elif [ "$(< "/sys/block/$1/ro")" = 1 ]; then echo "it cannot be written"
+  # The size is in pieces of 512 bytes.
+  elif [ "$(< "/sys/block/$1/size")" -lt $(($2 / 512)) ]; then echo "smaller than $(($2 / 1000000000)) GB"
+  elif lsblk --noheadings --output MOUNTPOINTS "/dev/$1" | grep -q '[^[:space:]]' ||
+    compgen -G "/sys/block/$1/holders/*" > /dev/null || compgen -G "/sys/block/$1/$1*/holders/*" > /dev/null; then
+    echo "in use"
+  fi
+}
+
 # The partition of state on disk $1. Fails when there is none.
 state_on() {
   local part

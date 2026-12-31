@@ -1,0 +1,13 @@
+[Unit]
+Description=Copy the files of this machine to the disk for copies, if it is plugged in
+# A copy that fails is no reason to go back to the version before.
+After=boot-complete.target
+ConditionPathExists=/var/lib/baluarte/backup/key
+
+[Service]
+# And no reason for the boot to wait: the first copy can take hours.
+Type=exec
+ExecStart=/usr/lib/baluarte/commands/backup now --if-there
+# Only what nobody else wants.
+CPUWeight=idle
+IOSchedulingClass=idle

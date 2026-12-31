@@ -1,0 +1,286 @@
+#!/usr/bin/bash
+# Copy all that is yours to another disk, encrypted, and bring it back
+#
+#   prepare DISK [--erase DISK]     makes DISK one for copies. Everything on it will be gone
+#   now                             copies /home, /etc, the boxes and the rest of /var
+#   list                            the copies on the disk that is plugged in
+#   open                            shows them as folders in /run/baluarte/backup, only to read
+#   close                           before you unplug it again
+#   restore COPY                    this machine becomes what it was then, from the next start on
+#   forget                          after a restore: deletes what was here before
+#
+# On another machine, list, open and restore ask for the key that `prepare` showed. --key FILE has it in a file.
+#
+# A copy is a snapshot of btrfs, so it is of one moment while programs go on writing. Only what changed since the last
+# one goes to the disk, and each copy there is complete: docs/machine/backup.md.
+set -euo pipefail
+. /usr/lib/baluarte/disks
+# The functions of `disks` that make a partition and find it by its name now do so for this one.
+label=baluarte-copies
+mine=/var/lib/baluarte/backup
+snapshots=$mine/snapshots
+key=$mine/key
+place=/run/baluarte/backup
+work=/run/baluarte/prepare
+top=/run/baluarte/top
+attached=
+
+die() {
+  echo "$*" >&2
+  exit 1
+}
+
+need_state() {
+  [ "$(findmnt --noheadings --output FSTYPE /var)" = btrfs ] || die "This machine keeps its files in memory."
+}
+
+# The partition for copies that is plugged in.
+copies() { partitions PARTNAME "$label" | head -n 1; }
+
+# What this machine is called on the disk. The name helps people, and the number tells two of the same name apart.
+own_name() { echo "$(uname -n | tr -c 'a-zA-Z0-9\n' -)-$(head -c 8 /etc/machine-id)"; }
+
+now_utc() { date --utc +%Y-%m-%dT%H%M%SZ; }
+
+release() {
+  ! mountpoint --quiet $place || umount $place
+  [ ! -e /dev/mapper/copies ] || SYSTEMD_LOG_LEVEL=warning systemd-cryptsetup detach copies
+}
+
+# Opens the disk for copies at $place. $1 is ro or rw. Nothing on it counts as a program or a device: a copy holds the
+# files of every user and every box.
+attach() {
+  # A key that does not fit fails at once, instead of a question that perhaps nobody sees.
+  local part file=$key options=headless=yes
+  part=$(copies)
+  [ -n "$part" ] || die "No disk for copies is plugged in. To make one: baluarte backup prepare"
+  release
+  attached=yes
+  if [ -n "$given" ]; then
+    # Without the end of the line, which is no part of the key.
+    file=$place.key
+    (umask 077 && printf %s "$(< "$given")" > "$file")
+  elif [ ! -s "$file" ]; then
+    file=- options=timeout=5min,tries=3
+  fi
+  SYSTEMD_LOG_LEVEL=warning systemd-cryptsetup attach copies "/dev/$part" "$file" "$options" ||
+    die "This key does not open the disk. The one that \`baluarte backup prepare\` showed does: --key FILE"
+  mkdir -p -m 700 $place
+  mount -t btrfs -o "$1,nodev,nosuid,noexec,noatime,compress=zstd:3" /dev/mapper/copies $place
+}
+
+# Whether a copy came over completely. btrfs makes it read-only at the very end.
+whole() { [ "$(btrfs property get -t subvol "$1" ro 2> /dev/null)" = ro=true ]; }
+
+drop() { btrfs subvolume delete "$1" > /dev/null; }
+
+do_prepare() {
+  local path part='' disk erase='' why shown started
+  [ $# -ge 1 ] || die "Which disk? See lsblk, and then: baluarte backup prepare DISK"
+  need_state
+  started=$(boot_disk)
+  disk=$(realpath "/dev/${1#/dev/}")
+  disk=${disk##*/}
+  why=$(unfit "$disk" 1000000000)
+  [ -z "$why" ] || die "$disk: $why"
+  if [ "${2:-}" = --erase ]; then
+    erase=${3#/dev/}
+  else
+    printf 'Everything on this disk will be gone:\n\n'
+    lsblk --output NAME,SIZE,FSTYPE,LABEL,PARTTYPENAME "/dev/$disk"
+    echo
+    read -rp "Type $disk to erase it: " erase
+  fi
+  [ "$erase" = "$disk" ] || die "That is not $disk. Nothing was changed."
+
+  if [ ! -s $key ]; then
+    (umask 077 && head -c 64 /dev/urandom > $key.new)
+    sync $key.new
+    mv $key.new $key
+  fi
+  rm -rf $work
+  mkdir -p -m 700 $work/{definitions,empty}
+  state_image $work/image $work/empty
+  state_definition "$(systemd-id128 --uuid new)" key-file $work/image > $work/definitions/copies.conf
+  for path in "$blocks/$disk/$disk"*; do
+    [ ! -e "$path" ] || wipefs --quiet --all "/dev/${path##*/}"
+  done
+  wipefs --quiet --all "/dev/$disk"
+  systemd-repart --definitions=$work/definitions --key-file=$key --seed=random --empty=force --dry-run=no \
+    "/dev/$disk" > $work/log 2>&1 || { cat $work/log >&2; die "$disk could not be prepared."; }
+  # The kernel knows where the partition lies, and learns what it is called only when it reads the table itself. It does
+  # not while udev still looks at the disk.
+  for _ in {1..20}; do
+    udevadm settle --timeout=20
+    ! blockdev --rereadpt "/dev/$disk" 2> $work/log || break
+    sleep 0.5
+  done
+  udevadm settle --timeout=20
+  for path in $(partitions PARTNAME "$label"); do
+    [ "$(disk_of "$path")" != "$disk" ] || part=$path
+  done
+  [ -n "$part" ] || die "$disk could not be prepared: its partition did not come."
+  shown=$(systemd-cryptenroll --unlock-key-file=$key --recovery-key "/dev/$part" 2> $work/log) ||
+    { cat $work/log >&2; die "$disk has no key for other machines. Prepare it again."; }
+  echo "This key opens the copies on any other machine. Nobody will show it again. Write it down, and not only here:"
+  printf '\nrecovery-key=%s\n\n' "$shown"
+  do_now
+}
+
+# Deletes the snapshots here that are not the last one on some disk. The others say what changed since then. A disk that
+# did not come back for three months gets everything again.
+tidy() {
+  local path
+  find $mine/disks -type f -mtime +90 -delete
+  for path in $snapshots/*; do
+    [ ! -e "$path" ] || grep -qrx "${path##*/}" $mine/disks || drop "$path"
+  done
+}
+
+# Of the copies in folder $1 all of the last month stay, and before that the first one of each month.
+thin() {
+  local path name month='' limit
+  limit=$(date --utc --date='31 days ago' +%F)
+  for path in "$1"/*; do
+    name=${path##*/}
+    [[ $name < $limit ]] || break
+    [ "${name:0:7}" != "$month" ] || drop "$path"
+    month=${name:0:7}
+  done
+}
+
+do_now() {
+  local theirs stamp path parent disk other
+  local -a kept
+  need_state
+  if [ "${1:-}" = --if-there ]; then
+    [ -n "$(copies)" ] && ! mountpoint --quiet $place || return 0
+    # The disk that somebody has just prepared has a copy already.
+    [ ! -e $mine/last ] || [ $(($(date +%s) - $(stat -c %Y $mine/last))) -gt 3600 ] || return 0
+  fi
+  [ -s $key ] || die "This machine has no disk for copies yet: baluarte backup prepare"
+  attach rw
+  btrfs filesystem resize max $place > /dev/null
+  disk=$(findmnt --noheadings --output UUID $place)
+  theirs=$place/$(own_name)
+  stamp=$(now_utc)
+  mkdir -p "$theirs" $snapshots $mine/disks
+  for path in "$theirs"/*; do
+    # What a power cut or a pulled cable left.
+    [ ! -e "$path" ] || whole "$path" || drop "$path"
+  done
+  parent=$(cat "$mine/disks/$disk" 2> /dev/null) || parent=
+  [ -z "$parent" ] || { whole "$snapshots/$parent" && whole "$theirs/$parent"; } || parent=
+  other=$(btrfs subvolume list -o /var | sed 's/^.* path //' |
+    grep -v -e 'lib/baluarte/backup/snapshots/' -e '^restored-[^/]*$') || other=
+  [ -z "$other" ] || printf 'Not in the copy, because it is a subvolume of its own: %s\n' "$other" >&2
+
+  btrfs subvolume snapshot -r /var "$snapshots/$stamp" > /dev/null
+  until btrfs send --quiet ${parent:+-p "$snapshots/$parent"} "$snapshots/$stamp" | btrfs receive --quiet "$theirs"; do
+    [ ! -e "$theirs/$stamp" ] || drop "$theirs/$stamp"
+    kept=("$theirs"/*)
+    if [ "$(df --output=avail -B1M $place | tail -n 1)" -gt 256 ] || [ ${#kept[@]} -lt 2 ]; then
+      drop "$snapshots/$stamp"
+      die "The copy did not work. Those before it are as they were."
+    fi
+    echo "The disk is full, so its oldest copy goes: ${kept[0]##*/}"
+    drop "${kept[0]}"
+    btrfs subvolume sync $place > /dev/null
+  done
+  whole "$theirs/$stamp" || die "The copy is not complete."
+  sync --file-system $place
+  echo "$stamp" > "$mine/disks/$disk"
+  thin "$theirs"
+  release
+  tidy
+  echo "$stamp" > $mine/last
+  echo "Copied, as $(own_name)/$stamp. You can unplug the disk."
+}
+
+do_list() {
+  local path
+  attach ro
+  for path in $place/*/*; do
+    [ ! -e "$path" ] || ! whole "$path" || echo "${path#"$place"/}"
+  done
+}
+
+do_open() {
+  attach ro
+  # It stays open when this program ends.
+  attached=
+  echo "The copies are in $place, for root and only to read. When you are done: baluarte backup close"
+}
+
+# Shows the whole file system of the state, of which /var is one part after a restore.
+show_top() {
+  mkdir -p $top
+  mount -t btrfs -o subvolid=5,nodev,noatime "$(findmnt --noheadings --nofsroot --output SOURCE /var)" $top
+}
+
+do_restore() {
+  local copy=${1:-} name=${1:-}
+  need_state
+  attach ro
+  name=${copy##*/}
+  [[ $copy == */* && $copy != *..* ]] && whole "$place/$copy" || die "There is no copy \"$copy\": baluarte backup list"
+  show_top
+  mkdir -p -m 700 $top/arriving
+  [ ! -e "$top/arriving/$name" ] || drop "$top/arriving/$name"
+  btrfs send --quiet "$place/$copy" | btrfs receive --quiet $top/arriving
+  whole "$top/arriving/$name" || die "The copy did not come over completely. Nothing was changed."
+  copy=$top/restored-$(now_utc)
+  btrfs subvolume snapshot "$top/arriving/$name" "$copy" > /dev/null
+  drop "$top/arriving/$name"
+  # What is mounted as /var when nobody says which. This is the moment that counts.
+  btrfs subvolume set-default "$copy"
+  sync --file-system $top
+  echo "From the next start on, this machine is what it was at $1. Restart it now: systemctl reboot"
+  echo "What is here now stays on the disk until: baluarte backup forget"
+}
+
+do_forget() {
+  local now path
+  need_state
+  now=$(findmnt --noheadings --output FSROOT /var)
+  now=${now#/}
+  [[ $now == restored-* ]] || die "This machine was not restored, so there is nothing from before."
+  show_top
+  [ "$(btrfs subvolume get-default $top | sed 's/^.* path //')" = "$now" ] || die "Restart first: a restore waits for it."
+  for path in $top/lib/baluarte/backup/snapshots/* $top/restored-*/lib/baluarte/backup/snapshots/*; do
+    [ ! -e "$path" ] || [[ $path == "$top/$now/"* ]] || drop "$path"
+  done
+  find $top -mindepth 1 -maxdepth 1 ! -name "$now" -exec rm -rf {} +
+  echo "What was here before the restore is gone."
+}
+
+leave() {
+  local code=$?
+  ! mountpoint --quiet $top || umount $top
+  [ -z "$attached" ] || release || code=1
+  rm -rf $work $place.key
+  exit $code
+}
+
+verb=${1:-} given='' arguments=()
+[ $# -eq 0 ] || shift
+while [ $# -gt 0 ]; do
+  case $1 in
+    --key) [ -s "${2:-}" ] || die "--key needs a file with the key"; given=$2; shift ;;
+    *) arguments+=("$1") ;;
+  esac
+  shift
+done
+case $verb in
+  prepare | now | list | open | close | restore | forget) ;;
+  *) echo "Usage: baluarte backup <what>"; sed -n 's/^#   \(.*\)/  \1/p' "$0"; [ -z "$verb" ] || exit 2; exit 0 ;;
+esac
+[ "$(id -u)" = 0 ] || die "Only root can do this."
+mkdir -p /run/baluarte $mine
+chmod 700 $mine
+# One at a time: a disk that is plugged in starts a copy by itself.
+exec 9> /run/baluarte/backup.lock
+flock 9
+trap leave EXIT
+[ "$verb" != close ] || { release; exit 0; }
+"do_$verb" "${arguments[@]}"

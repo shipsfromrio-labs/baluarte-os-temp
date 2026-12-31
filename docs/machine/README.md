@@ -10,7 +10,11 @@ A Linux system for a computer, a virtual machine or a cloud, on which people and
 | put it on a disk of the computer | `baluarte install` | [disk.md](disk.md) |
 | get in, and become administrator | `ssh`, `run0` | [login.md](login.md) |
 | bring programs of Debian, Ubuntu, Fedora, Arch, Alpine or Docker Hub | `baluarte box` | [programs.md](programs.md) |
+| keep copies of your files on another disk | `baluarte backup` | [backup.md](backup.md) |
+| run a service from an image, with its database | `baluarte box service`, `reach`, `publish` | [programs.md](programs.md) |
 | let an agent work with those programs and nothing else of yours | `baluarte box agent` | [programs.md](programs.md) |
+| let it go on by itself, also after a restart | `baluarte box job` | [programs.md](programs.md) |
+| give a box a newer system, and keep its data | `baluarte box renew` | [programs.md](programs.md) |
 | get the next version, or go back to the one before | `baluarte update`, `baluarte rollback` | [release.md](release.md) |
 | see how the machine is, and what ran on it | `baluarte status`, `baluarte history` | [watch.md](watch.md) |
 

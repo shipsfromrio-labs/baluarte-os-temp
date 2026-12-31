@@ -4,6 +4,7 @@
 system from its own programs, and this script serves it back to it as a stranger would.
 """
 
+import base64
 import hashlib
 import io
 import json
@@ -17,12 +18,15 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from machine import Machine  # noqa: E402
 
 GIB = 1 << 30
 SECRET = "the-text-that-no-box-may-read"
+# With what a file of settings would read as something else.
+USER, PASSWORD = "ana", r"""made-up-for-this-"test\n d#$x'"""
 HELLO = b"#!/bin/sh\necho hello from $(id -u)\n"
 FILES = {"/hello": HELLO}
 WRONG = []
@@ -30,7 +34,7 @@ WRONG = []
 PACK = r"""set -e
 mkdir -p /run/seed/{etc,root,tmp,var,usr/bin,usr/lib,usr/local/bin}
 cd /run/seed
-programs=$(command -v bash cat chmod curl head id ls mknod mount rm sleep stat systemd-socket-activate touch tr \
+programs=$(command -v bash cat chmod curl head id ls mkdir mknod mount rm sleep stat systemd-socket-activate touch tr \
   uname unshare)
 cp $programs usr/bin
 for library in $(ldd $programs | grep -o '/[^ ]*[.]so[^ ]*' | sort -u); do cp -L $library usr/lib; done
@@ -52,9 +56,30 @@ class Server(BaseHTTPRequestHandler):
         self.send_response(201)
         self.end_headers()
 
+    # How it asks who somebody is, where it does.
+    kind = "Bearer"
+
     def do_GET(self):
-        content = FILES.get(self.path)
-        self.send_response(200 if content else 404)
+        path, _, question = self.path.partition("?")
+        content, given = FILES.get(path), self.headers["Authorization"]
+        own = "Basic " + base64.b64encode(f"{USER}:{PASSWORD}".encode()).decode()
+        if path == "/token":
+            # Whoever has a login gets a token that is good for one image.
+            scope = parse_qs(question).get("scope", ["none"])[0]
+            content = json.dumps({"token": f"for-{scope}"}).encode() if given == own else None
+            return self.answer(200 if content else 401, content)
+        if path == "/v2/" or path.startswith("/v2/test/secret/"):
+            scope = "none" if path == "/v2/" else "repository:test/secret:pull"
+            if given != {"Basic": own, "Bearer": f"Bearer for-{scope}"}[Server.kind]:
+                realm = "http://localhost:5000/token" if Server.kind == "Bearer" else "here"
+                return self.answer(401, None, f'{Server.kind} realm="{realm}",service="here"')
+            content = content or (b"{}" if path == "/v2/" else None)
+        self.answer(200 if content else 404, content)
+
+    def answer(self, code, content, asks=None):
+        self.send_response(code)
+        if asks:
+            self.send_header("WWW-Authenticate", asks)
         self.end_headers()
         self.wfile.write(content or b"")
 
@@ -189,6 +214,36 @@ def agent(machine):
         expect(what, code not in (0, 125) and "here" in output and SECRET not in output, (code, output))
 
 
+def jobs(machine):
+    """An agent that works by itself. The one that is still at it shows after the restart, in `stays`."""
+    place = "cd /home/ana/code && baluarte box job den"
+
+    def wait(what, text, seconds=60):
+        end = time.monotonic() + seconds
+        while text not in (listed := machine.check("baluarte box jobs")) and time.monotonic() < end:
+            time.sleep(0.5)
+        said = "" if text in listed else machine.run("journalctl -b -u 'baluarte-job@*' --no-pager | tail -n 40")[1]
+        expect(what, text in listed, f"{listed}\n{said}")
+
+    machine.check(f"{place} good -- /bin/sh -c 'echo $((6 * 8)) > second'")
+    wait("a job that ends well is done", "done")
+    made = machine.check("cat /home/ana/code/second; stat -c %u /home/ana/code/second").split()
+    expect("and wrote in the folder as its owner", made == ["48", "1000"], made)
+    machine.check(f"{place} bad --tries 2 -- /bin/sh -c 'echo x >> tries; exit 4'")
+    wait("one that fails gives up in the end", "gave up")
+    expect("after as many tries as it had", (made := machine.check("cat /home/ana/code/tries")) == "x\nx", made)
+    code, output = machine.run("cd /etc && baluarte box job den wrong -- hello")
+    expect("no job works in a folder of root", code == 1, output)
+    machine.check("baluarte box job den good --off && baluarte box job den bad --off")
+    script = "echo started >> /home/ana/code/starts; exec sleep 6543"
+    machine.check(f"{place} long -- /bin/sh -c {shlex.quote(script.replace('/home/ana/code/', ''))}")
+    wait("a long one works", "works")
+    code, output = machine.run(f"{place} long -- hello")
+    expect("and is not started twice", code == 1 and "works already" in output, output)
+    left = machine.check("baluarte box run den -- /bin/sh -c 'cat /run/box/* 2> /dev/null; ls /run/box'")
+    expect("the box does not see what it was told", "6543" not in left, left)
+
+
 def people(machine):
     """Members of the group wheel use a box, and only root makes one."""
     wheel = machine.check("getent group wheel | cut -d: -f3")
@@ -261,6 +316,13 @@ def stays(machine):
     expect("its service runs again, and nobody asked", runs and "on, a service" in listed, f"{listed}\n{said}")
     code, output = inside(machine, "hello")
     expect("the program is still there", (code, output) == (0, "hello from 0"), (code, output))
+    end = time.monotonic() + 20
+    while not (runs := process(machine, "sleep 6543")) and time.monotonic() < end:
+        time.sleep(0.5)
+    listed, starts = machine.check("baluarte box jobs"), machine.check("cat /home/ana/code/starts").split()
+    right = runs and "works" in listed and "failed 0 of 5" in listed and starts == ["started"] * 2
+    said = "" if right else machine.run("journalctl -u 'baluarte-job@*' --no-pager | tail -n 40")[1]
+    expect("the job goes on, and the restart was no failure", right, f"{listed}\n{starts}\n{said}")
 
 
 def pack(files):
@@ -277,7 +339,7 @@ def pack(files):
     return layer.getvalue()
 
 
-def publish():
+def publish(new=b"new", more=None):
     """An image as a registry has it: the small system, and two layers that add to it, hide some of it and try to write
     outside. Returns where the last layer is."""
 
@@ -289,10 +351,12 @@ def publish():
     first = {
         "etc/passwd": b"root:x:0:0::/root:/bin/sh\nweb:x:101:102::/var/web:/bin/false\n",
         "start": b'#!/bin/sh\necho "it runs as $(id -u) for $WHO with $* at $HOME" > /dev/stdout\nexec sleep 8765\n',
-        "usr/bin/.wh.uname": b"", "usr/local/.wh..wh..opq": b"", "usr/local/new": b"new", "out": "/etc",
+        "usr/bin/.wh.uname": b"", "usr/local/.wh..wh..opq": b"", "usr/local/new": new, "out": "/etc",
+        "data/first": new, **(more or {}),
     }  # fmt: skip
     layers = [put("blobs", content) for content in (FILES["/seed"], pack(first), pack({"out/hostile": b"hostile"}))]
     config = {"User": "web", "Env": ["WHO=somebody"], "Entrypoint": ["/start"], "Cmd": ["two words"]}
+    config["Volumes"] = {"/data": {}, "/var/not there": {}}
     config = put("blobs", json.dumps({"config": config}).encode())
     ours = put("manifests", json.dumps({"config": config, "layers": layers}).encode())
     other = {"digest": "sha256:" + "0" * 64, "platform": {"os": "linux", "architecture": "arm64"}}
@@ -322,19 +386,162 @@ def images(machine):
     expect("its layers hide and add", output == "/out:\nhostile\n\n/usr/local:\nnew\nsomebody hostile", output)
     expect("and write nothing outside", machine.run("ls /etc/hostile")[0] != 0)
     machine.check("baluarte box service web")
-    end = time.monotonic() + 20
-    while not (runs := process(machine, "sleep 8765")) and time.monotonic() < end:
-        time.sleep(0.5)
+    runs = runs_again(machine)
     said = machine.check("journalctl -b -u baluarte-box@web --no-pager --output=cat")
     right = "it runs as 101 for somebody with two words at /var/web" in said
     expect("its own program runs as the user it names", runs and right, said)
+
+
+def private(machine):
+    """An image that is not for everybody. Registries ask for the login itself, or give a token for it."""
+    for path in [path for path in FILES if path.startswith("/v2/test/web/")]:
+        FILES[path.replace("/web/", "/secret/")] = FILES[path]
+    create = "baluarte box create own --from localhost:5000/test/secret:1"
+    code, output = machine.run(create)
+    expect("without a login there is no box, and it says how", code == 1 and "box login localhost" in output, output)
+
+    def login(password):
+        return machine.run(f"printf '%s\\n' {USER} {shlex.quote(password)} | baluarte box login localhost:5000")
+
+    kept = "/var/lib/baluarte/registry"
+    for Server.kind in ("Bearer", "Basic"):
+        code, output = login(PASSWORD + "x")
+        left = machine.check(f"ls -A {kept} 2> /dev/null; true")
+        right = code == 1 and "did not take" in output and not left
+        expect(f"{Server.kind}: a wrong password is refused, and not kept", right, f"{output} {left}")
+        code, output = login(PASSWORD)
+        expect(f"{Server.kind}: the right one is taken", code == 0, output)
+        found = machine.check(f"stat -c %a:%u {kept} {kept}/*; baluarte box login; ls -A /run/baluarte")
+        expect("only root can read it", found.split()[:3] == ["700:0", "600:0", "localhost:5000"], found)
+        expect("and it is nowhere else", "login-" not in found, found)
+        code, output = machine.run(create)
+        expect(f"{Server.kind}: the box is made", code == 0, output)
+        code, output = machine.run("baluarte box renew own")
+        expect(f"{Server.kind}: and it can be renewed", code == 0 and "newest" in output, output)
+        machine.check("baluarte box logout localhost:5000")
+        code, output = machine.run("baluarte box renew own")
+        expect("after the logout that ends", code == 1 and "box login" in output, output)
+        machine.check("baluarte box remove own --yes")
+    code, output = machine.run("printf 'a\\nb\\n' | baluarte box login ../a.b")
+    expect("a name that is a way to another folder is refused", code == 1 and "not the name" in output, output)
+
+
+def together(machine):
+    """A box gets a password in a variable, and reaches one port of another box by its name."""
+    secret = "a pass=word, with 'much' in it"
+    machine.check(f"baluarte box set web WHO=else && echo {shlex.quote(secret)} | baluarte box set web WORD")
+    machine.check("baluarte box set web GONE=1 && baluarte box set web GONE --off && baluarte box stop web")
+    code, output = web(machine, 'echo "$WHO $WORD $GONE."; stat -c %a:%u /run/box/variables')
+    expect("the box has its variables, and only its root", output == f"else {secret} .\n600:0", (code, output))
+    end = time.monotonic() + 20
+    while time.monotonic() < end and "runs as 101 for else" not in (
+        said := machine.check("journalctl -b -u baluarte-box@web --no-pager --output=cat")
+    ):
+        machine.run("systemctl start baluarte-box@web; sleep 0.5")
+    expect("its service has them too", "runs as 101 for else" in said, said)
+    code, output = machine.run("setpriv --reuid=1000 --clear-groups cat /var/lib/baluarte/box/web/variables")
+    expect("nobody else reads them", code != 0 and "word" not in output, output)
+    listed = machine.check("baluarte box list")
+    right = "sets WHO WORD" in listed and "pass" not in listed and "No such" not in listed
+    expect("the list has only their names", right, listed)
+
+    serve = "systemd-socket-activate --accept --inetd --listen=80 --listen=81 /bin/sh -c 'echo the box'"
+    machine.check(f"baluarte box service den -- {serve}")
+    number = machine.check("cat /var/lib/baluarte/box/den/number")
+
+    def reached(address):
+        for _ in range(8):
+            code, output = web(machine, f"exec 3<> /dev/tcp/{address} && cat <&3")
+            if code == 0:
+                return output
+            time.sleep(0.5)
+        return "nothing"
+
+    expect("a box does not reach another", (said := reached(f"10.213.{number}.2/80")) == "nothing", said)
+    code, output = machine.run("baluarte box reach web nobody:80; baluarte box reach web web:80")
+    expect("nor one that is not there, nor itself", code == 1 and "no box nobody" in output, output)
+    machine.check("baluarte box reach web den:80 && baluarte box stop web")
+    detail = "nft list set inet baluarte reach; cat /run/systemd/nspawn/web.nspawn"
+    expect("then it does, by name", (said := reached("den/80")) == "the box", f"{said} {machine.run(detail)[1]}")
+    expect("and only there", (said := reached("den/81")) == "nothing", said)
+    machine.check("systemctl reload firewall")
+    expect("also when the firewall loads again", (said := reached("den/80")) == "the box", said)
+    listed = machine.check("baluarte box list")
+    expect("the list says so", "reaches den:80/tcp" in listed, listed)
+    machine.check("baluarte box reach web den:80 --off")
+    expect("and not after the end of that", (said := reached(f"10.213.{number}.2/80")) == "nothing", said)
+    machine.check("baluarte box service den --off")
+
+
+def web(machine, script):
+    return machine.run(f"baluarte box run web -- /bin/sh -c {shlex.quote(script)}")
+
+
+def runs_again(machine):
+    end = time.monotonic() + 20
+    while not (runs := process(machine, "sleep 8765")) and time.monotonic() < end:
+        time.sleep(0.5)
+    return runs
+
+
+def renewed(machine):
+    """The box of an image gets the next system, and what it keeps is as before."""
+    found = web(machine, "ls -d '/var/not there' && cat /data/first")[1]
+    expect("the folders that the image keeps are there", found == "/var/not there\nnew", found)
+    script = "mkdir -p /srv/mine; echo note > /srv/mine/note; echo more > /data/more; chmod 600 /data/more; touch /lost"
+    expect("the box writes", (result := web(machine, script))[0] == 0, result)
+    for wrong in ("/srv/nothing", "srv/mine", "/srv/../etc", "/bin"):
+        code, output = machine.run(f"baluarte box keep web {wrong}")
+        expect(f"it cannot keep {wrong}", code == 1, output)
+    machine.check("baluarte box keep web /srv/mine")
+    before = process(machine, "sleep 8765")
+    code, output = machine.run("baluarte box renew web")
+    same = before and process(machine, "sleep 8765") == before
+    expect("without a newer image nothing happens", code == 0 and "newest" in output and same, output)
+
+    # Where the box keeps a folder, this one has a link to the files of the machine.
+    publish(b"hostile", {"srv": "/etc"})
+    code, output = machine.run("baluarte box renew web")
+    found = web(machine, "cat /usr/local/new /srv/mine/note /data/more; ls /lost")[1]
+    right = code == 1 and "stays as it was" in output and found == "newnote\nmore\n/lost"
+    expect("a system that leads out of the box is refused, and the box stays", right, f"{output} {found}")
+    left = machine.check("ls -A /etc/mine /var/lib/machines 2> /dev/null; true")
+    expect("nothing of it stays, here or in /etc", ".new" not in left and "note" not in left, left)
+
+    # One whose program ends with an error. The box goes back, and what the box keeps too.
+    publish(b"broken", {"start": b"#!/bin/sh\nexit 3\n"})
+    code, output = machine.run("baluarte box renew web")
+    found = web(machine, "cat /usr/local/new /srv/mine/note /data/more; ls /lost")[1]
+    right = code == 1 and "did not hold" in output and found == "newnote\nmore\n/lost"
+    expect("a system whose service fails goes back by itself", right, f"{output} {found}")
+    expect("and the old service runs", runs_again(machine))
+    machine.check("baluarte box auto web")
+    machine.check("systemctl start baluarte-box-renew.service")
+    listed = machine.check("baluarte box list")
+    right = "renews itself, went back from a newer one" in listed
+    expect("by itself it does not try that one again", right and web(machine, "ls /lost")[0] == 0, listed)
+    expect("it looks every day", machine.run("systemctl is-active baluarte-box-renew.timer")[0] == 0)
+
+    before = runs_again(machine)
+    publish(b"newer")
+    machine.check("systemctl start baluarte-box-renew.service")
+    output = machine.check("journalctl -b -u baluarte-box-renew --no-pager --output=cat")
+    expect("the newer one comes", "is new, with what it keeps: /data /srv/mine /var/not there" in output, output)
+    found = web(machine, "cat /usr/local/new /data/first /srv/mine/note /data/more; stat -c %a /data/more")[1]
+    expect("the system is new, and what it keeps is as before", found == "newernewnote\nmore\n600", found)
+    expect("the rest is gone", web(machine, "ls /lost")[0] != 0)
+    runs = runs_again(machine)
+    expect("its service runs again, as another process", runs and runs != before, runs)
+    expect("nothing is left of the one that failed", "went back" not in machine.check("baluarte box list"))
     machine.check("baluarte box remove web --yes && systemctl stop registry.socket registry.service")
 
 
 def goes(machine):
     machine.check("baluarte box remove den --yes")
-    left = machine.check("ls -A /var/lib/machines /var/lib/baluarte/box; baluarte box list; ls /run/systemd/nspawn")
+    left = machine.check("ls -A /var/lib/machines /var/lib/baluarte/{box,job}; baluarte box list; "
+                         "ls /run/systemd/nspawn")  # fmt: skip
     expect("nothing of a removed box stays", "den" not in left, left)
+    expect("and its job ended", not (runs := process(machine, "sleep 6543")), runs)
     failed = machine.check("systemctl --failed --no-legend --plain")
     expect("nothing failed", not failed, failed)
 
@@ -358,7 +565,21 @@ with tempfile.TemporaryDirectory() as folder:
         seed = machine.check(PACK.replace("URL", address)).split()[0]
         print(f"a system of {len(FILES['/seed']) >> 10} KiB", flush=True)
         comes(machine, address, seed)
-        for step in (holds, shares, agent, people, limits, images, ports, stays, goes):
+        for step in (
+            holds,
+            shares,
+            agent,
+            jobs,
+            people,
+            limits,
+            images,
+            private,
+            together,
+            renewed,
+            ports,
+            stays,
+            goes,
+        ):
             print(step.__name__, flush=True)
             step(machine)
 print(f"{len(WRONG)} wrong", *WRONG, sep="\n")
