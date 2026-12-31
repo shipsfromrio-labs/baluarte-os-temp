@@ -129,8 +129,11 @@ fn keyboard(name: &str) -> io::Result<()> {
     let others: String =
         old.lines().filter(|line| !line.starts_with("KEYMAP=")).map(|line| format!("{line}\n")).collect();
     replace(KEYBOARD, &format!("{others}KEYMAP={name}\n"), 0o644)?;
-    // It does nothing on a machine without a screen.
-    run("systemctl", &["restart", "systemd-vconsole-setup.service"], None)
+    // It does nothing on a machine without a screen. A keyboard that does not load must not cost the user of the machine.
+    if let Err(error) = run("systemctl", &["restart", "systemd-vconsole-setup.service"], None) {
+        eprintln!("setup: the keyboard {name} counts from the next start on: {error}");
+    }
+    Ok(())
 }
 
 /// What to say to somebody who typed `name`, which is no keyboard: those that have it in their name.
