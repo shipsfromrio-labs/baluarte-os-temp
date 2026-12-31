@@ -366,7 +366,7 @@ holds() {
 }
 
 do_renew() {
-  local name=${1-} from sum='' known='' file
+  local name=${1-} from sum='' known='' file kept
   lock
   check_box "$name"
   shift
@@ -408,7 +408,8 @@ do_renew() {
 The old one is back, with its files as they were"
   fi
   rm -f "$state/$name/refused"
-  echo "Box $name is new, with what it keeps: $(paste -sd ' ' "$state/$name/kept")"
+  kept=$(paste -sd ' ' "$state/$name/kept")
+  echo "Box $name is new, with what it keeps: ${kept:-nothing}"
 }
 
 do_auto() {
@@ -530,7 +531,7 @@ do_list() {
     reach=$(sed -E 's/^(.*):(.*):(.*)/\1:\3\/\2/' "$folder/reach" 2> /dev/null | paste -sd ' ') || true
     [ -z "$reach" ] || more+=", reaches $reach"
     # Their names. The values can be secret, and only root could read them here.
-    variables=$(tr '\n\0' ' \n' < "$folder/variables" 2> /dev/null | cut -d = -f 1 | paste -sd ' ') || true
+    variables=$(cat "$folder/variables" 2> /dev/null | tr '\n\0' ' \n' | cut -d = -f 1 | paste -sd ' ') || true
     [ -z "$variables" ] || more+=", sets $variables"
     shares=$(paste -sd ' ' "$folder/shares")
     ports=$(sed -E 's/^(...):(.*):(.*)/\2:\3\/\1/' "$folder/ports" 2> /dev/null | paste -sd ' ') || true
