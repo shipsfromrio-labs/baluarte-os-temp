@@ -1,0 +1,20 @@
+# A job of an agent: `baluarte box job` writes down what it is, and starts it. It is there again after a restart of the
+# machine, until it ends well or has failed too often.
+[Unit]
+Description=Job %i
+# A job is not part of the trial of an update, and the boot does not wait for it.
+After=boot-complete.target network.target
+RequiresMountsFor=/var/lib/machines /var/lib/baluarte
+CollectMode=inactive-or-failed
+# It counts its failures itself, so that a restart of the machine does not make it forget them.
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/baluarte/commands/box work %i
+Restart=on-failure
+RestartSec=5
+RestartSteps=5
+RestartMaxDelaySec=10min
+KillMode=mixed
+Slice=machine.slice

@@ -189,6 +189,36 @@ def agent(machine):
         expect(what, code not in (0, 125) and "here" in output and SECRET not in output, (code, output))
 
 
+def jobs(machine):
+    """An agent that works by itself. The one that is still at it shows after the restart, in `stays`."""
+    place = "cd /home/ana/code && baluarte box job den"
+
+    def wait(what, text, seconds=60):
+        end = time.monotonic() + seconds
+        while text not in (listed := machine.check("baluarte box jobs")) and time.monotonic() < end:
+            time.sleep(0.5)
+        said = "" if text in listed else machine.run("journalctl -b -u 'baluarte-job@*' --no-pager | tail -n 40")[1]
+        expect(what, text in listed, f"{listed}\n{said}")
+
+    machine.check(f"{place} good -- /bin/sh -c 'echo $((6 * 8)) > second'")
+    wait("a job that ends well is done", "done")
+    made = machine.check("cat /home/ana/code/second; stat -c %u /home/ana/code/second").split()
+    expect("and wrote in the folder as its owner", made == ["48", "1000"], made)
+    machine.check(f"{place} bad --tries 2 -- /bin/sh -c 'echo x >> tries; exit 4'")
+    wait("one that fails gives up in the end", "gave up")
+    expect("after as many tries as it had", (made := machine.check("cat /home/ana/code/tries")) == "x\nx", made)
+    code, output = machine.run("cd /etc && baluarte box job den wrong -- hello")
+    expect("no job works in a folder of root", code == 1, output)
+    machine.check("baluarte box job den good --off && baluarte box job den bad --off")
+    script = "echo started >> /home/ana/code/starts; exec sleep 6543"
+    machine.check(f"{place} long -- /bin/sh -c {shlex.quote(script.replace('/home/ana/code/', ''))}")
+    wait("a long one works", "works")
+    code, output = machine.run(f"{place} long -- hello")
+    expect("and is not started twice", code == 1 and "works already" in output, output)
+    left = machine.check("baluarte box run den -- /bin/sh -c 'cat /run/box/* 2> /dev/null; ls /run/box'")
+    expect("the box does not see what it was told", "6543" not in left, left)
+
+
 def people(machine):
     """Members of the group wheel use a box, and only root makes one."""
     wheel = machine.check("getent group wheel | cut -d: -f3")
@@ -261,6 +291,13 @@ def stays(machine):
     expect("its service runs again, and nobody asked", runs and "on, a service" in listed, f"{listed}\n{said}")
     code, output = inside(machine, "hello")
     expect("the program is still there", (code, output) == (0, "hello from 0"), (code, output))
+    end = time.monotonic() + 20
+    while not (runs := process(machine, "sleep 6543")) and time.monotonic() < end:
+        time.sleep(0.5)
+    listed, starts = machine.check("baluarte box jobs"), machine.check("cat /home/ana/code/starts").split()
+    right = runs and "works" in listed and "failed 0 of 5" in listed and starts == ["started"] * 2
+    said = "" if right else machine.run("journalctl -u 'baluarte-job@*' --no-pager | tail -n 40")[1]
+    expect("the job goes on, and the restart was no failure", right, f"{listed}\n{starts}\n{said}")
 
 
 def pack(files):
@@ -375,8 +412,10 @@ def renewed(machine):
 
 def goes(machine):
     machine.check("baluarte box remove den --yes")
-    left = machine.check("ls -A /var/lib/machines /var/lib/baluarte/box; baluarte box list; ls /run/systemd/nspawn")
+    left = machine.check("ls -A /var/lib/machines /var/lib/baluarte/{box,job}; baluarte box list; "
+                         "ls /run/systemd/nspawn")  # fmt: skip
     expect("nothing of a removed box stays", "den" not in left, left)
+    expect("and its job ended", not (runs := process(machine, "sleep 6543")), runs)
     failed = machine.check("systemctl --failed --no-legend --plain")
     expect("nothing failed", not failed, failed)
 
@@ -400,7 +439,7 @@ with tempfile.TemporaryDirectory() as folder:
         seed = machine.check(PACK.replace("URL", address)).split()[0]
         print(f"a system of {len(FILES['/seed']) >> 10} KiB", flush=True)
         comes(machine, address, seed)
-        for step in (holds, shares, agent, people, limits, images, renewed, ports, stays, goes):
+        for step in (holds, shares, agent, jobs, people, limits, images, renewed, ports, stays, goes):
             print(step.__name__, flush=True)
             step(machine)
 print(f"{len(WRONG)} wrong", *WRONG, sep="\n")
