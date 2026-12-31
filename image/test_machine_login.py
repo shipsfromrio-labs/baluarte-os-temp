@@ -169,6 +169,8 @@ def first_console(image, folder, key, public):
             console.wait("Password: ")
             console.send(f"{GOOD}\n")
             console.wait(r"I am 0\b")
+            # Until run0 ends, what is typed goes to the program that it runs.
+            console.wait(r"~\]\$ ")
         report("and becomes root with the password, every time", True)
         code, said = run(ssh(port, "ana", key, "id -un")) if banner(port, 30) else (1, "SSH does not answer")
         report("and over SSH, without a restart", (code, said) == (0, "ana"), said)
