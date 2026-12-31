@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 from machine import Machine
+from test_machine_disk import restart
 
 # The disk to start from and the part of its path in /sys that names it, and the network card and its driver.
 COMPUTERS = [
@@ -103,6 +104,17 @@ def look(machine, folder):
     expect("AES of the processor for disks", any(name.startswith("xts-aes-") for name in aes), sorted(aes))
 
 
+def keymap(machine):
+    """The keyboard of whoever uses the machine, at each start: once in three, systemd did not hear who asked for it."""
+    machine.check("echo KEYMAP=br-abnt2 > /etc/vconsole.conf && sync")
+    for turn in range(1, 5):
+        restart(machine)
+        found = "for i in $(seq 50); do dumpkeys | grep -q -E 'ccedilla|U[+]00e7' && exit; sleep 0.1; done; exit 1"
+        code, _ = machine.run(found)
+        why = machine.run("systemctl status --no-pager systemd-vconsole-setup.service")[1] if code else "br-abnt2"
+        expect(f"the keyboard after start {turn}", code == 0, why)
+
+
 def start(image, folder, bus, path, card, driver):
     disk = Path(folder, "disk.raw")
     subprocess.run(["cp", "--sparse=always", image, disk], check=True)
@@ -119,6 +131,8 @@ def start(image, folder, bus, path, card, driver):
             look(machine, folder)
         if bus in ("nvme", "sata"):
             health(machine, bus)
+        if bus == "nvme":
+            keymap(machine)
 
 
 def others(image, folder):

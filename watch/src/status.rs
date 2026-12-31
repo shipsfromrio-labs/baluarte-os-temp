@@ -69,6 +69,8 @@ struct Flaw {
 struct Added {
     name: String,
     free_percent: Option<u32>,
+    /// Whether both disks of a mirror work. Nothing when it is one disk.
+    mirrored: Option<bool>,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -115,7 +117,8 @@ fn look() -> Status {
             .into_iter()
             .map(|name| {
                 let used = ask("df", &["--output=pcent", &format!("/var/srv/{name}")]);
-                Added { free_percent: used.and_then(|text| free(&text)), name }
+                let mirrored = mirrored(Path::new("/sys/fs/btrfs"), Path::new("/sys/class/block"), &name);
+                Added { free_percent: used.and_then(|text| free(&text)), mirrored, name }
             })
             .collect(),
         disks: as_root.then(disks::all),
@@ -214,9 +217,39 @@ fn added(mounts: &str) -> Vec<String> {
     let name = |line: &str| {
         let name = line.split(' ').nth(4)?.strip_prefix("/var/srv/")?;
         let device = line.split_once(" - ")?.1.split(' ').nth(1)?;
-        (device.strip_prefix("/dev/mapper/disk-") == Some(name)).then(|| name.to_owned())
+        half_of(device.strip_prefix("/dev/mapper/")?, name).then(|| name.to_owned())
     };
     mounts.lines().filter_map(name).collect()
+}
+
+/// Whether `device` is what `baluarte disk` calls an open half of the disk `name`.
+fn half_of(device: &str, name: &str) -> bool {
+    device.strip_prefix("disk-").or_else(|| device.strip_prefix("twin-")) == Some(name)
+}
+
+/// Whether both halves of the disk `name` are there and never failed, from what the kernel says of each btrfs.
+fn mirrored(systems: &Path, blocks: &Path, name: &str) -> Option<bool> {
+    let names = |folder: &Path| -> Vec<_> {
+        fs::read_dir(folder).into_iter().flatten().flatten().map(|entry| entry.file_name()).collect()
+    };
+    let text = |path: &Path| fs::read_to_string(path).unwrap_or_default();
+    let device = |device: &_| half_of(text(&blocks.join(device).join("dm/name")).trim(), name);
+    let system = names(systems).into_iter().map(|uuid| systems.join(uuid)).find(|system| {
+        let devices = names(&system.join("devices"));
+        devices.iter().any(device)
+    })?;
+    let halves = names(&system.join("devinfo"));
+    if halves.len() < 2 {
+        return None;
+    }
+    // `write_errs 0`, and more of the same. A disk that was pulled out has nothing below it any more.
+    let clean = |errors: &str| errors.lines().all(|line| line.ends_with(" 0"));
+    let works = |half: &_| {
+        let half = system.join("devinfo").join(half);
+        text(&half.join("missing")).trim() == "0" && clean(&text(&half.join("error_stats")))
+    };
+    let there = |device: &_| !names(&blocks.join(device).join("slaves")).is_empty();
+    Some(halves.iter().all(works) && names(&system.join("devices")).iter().all(there))
 }
 
 /// The version in the list of `baluarte update`.
@@ -279,6 +312,9 @@ fn signals() -> Option<Vec<Signal>> {
 fn advice(status: &Status) -> String {
     if let Some(disk) = status.disks.iter().flatten().find(|disk| disk.failing) {
         return format!("The disk {} says that it is failing. Copy what matters to another one now.", disk.name);
+    }
+    if let Some(Added { name, .. }) = status.added_disks.iter().find(|disk| disk.mirrored == Some(false)) {
+        return format!("One of the two disks of {name} does not work as it should: baluarte disk list");
     }
     if let Some([first, ..]) = status.failed_services.as_deref() {
         return format!("Look at what failed: systemctl status {first}");
@@ -395,7 +431,11 @@ fn screen(status: &Status) -> String {
     };
     let percent = |value: Option<u32>| or_unknown(value.map(|value| format!("{value}% free")));
     let mut room = vec![percent(status.disk_free_percent)];
-    room.extend(status.added_disks.iter().map(|disk| format!("{} {}", disk.name, percent(disk.free_percent))));
+    room.extend(status.added_disks.iter().map(|disk| {
+        let halves =
+            disk.mirrored.map_or("", |both| if both { " on two disks" } else { ", ONE OF ITS TWO DISKS FAILS" });
+        format!("{} {}{halves}", disk.name, percent(disk.free_percent))
+    }));
     let mut ports = vec!["22/tcp".to_owned()];
     ports.extend(status.open_ports.iter().cloned());
     let firewall = choice(status.firewall, &format!("on, open: {}", ports.join(" ")), "OFF");
@@ -504,12 +544,52 @@ mod tests {
         let mounts = line("/var", "/dev/mapper/state")
             + &line("/var/srv/data", "/dev/mapper/disk-data")
             + &line("/run/box/data", "/dev/mapper/disk-data")
+            + &line("/var/srv/half", "/dev/mapper/twin-half")
+            + &line("/var/srv/data-2", "/dev/mapper/disk-data")
             + &line("/var/srv/other", "/dev/sdb1");
-        assert_eq!(added(&mounts), ["data"]);
+        assert_eq!(added(&mounts), ["data", "half"]);
         let mut status = Status { as_root: true, disk_free_percent: Some(50), ..Status::default() };
-        status.added_disks = vec![Added { name: "data".into(), free_percent: Some(9) }];
-        assert!(screen(&status).contains("50% free, data 9% free"));
+        status.added_disks = vec![Added { name: "data".into(), free_percent: Some(9), mirrored: None }];
+        assert!(screen(&status).contains("50% free, data 9% free\n"));
         assert!(advice(&status).starts_with("Make room on the disk data."));
+        status.added_disks[0].mirrored = Some(true);
+        assert!(screen(&status).contains("data 9% free on two disks\n"));
+        status.added_disks[0].mirrored = Some(false);
+        assert!(screen(&status).contains("data 9% free, ONE OF ITS TWO DISKS FAILS\n"));
+        assert!(advice(&status).starts_with("One of the two disks of data"));
+    }
+
+    #[test]
+    fn a_mirror_is_whole_while_both_halves_are_there_and_never_failed() {
+        let place = std::env::temp_dir().join(format!("baluarte-mirror-{}", std::process::id()));
+        let write = |path: &str, text: &str| {
+            let path = place.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        let look = |name| mirrored(&place.join("btrfs"), &place.join("block"), name);
+        for (dm, name) in [("dm-1", "disk-data"), ("dm-2", "twin-data"), ("dm-3", "disk-one")] {
+            write(&format!("block/{dm}/dm/name"), &format!("{name}\n"));
+            write(&format!("block/{dm}/slaves/sda1/x"), "");
+        }
+        let well = "write_errs 0\nread_errs 0\n";
+        for (half, dm) in
+            [("a/devinfo/1", "a/devices/dm-1"), ("a/devinfo/2", "a/devices/dm-2"), ("b/devinfo/1", "b/devices/dm-3")]
+        {
+            write(&format!("btrfs/{half}/missing"), "0\n");
+            write(&format!("btrfs/{half}/error_stats"), well);
+            write(&format!("btrfs/{dm}/x"), "");
+        }
+        assert_eq!((look("data"), look("one"), look("other")), (Some(true), None, None));
+        write("btrfs/a/devinfo/2/error_stats", "write_errs 3\nread_errs 0\n");
+        assert_eq!(look("data"), Some(false));
+        write("btrfs/a/devinfo/2/error_stats", well);
+        write("btrfs/a/devinfo/2/missing", "1\n");
+        assert_eq!(look("data"), Some(false));
+        write("btrfs/a/devinfo/2/missing", "0\n");
+        fs::remove_dir_all(place.join("block/dm-2/slaves/sda1")).unwrap();
+        assert_eq!(look("data"), Some(false));
+        fs::remove_dir_all(place).unwrap();
     }
 
     #[test]

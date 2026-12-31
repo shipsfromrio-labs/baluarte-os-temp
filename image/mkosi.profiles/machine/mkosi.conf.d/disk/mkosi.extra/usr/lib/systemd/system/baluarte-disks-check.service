@@ -1,0 +1,11 @@
+[Unit]
+Description=Read all that the disks of this machine keep, and mend what can be mended
+After=boot-complete.target
+# On a battery it can wait for the next time.
+ConditionACPower=true
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/baluarte/commands/disk check
+CPUWeight=idle
+IOSchedulingClass=idle
