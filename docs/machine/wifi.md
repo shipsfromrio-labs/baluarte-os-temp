@@ -52,6 +52,9 @@ one. `cat /sys/class/net/wlan0/address` shows it, once the machine is in the net
 A network that hides its name is the exception: the machine then has to call for it wherever it is, and everybody near
 hears the name. Hiding a name protects nothing.
 
+Others in the same network share one key with it, the one for what goes to all. What one of them sends to this machine
+alone under that key is dropped, so an access point that keeps its guests apart does so here too.
+
 ## When it does not work
 
 | It says | Look at |

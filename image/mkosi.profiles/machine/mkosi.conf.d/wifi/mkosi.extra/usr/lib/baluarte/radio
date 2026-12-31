@@ -1,5 +1,6 @@
 #!/usr/bin/bash
 # start DEVICE: starts a card for Wi-Fi again whose driver came before its files. DEVICE is a name on PCI or USB.
+# ready CARD: what a card gets before it listens to the air.
 # country: tells the kernel where this machine is, since each country allows other channels.
 set -euo pipefail
 
@@ -29,6 +30,16 @@ country() {
     code=$(sed -n "s|^\([A-Z][A-Z]\)\t[^\t]*\t${zone#*/zoneinfo/}\(\t.*\)\?$|\1|p" /usr/share/zoneinfo/zone.tab)
   fi
   [ -z "$code" ] || iw reg set "$code"
+}
+
+# Everybody in a network has the key for what goes to all, and with it can write to one machine past the access point
+# that keeps them apart. An address of ours in a frame for all is such a letter: RFC 1122 wants it dropped.
+ready() {
+  local family
+  for family in ipv4 ipv6; do
+    echo 1 > "/proc/sys/net/$family/conf/$1/drop_unicast_in_l2_multicast"
+  done
+  country
 }
 
 "$@"

@@ -7,6 +7,7 @@ image/build.sh. The second one goes to a network namespace, where it is an acces
 What it cannot show is a real card, its driver and its program.
 """
 
+import re
 import shlex
 import subprocess
 import sys
@@ -91,7 +92,9 @@ def tries(machine):
     expect("it joins with WPA3", code == 0 and "whenever" in output, output)
     expect("and has an address over the air", (found := address(machine)).startswith("10.0.2."), found)
     station = machine.check("iw dev wlan0 station dump")
-    expect("nobody can throw it out with a false message", "MFP:\tyes" in station, station)
+    expect("nobody can throw it out with a false message", re.search(r"MFP:\s+yes", station), station)
+    drops = machine.check("cat /proc/sys/net/ipv[46]/conf/wlan0/drop_unicast_in_l2_multicast")
+    expect("no other client reaches it with a frame for all", drops == "1\n1", drops)
     listed = machine.check("baluarte wifi")
     expect("the list says where it is", listed.startswith("*"), listed)
     mine = machine.check("cat /sys/class/net/wlan0/address")
