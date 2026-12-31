@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["cell", "clock", "slot", "witness"]
+members = ["cell", "clock", "hatch", "slot", "witness"]
 
 [workspace.package]
 edition = "2024"

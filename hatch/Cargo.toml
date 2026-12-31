@@ -1,0 +1,10 @@
+[package]
+name = "hatch"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Runs commands inside a box, from outside, without a descriptor of the outside going in."
+
+[dependencies]
+libc = "0.2"
