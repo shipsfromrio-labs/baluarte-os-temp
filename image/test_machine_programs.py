@@ -1,0 +1,258 @@
+"""Makes a box, uses it, and tries to get out of it. Usage: test_machine_programs.py <image>
+
+<image> is the one of EDITION=machine, and is only read. Nothing here needs the internet: the machine packs a small
+system from its own programs, and this script serves it back to it as a stranger would.
+"""
+
+import shlex
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from machine import Machine  # noqa: E402
+
+GIB = 1 << 30
+SECRET = "the-text-that-no-box-may-read"
+HELLO = b"#!/bin/sh\necho hello from $(id -u)\n"
+FILES = {"/hello": HELLO}
+WRONG = []
+# A system of bash and some commands, as small as one can be that still has a shell and fetches files.
+PACK = r"""set -e
+mkdir -p /run/seed/{etc,root,tmp,var,usr/bin,usr/lib,usr/local/bin}
+cd /run/seed
+programs=$(command -v bash cat chmod curl head id ls mknod mount rm sleep stat touch tr uname unshare)
+cp $programs usr/bin
+for library in $(ldd $programs | grep -o '/[^ ]*[.]so[^ ]*' | sort -u); do cp -L $library usr/lib; done
+ln -s bash usr/bin/sh
+ln -s usr/bin bin
+ln -s usr/lib lib
+ln -s usr/lib lib64
+ln -s lib usr/lib64
+echo root:x:0:0::/root:/bin/sh > etc/passwd
+tar --create . | zstd --quiet > /run/seed.tar.zst
+curl --fail --silent --show-error --upload-file /run/seed.tar.zst URL/seed
+sha256sum < /run/seed.tar.zst
+"""
+
+
+class Server(BaseHTTPRequestHandler):
+    def do_PUT(self):
+        FILES[self.path] = self.rfile.read(int(self.headers["Content-Length"]))
+        self.send_response(201)
+        self.end_headers()
+
+    def do_GET(self):
+        content = FILES.get(self.path)
+        self.send_response(200 if content else 404)
+        self.end_headers()
+        self.wfile.write(content or b"")
+
+    def log_message(self, *_):
+        pass
+
+
+def expect(what, right, detail=""):
+    print(f"  {'ok   ' if right else 'WRONG'} {what}" + ("" if right else f": {detail}"), flush=True)
+    if not right:
+        WRONG.append(what)
+
+
+def inside(machine, script, timeout=60):
+    """Runs a script in the box, and returns its code and what it wrote."""
+    return machine.run(f"baluarte box run den -- /bin/sh -c {shlex.quote(script)}", timeout)
+
+
+def refused(machine, what, script):
+    """The script has to fail in the box. That the box answers at all is what the line `here` shows. Its place does not
+    count: what a command says and its errors come out of the box on two ways."""
+    code, output = inside(machine, f"echo here; {script}")
+    expect(what, code not in (0, 125) and "here" in output.splitlines(), f"{code} {output}")
+
+
+def process(machine, command):
+    """The number of the process outside that runs exactly this."""
+    find = """for folder in /proc/[0-9]*; do
+[ "$(tr '\\0' ' ' < $folder/cmdline)" != "{} " ] || echo ${{folder#/proc/}}; done 2> /dev/null"""
+    return machine.run(find.format(command))[1]
+
+
+def comes(machine, url, seed):
+    """Only the right file is opened, and a program that is put into the box stays there."""
+    code, output = machine.run(f"baluarte box create den --from {url}/seed --sha256 {'0' * 64}")
+    left = machine.check("ls -A /var/lib/machines; baluarte box list")
+    expect("a file with another sum is refused, and nothing of it stays", code == 1 and not left, f"{output} {left}")
+    code, output = machine.run(f"baluarte box create den --from {url}/seed")
+    expect("a file from elsewhere without a sum is refused", code == 1 and "--sha256" in output, output)
+    machine.check(f"baluarte box create den --from {url}/seed --sha256 {seed}")
+    code, output = inside(machine, "id -u; exit 7")
+    expect("a command in the box is root there, and its code comes out", (code, output) == (7, "0"), (code, output))
+    fetch = f"curl --fail --silent --show-error --output /usr/bin/hello {url}/hello && chmod +x /usr/bin/hello"
+    code, output = inside(machine, f"{fetch} && hello")
+    expect("a box has a network and installs a program", (code, output) == (0, "hello from 0"), (code, output))
+    expect("the program is not in the system", machine.run("command -v hello")[0] != 0)
+
+
+def holds(machine):
+    """What root of a box tries against the system around it."""
+    machine.check(f"echo {SECRET} | tee /home/secret /root/secret /run/secret > /dev/null")
+    script = "(cat /home/secret /root/secret /run/secret /etc/shadow /proc/1/root/home/secret; ls /home) 2> /dev/null"
+    output = inside(machine, script)[1]
+    expect("the files of people and /etc/shadow are not there", not output, output)
+    output = inside(machine, "stat -c '%F %n' /dev/*")[1]
+    right = "/dev/null" in output and "block" not in output and "/dev/mem" not in output
+    expect("no disk is there, nor the memory of the machine", right, output)
+    major, minor = machine.check("cat /sys/block/vda/dev").split(":")
+    refused(machine, "nor can one be made", f"mknod /tmp/disk b {major} {minor}")
+
+    pid = machine.check("sleep 4321 > /dev/null 2>&1 & echo $!")
+    refused(machine, "a process outside cannot be ended", f"kill -9 {pid}")
+    seen = inside(machine, "cat /proc/[0-9]*/cmdline | tr '\\0' ' '")[1]
+    expect("nor seen", "4321" not in seen and "hatch" in seen, seen)
+    expect("it is still there", machine.run(f"kill -0 {pid}")[0] == 0)
+    inside(machine, "sleep 1234 > /dev/null 2>&1 & :")
+    user = machine.check(f"stat -c %u /proc/{process(machine, 'sleep 1234')}")
+    expect("root of the box is somebody else outside", int(user) >= 65536, user)
+
+    inside(machine, "touch /usr/bin/planted")
+    expect("/usr of the box is its own", machine.run("ls /usr/bin/planted")[0] != 0)
+    for what, script in {
+        "it cannot mount": "mount -t tmpfs none /tmp",
+        "it cannot become root of a namespace of its own": "unshare --user cat /dev/null",
+        "it cannot tell the kernel what to do": "echo 1 > /proc/sys/kernel/sysrq",
+        "it cannot stop the machine": "echo b > /proc/sysrq-trigger",
+        "it cannot ask the cloud who this machine is": "echo > /dev/udp/169.254.169.254/80",
+    }.items():
+        refused(machine, what, script)
+    # Anything that listens for people will do. The machine itself gets there, so the box is what makes the difference.
+    machine.check("systemd-run --quiet --unit=door systemd-socket-activate --listen=22 /usr/bin/cat")
+    knock = "for i in $(seq 50); do (echo > /dev/tcp/127.0.0.1/22) 2> /dev/null && break; sleep 0.1; done; "
+    machine.check(knock + "echo > /dev/tcp/127.0.0.1/22")
+    outside = machine.check("ip -4 -oneline address show dev ve-den | grep -o '10[.]213[.][0-9.]*' | head -n 1")
+    expect("the machine has an address towards the box", outside.startswith("10.213."), outside)
+    refused(machine, "it cannot reach what listens on the machine", f"echo > /dev/tcp/{outside}/22")
+    machine.run("systemctl stop door")
+    status = dict(line.split(":\t", 1) for line in inside(machine, "cat /proc/self/status")[1].splitlines()
+                  if ":\t" in line)  # fmt: skip
+    rights = int(status["CapBnd"], 16)
+    # From linux/capability.h. Without them root cannot load anything into the kernel, by module, by BPF or by ptrace.
+    dangerous = {"NET_ADMIN": 12, "NET_RAW": 13, "SYS_MODULE": 16, "SYS_RAWIO": 17, "SYS_PTRACE": 19, "SYS_ADMIN": 21,
+                 "SYS_BOOT": 22, "MKNOD": 27, "BPF": 39}  # fmt: skip
+    has = [name for name, bit in dangerous.items() if rights >> bit & 1]
+    limits = (status["NoNewPrivs"], status["Seccomp"])
+    expect("it has no dangerous right, and gets no new one", not has and limits == ("1", "2"), (has, limits))
+
+
+def shares(machine):
+    """A folder comes in when somebody says so, and nothing else of its owner."""
+    machine.check(f"mkdir -p /home/ana/work /home/ana/.ssh && echo {SECRET} > /home/ana/.ssh/key && "
+                  "chown -R 1000:1000 /home/ana")  # fmt: skip
+    code, output = machine.run("baluarte box share den /etc; baluarte box share den /root")
+    expect("a folder of root cannot be shared", code == 1 and output.count("cannot be shared") == 2, output)
+    machine.check("baluarte box share den /home/ana/work && baluarte box stop den")
+    code, output = machine.run("cd /home/ana/work && baluarte box run den -- /bin/sh -c 'pwd; touch made; ls -A ..'")
+    expect("a shared folder is there, and nothing next to it", output.split() == ["/var/home/ana/work", "work"], output)
+    owner = machine.check("stat -c %u:%g /home/ana/work/made")
+    expect("what the box makes in it belongs to its owner", owner == "1000:1000", owner)
+    machine.check("rm -r /home/ana/work && ln -s /etc /home/ana/work && baluarte box stop den")
+    code, output = inside(machine, "cat /var/home/ana/work/passwd")
+    expect("a link in the place of the folder is not followed", code not in (0, 125), output)
+    machine.check("rm /home/ana/work && mkdir /home/ana/work && chown 1000:1000 /home/ana/work")
+    machine.check("baluarte box unshare den /home/ana/work && baluarte box stop den")
+
+
+def agent(machine):
+    """A cell with the programs of the box, in a folder of a person."""
+    machine.check("mkdir -p /home/ana/code/.git && chown -R 1000:1000 /home/ana/code")
+    run = "cd /home/ana/code && baluarte box agent den -- /bin/sh -c "
+    code, output = machine.run(run + "'hello; echo $((6 * 7)) > answer; exit 3'")
+    expect("an agent runs a program of the box", code == 3 and "hello from 1000" in output, (code, output))
+    made = machine.check("cat /home/ana/code/answer; stat -c %u /home/ana/code/answer").split()
+    expect("and writes in the folder as its owner", made == ["42", "1000"], made)
+    for what, script in {
+        "it cannot change the box": "touch /usr/bin/planted-too",
+        "it cannot change what git runs": "touch .git/config",
+        "it cannot read the home next to it": "cat /var/home/ana/.ssh/key",
+        "it has no network": "curl --max-time 5 http://10.0.2.2",
+    }.items():
+        code, output = machine.run(run + shlex.quote(f"echo here; {script}"))
+        expect(what, code not in (0, 125) and "here" in output and SECRET not in output, (code, output))
+
+
+def people(machine):
+    """Members of the group wheel use a box, and only root makes one."""
+    wheel = machine.check("getent group wheel | cut -d: -f3")
+    person = "setpriv --reuid 1000 --regid 1000 --groups {} env HOME=/home/ana baluarte box "
+    code, output = machine.run(person.format(wheel) + "run den -- hello")
+    expect("a member of wheel runs a program", (code, output) == (0, "hello from 0"), (code, output))
+    machine.check(person.format(wheel) + "export den hello")
+    code, output = machine.run(f"setpriv --reuid 1000 --regid 1000 --groups {wheel} /home/ana/.local/bin/hello")
+    expect("and has it among the own ones", (code, output) == (0, "hello from 0"), (code, output))
+    code, output = machine.run(person.format(1000) + "run den -- hello")
+    expect("somebody else does not", code != 0 and "hello from" not in output, output)
+    code, output = machine.run(person.format(wheel) + "remove den --yes")
+    expect("and nobody but root removes it", code == 1 and "needs root" in output, output)
+
+
+def limits(machine):
+    """A box that takes too much memory loses it, and the machine does not notice."""
+    greedy = "x=$(head -c 200000000 /dev/zero | tr '\\0' x); echo has ${#x}"
+    code, output = inside(machine, greedy, 180)
+    expect("a box without a limit gets 200 MB", output == "has 200000000", (code, output))
+    machine.check("baluarte box limit den --memory 128M --cpus 1 && baluarte box stop den")
+    code, output = inside(machine, greedy, 180)
+    expect("one with a limit of 128 MB does not", code != 0 and "has" not in output, (code, output))
+    ended = machine.run("dmesg | grep 'Memory cgroup out of memory'")[1]
+    expect("the kernel ended it for its own limit", "Killed process" in ended, ended)
+    code, output = inside(machine, "hello")
+    expect("the box answers again", (code, output) == (0, "hello from 0"), (code, output))
+    expect("the process outside is still there", process(machine, "sleep 4321") != "")
+
+
+def stays(machine):
+    """The box, what was put in it and its service are there after a restart."""
+    machine.check("baluarte box service den -- sleep 5678")
+    machine.run("systemctl --no-block reboot")
+    expect("the machine starts well with a box in it", (state := machine.ready()) == "running", state)
+    end = time.monotonic() + 20
+    while not (runs := process(machine, "sleep 5678")) and time.monotonic() < end:
+        time.sleep(0.5)
+    listed = machine.check("baluarte box list")
+    said = "" if runs else machine.run("journalctl -b -u 'baluarte-box@*' --no-pager; ps ax -o pid,args | tail")[1]
+    expect("its service runs again, and nobody asked", runs and "on, a service" in listed, f"{listed}\n{said}")
+    code, output = inside(machine, "hello")
+    expect("the program is still there", (code, output) == (0, "hello from 0"), (code, output))
+
+
+def goes(machine):
+    machine.check("baluarte box remove den --yes")
+    left = machine.check("ls -A /var/lib/machines /var/lib/baluarte/box; baluarte box list; ls /run/systemd/nspawn")
+    expect("nothing of a removed box stays", "den" not in left, left)
+    failed = machine.check("systemctl --failed --no-legend --plain")
+    expect("nothing failed", not failed, failed)
+
+
+server = ThreadingHTTPServer(("127.0.0.1", 0), Server)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+# What QEMU calls the host.
+address = f"http://10.0.2.2:{server.server_port}"
+with tempfile.TemporaryDirectory() as folder:
+    disk = Path(folder) / "disk.raw"
+    subprocess.run(["cp", "--sparse=always", "--reflink=auto", sys.argv[1], disk], check=True)
+    with disk.open("r+b") as file:
+        file.truncate(8 * GIB)
+    with Machine([(disk, "virtio")], network=True) as machine:
+        expect("the machine starts", (state := machine.ready()) == "running", state)
+        machine.check("until grep -q $'\\t00000000\\t' /proc/net/route; do sleep 0.1; done")
+        seed = machine.check(PACK.replace("URL", address)).split()[0]
+        print(f"a system of {len(FILES['/seed']) >> 10} KiB", flush=True)
+        comes(machine, address, seed)
+        for step in (holds, shares, agent, people, limits, stays, goes):
+            print(step.__name__, flush=True)
+            step(machine)
+print(f"{len(WRONG)} wrong", *WRONG, sep="\n")
+sys.exit(bool(WRONG))

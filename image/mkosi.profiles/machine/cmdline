@@ -1,0 +1,5 @@
+# What the kernel of this edition is told, besides what image/assemble.sh tells every edition. One line for each word.
+# A real serial port has a speed, and the kernel would take 9600. Clouds and most servers listen at 115200.
+console=ttyS0,115200
+# Programs write to the last console: the screen, where there is one.
+console=tty0

@@ -1,0 +1,98 @@
+#!/usr/bin/bash
+# Bring in the newest version of the system. --check only looks
+#
+# The steps that speak to the network and read what came from there are update-step@.service. This part has the rights,
+# and only moves on when a step is content. update.service writes the free slot, and the boot loader gives the new
+# version three attempts. With --background, for the timer, it stops before the slot unless AUTOMATIC=yes.
+set -euo pipefail
+folder=/var/lib/baluarte/update list=$folder/SHA256SUMS log=/run/baluarte/update.log
+mode=${1:-}
+case $mode in
+  "" | --check | --background) ;;
+  *) echo "Usage: baluarte update [--check]" >&2; exit 2 ;;
+esac
+[ "$EUID" -eq 0 ] || { echo "Only root can update the system." >&2; exit 1; }
+mkdir -p /run/baluarte /run/motd.d
+exec 9> /run/baluarte/update.lock
+flock --nonblock 9 || { echo "Another update or rollback is at work." >&2; exit 1; }
+. /usr/lib/os-release
+
+# Says it here, and to everybody who logs in.
+tell() { echo "$1" | tee /run/motd.d/50-baluarte-update; }
+step() {
+  : > "$log"
+  local code=0
+  systemctl start "update-step@$1.service" 2> /dev/null || code=$?
+  cat "$log"
+  [ $code -ne 0 ] || return 0
+  # What was not signed by us, and not a network that is down: CHANGED in update/src/main.rs.
+  if [ "$(systemctl show --value --property=ExecMainStatus "update-step@$1.service")" = 3 ]; then
+    /usr/lib/baluarte/watch signal update-refused "$(cat "$log")" || true
+  fi
+  systemctl reset-failed "update-step@$1.service" 2> /dev/null || true
+  return $code
+}
+field() { sed -n "s/^# $1: //p" "$list" 2> /dev/null || true; }
+restart() {
+  [ "$mode" = --background ] && [ "${AUTOMATIC:-no}" = yes ] || return 0
+  systemctl reboot --when=+5min
+  echo "This machine restarts in five minutes. 'systemctl reboot --when=cancel' stops that."
+}
+
+if ! step look; then
+  # Somebody between us and the project can hide a new version, but cannot make an old list last longer.
+  expires=$(field expires)
+  if [ -z "$expires" ]; then
+    tell "This machine has never got a list of versions, so nobody knows whether it needs an update."
+  elif [[ $expires < $(date --utc +%F) ]]; then
+    tell "This machine has got no list of versions that is still good since $expires. It may lack updates."
+  fi
+  exit 1
+fi
+next=$(field version)
+[[ $next =~ ^[0-9.]+$ ]] || { echo "The list has no version." >&2; exit 1; }
+rm -f /run/motd.d/50-baluarte-update
+if [ "$(printf '%s\n' "$next" "$IMAGE_VERSION" | sort --version-sort | tail -n 1)" = "$IMAGE_VERSION" ]; then
+  exit 0
+fi
+
+# The boot loader writes the attempts that are left and done into the name of a version that is on trial.
+entry=$(cd /efi/EFI/Linux && find . -not -empty \( -name "baluarte_$next.efi" -o -name "baluarte_$next+*.efi" \))
+case $entry in
+  "") ;;
+  *+0*) echo "Version $next was here and did not prove itself, or somebody went back from it. The next one will do."
+    exit 0 ;;
+  *) tell "Version $next is installed. It starts with the next restart."
+    [ "$mode" = --check ] || restart
+    exit 0 ;;
+esac
+if [ "$mode" = --check ]; then
+  tell "Version $next can be installed: 'baluarte update' does it."
+  exit 0
+fi
+
+step fetch || exit 1
+if ! step check; then
+  rm -f "$folder"/baluarte_*
+  exit 1
+fi
+if [ "$mode" = --background ] && [ "${AUTOMATIC:-no}" != yes ]; then
+  tell "Version $next of the system is here, checked and ready. 'baluarte update' installs it."
+  exit 0
+fi
+
+echo "Writing version $next into the free slot."
+mkdir -p /run/update
+mount --bind -o ro "$folder" /run/update
+trap 'umount /run/update' EXIT
+if ! systemctl start update.service 2> /dev/null; then
+  journalctl --quiet --unit update.service --lines 8 --output cat >&2
+  echo "Version $next is not installed." >&2
+  exit 1
+fi
+# systemd-sysupdate is also content when it finds nothing to do.
+[ -n "$(find /efi/EFI/Linux -not -empty -name "baluarte_$next+*.efi")" ] ||
+  { echo "Version $next is not installed: 'journalctl --unit update.service' has the reason." >&2; exit 1; }
+rm -f "$folder"/baluarte_*
+tell "Version $next is installed. It starts with the next restart; 'baluarte rollback' comes back to this one."
+restart

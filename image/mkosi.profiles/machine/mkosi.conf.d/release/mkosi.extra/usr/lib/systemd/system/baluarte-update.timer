@@ -1,0 +1,11 @@
+[Unit]
+Description=Look for a newer version of the system every day
+
+[Timer]
+# Not at the start: a service that fails there, say without a network, counts against a version that is on trial.
+OnBootSec=15min
+OnUnitActiveSec=1d
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

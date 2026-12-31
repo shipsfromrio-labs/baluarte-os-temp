@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Builds the image into image/out/. Needs only Docker.
 # VERSION names the build, and is the date of the packages unless given. OUT is another folder for it.
+# EDITION=machine builds the edition for hardware and clouds, where a person can log in. The default, guest, is the
+# virtual machine that the scoreboard measures.
 # BASE=debian takes the packages of Debian testing instead of Arch, from the same day.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -11,16 +13,22 @@ case ${BASE:-arch} in
   debian) base=(--distribution debian --release forky --snapshot "${snapshot//\//}T000000Z") ;;
   *) echo "BASE is arch or debian" >&2; exit 2 ;;
 esac
+edition=${EDITION:-guest}
+case $edition in
+  guest) folder=out kernel=../kernel/out ;;
+  machine) folder=out-machine kernel=../kernel/out-machine base+=(--profile machine) ;;
+  *) echo "EDITION is guest or machine" >&2; exit 2 ;;
+esac
 builder=baluarte-builder:${snapshot//\//-}
 docker build --quiet --build-arg SNAPSHOT="$snapshot" --tag "$builder" builder > /dev/null
-export VERSION=${VERSION:-${snapshot//\//.}} OUT=${OUT:-out}
+export VERSION=${VERSION:-${snapshot//\//.}} OUT=${OUT:-$folder} EDITION=$edition KERNEL=$kernel
 # The container writes as root. A folder that already exists stays with the user, who also builds in ../target.
 mkdir -p "$OUT" cache ../target
 run() {
   docker run --rm --privileged --cpus "${BUILD_CPUS:-4}" --volume "$PWD/..:/work" \
-    --env VERSION --env OUT --env CARGO_HOME=/work/image/cache/cargo --workdir /work/image "$builder" "$@"
+    --env VERSION --env OUT --env EDITION --env KERNEL --env CARGO_HOME=/work/image/cache/cargo --workdir /work/image "$builder" "$@"
 }
-[ -f ../kernel/out/vmlinuz ] || run ../kernel/build.sh
+[ -f "$kernel/vmlinuz" ] || run ../kernel/build.sh
 # Packages of ours, for a flaw that Arch has not fixed yet. It stops when Arch has the fix.
 if [ "${BASE:-arch}" = arch ]; then
   run python3 ../packages/test_build.py --quiet

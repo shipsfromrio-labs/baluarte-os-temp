@@ -1,0 +1,12 @@
+#!/usr/bin/bash
+# The one command to remember. Each subject of the system brings a program in the folder below, and the second line of
+# that program, after "# ", is what the list here says of it.
+folder=/usr/lib/baluarte/commands
+if [ $# -gt 0 ] && [[ $1 != -* && $1 != */* ]] && [ -x "$folder/$1" ]; then
+  exec "$folder/$1" "${@:2}"
+fi
+echo "Usage: baluarte <command>"
+for program in "$folder"/*; do
+  [ ! -x "$program" ] || printf '  %-10s %s\n' "${program##*/}" "$(sed -n '2s/^# //p' "$program")"
+done
+[ $# -eq 0 ] || [ "$1" = --help ] || exit 2

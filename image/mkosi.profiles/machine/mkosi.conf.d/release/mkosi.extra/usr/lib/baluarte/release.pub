@@ -1,0 +1,9 @@
+# Who may sign a release of Baluarte OS, one key on each line, in the format of ALLOWED SIGNERS in ssh-keygen(1):
+#
+#   baluarte namespaces="baluarte-release" ssh-ed25519 AAAA...
+#
+# A new key goes in beside the old one, in a release that the old one signs. The old one goes out in a later release.
+# While no key is here, a machine takes no update from the network.
+#
+# This key is provisional and only for the alphas. It will sign the release that brings the one after it.
+baluarte namespaces="baluarte-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINDqMidYXk+F1Nlw+ShkomuOdo9jeXt6TNJoyaDALRmF

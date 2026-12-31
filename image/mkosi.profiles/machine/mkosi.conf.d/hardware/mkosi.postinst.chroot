@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+# The base leaves these to the host. A computer keeps its own time and has a screen with a keyboard.
+# systemd-boot-random-seed.service stays off: it writes to the boot partition at every start, and that is the one place
+# where a power cut can break the machine. Every processor that this kernel runs on makes random numbers by itself, and
+# systemd-random-seed.service keeps a seed with the state.
+systemctl unmask systemd-timesyncd.service systemd-vconsole-setup.service
+
+# Only what the drivers for cable ask for. The rest of the package is for Wi-Fi, Bluetooth and sound. The kernel reads
+# the files by itself, and gets by without a second kind of decompression if they lie there as they are.
+find /usr/lib/firmware -mindepth 1 -maxdepth 1 ! -name rtl_nic -exec rm -r {} +
+zstd --decompress --rm --quiet /usr/lib/firmware/rtl_nic/*.zst

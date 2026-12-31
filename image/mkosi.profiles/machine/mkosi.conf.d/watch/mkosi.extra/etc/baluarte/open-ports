@@ -1,0 +1,3 @@
+# Ports of this machine that others may reach, one on each line, like 443/tcp or 60000-61000/udp.
+# SSH is not here: its port is open for as long as SSH is on.
+# After a change: systemctl reload firewall

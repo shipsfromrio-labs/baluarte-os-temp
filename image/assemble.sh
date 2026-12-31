@@ -19,16 +19,21 @@ bytes=$(stat -c %s "$root")
 
 target="verity 1 PARTUUID=$root_uuid PARTUUID=$verity_uuid 4096 4096 $((bytes / 4096)) 1 sha256 $hash $salt 1 panic_on_corruption"
 cmdline="dm-mod.create=\"root,,,ro,0 $((bytes / 512)) $target\" dm-mod.waitfor=PARTUUID=$root_uuid,PARTUUID=$verity_uuid"
-cmdline+=" root=/dev/dm-0 ro rootfstype=erofs init=/usr/lib/systemd/systemd console=ttyS0 quiet systemd.crash_action=reboot systemd.volatile=state systemd.show_status=error"
+cmdline+=" root=/dev/dm-0 ro rootfstype=erofs init=/usr/lib/systemd/systemd quiet systemd.crash_action=reboot systemd.show_status=error"
 # systemd reads new mounts at most 5 times a second, and then pauses for the rest of it. Services with
 # credentials alone reach that at boot, and /var waited 0.85 s. The kernel hands unknown words to systemd.
 cmdline+=" SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST=100"
-# systemd asks the console what terminal it is, and then how large, and waits 333 ms for each answer. Nobody
-# sits at a serial port to give one. A terminal called dumb is not asked. And nobody can log in there.
-cmdline+=" TERM=dumb systemd.getty_auto=no"
-# Once ACPI has named the PCI buses, the kernel still looks for a device on each of the other 255 there can be. In a
-# virtual machine that is 8,160 questions to the host, about 0.2 s, for firmware that hides a bus.
-cmdline+=" pci=lastbus=0"
+if [ "$EDITION" = guest ]; then
+  cmdline+=" console=ttyS0 systemd.volatile=state"
+  # systemd asks the console what terminal it is, and then how large, and waits 333 ms for each answer. Nobody
+  # sits at a serial port to give one. A terminal called dumb is not asked. And nobody can log in there.
+  cmdline+=" TERM=dumb systemd.getty_auto=no"
+  # Once ACPI has named the PCI buses, the kernel still looks for a device on each of the other 255 there can be. In a
+  # virtual machine that is 8,160 questions to the host, about 0.2 s, for firmware that hides a bus.
+  cmdline+=" pci=lastbus=0"
+else
+  cmdline+=" $(sed '/^#/d' "mkosi.profiles/$EDITION/cmdline" | paste -sd ' ')"
+fi
 # Memory comes in pieces of 2 MiB where a program has room for one, and otherwise in pieces of 16 to 64 KiB, not of 4.
 # The kernel then stops a program less often to give it memory. Only the command line can ask for the smaller sizes.
 cmdline+=" thp_anon=16K,32K,64K:always;2M:inherit"
@@ -42,7 +47,7 @@ cp /usr/lib/systemd/boot/efi/systemd-bootx64.efi "$work/esp/EFI/BOOT/BOOTX64.EFI
 # so without a counter. It would start as if it had proved itself. The pattern passes over it for as long as a version
 # with a whole name can start.
 printf '%s\n' "timeout menu-disabled" "preferred baluarte_*" > "$work/esp/loader/loader.conf"
-ukify build --linux ../kernel/out/vmlinuz --uname "$(cat ../kernel/out/release)" --cmdline "$cmdline" \
+ukify build --linux "$KERNEL/vmlinuz" --uname "$(cat "$KERNEL/release")" --cmdline "$cmdline" \
   --os-release "$(printf 'ID=baluarte\nNAME="Baluarte OS"\nPRETTY_NAME="Baluarte OS %s"\nVERSION_ID=%s\n' "$version" "$version")" \
   --output "$work/esp/EFI/Linux/baluarte_$version.efi" > /dev/null
 

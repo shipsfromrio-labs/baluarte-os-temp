@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+# This edition has a screen, a keyboard and somebody in front of them.
+systemctl unmask getty@.service systemd-vconsole-setup.service
+# An account without a password is closed. As Arch has it, everybody could log in to it.
+sed -i 's/ nullok//' /etc/pam.d/system-auth
+! grep -q nullok /etc/pam.d/system-auth

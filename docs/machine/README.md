@@ -1,0 +1,44 @@
+# The edition for machines
+
+A Linux system for a computer, a virtual machine or a cloud, on which people and their coding agents work. This is an
+**alpha**: try it on a machine and a disk that you can lose.
+
+[Get it and start it](install.md), and then:
+
+| To | Command | More |
+| --- | --- | --- |
+| put it on a disk of the computer | `baluarte install` | [disk.md](disk.md) |
+| get in, and become administrator | `ssh`, `run0` | [login.md](login.md) |
+| bring programs of Debian, Ubuntu, Fedora, Arch or Alpine | `baluarte box` | [programs.md](programs.md) |
+| let an agent work with those programs and nothing else of yours | `baluarte box agent` | [programs.md](programs.md) |
+| get the next version, or go back to the one before | `baluarte update`, `baluarte rollback` | [release.md](release.md) |
+| see how the machine is, and what ran on it | `baluarte status`, `baluarte history` | [watch.md](watch.md) |
+
+## What is different here
+
+- The system is read-only, and the kernel checks every block of it as it reads. A changed one stops the machine.
+- An update goes beside the version that runs. If the new one does not prove itself, the old one comes back by itself.
+- No program in the system can make whoever starts it an administrator (set-user-id): there is none.
+- No password is there from the start, and SSH is off until somebody gives a key.
+- A program of another distribution lives in a box, whose root is nobody outside, and sees only the folders you share.
+- With a TPM, what you keep is encrypted, and the disk alone does not give it away.
+
+## What this alpha does not do
+
+Security, first:
+
+- There is no signature that the firmware of a computer you bought knows, so Secure Boot has to be off. Then somebody
+  who has the whole computer, and not just its disk, can start another system on it and read the encrypted disk.
+- Updates are signed with a key that is only for the alphas. A later release brings the one that stays.
+- The system brings no microcode for the processor. On a computer with an old firmware some flaws of the processor stay
+  open: `baluarte status` names them. In a virtual machine this is up to the host.
+- Somebody who writes to the disk from another system can put an older version there: no counter in the TPM forbids it.
+- The kernel is shared with every box, as with all containers. A flaw in it is a way out.
+
+Hardware: it needs UEFI and a processor with x86-64-v3 (from Intel most since 2013, from AMD all since Ryzen). There is
+no Wi-Fi, sound, fast graphics or suspend, and no desktop. [hardware.md](hardware.md) has the list.
+
+Programs: there are no images of Docker Hub, no windows and no GPU in a box, and no containers in it either.
+
+Clouds: we have not started it in a real one yet, nor on a real computer. What runs in public on every change are the
+tests `image/test_machine_*.py`, in virtual machines.
