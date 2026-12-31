@@ -16,6 +16,7 @@ mod call;
 mod confine;
 mod image;
 mod network;
+mod seed;
 mod serve;
 mod sys;
 

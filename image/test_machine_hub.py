@@ -17,6 +17,8 @@ cd /srv/{name} && baluarte compose up
 baluarte box list; baluarte box volumes
 ip=10.213.$(cat $(grep -l '^tcp:{port}:' /var/lib/baluarte/box/*/ports | head -n 1 | xargs dirname)/number).2; inside=$(sed -n 's/^tcp:{port}://p' /var/lib/baluarte/box/*/ports | head -n 1); for i in $(seq 60); do curl -sL --connect-timeout 2 --max-time 10 http://$ip:$inside/ | grep -o -m 1 '{wanted}' && break; sleep 2; done || true; echo "{name}: $i tries"; [ $i -lt 60 ] || {{ baluarte box list; journalctl -b --no-pager --output=short | grep -v "audit" | tail -n 120; }}
 cd /srv/{name} && baluarte compose up
+baluarte box list | cut -c1-40; systemctl show --property=Id,NRestarts 'baluarte-box@*'; journalctl -b --no-pager \
+--output=cat -u 'baluarte-box@*' | grep -i -E 'error|denied|fail|hatch' | sort | uniq -c | sort -rn | head -n 15
 cd /srv/{name} && baluarte compose down --volumes --yes; baluarte box list; baluarte box volumes; df -h /var | tail -n 1"""
 
 
@@ -39,7 +41,7 @@ with tempfile.TemporaryDirectory() as folder:
     with Machine([(disk, "virtio")], network=True, memory=6144) as machine:
         print(machine.ready())
         machine.check("until grep -q $'\\t00000000\\t' /proc/net/route; do sleep 0.1; done; sleep 2")
-        for step in STEPS.splitlines():
+        for step in STEPS.replace("\\\n", "").splitlines():
             start = time.monotonic()
             code, output = machine.run(step, 900)
             print("\n$", step[:200], "\n", code, output, f"\n  {time.monotonic() - start:.0f} s", flush=True)

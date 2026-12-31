@@ -291,6 +291,18 @@ class ServerOfSix(ThreadingHTTPServer):
     address_family = socket.AF_INET6
 
 
+OTHER = """ip netns add other
+ip link add near type veth peer name far netns other
+ip address add fd00:9::1/64 dev near nodad
+ip link set near up
+ip -n other address add fd00:9::2/64 dev far nodad
+ip -n other link set far up
+"""
+DETAIL = """for at in fd62:616c:7561:1::2/80 OWN/8080; do echo "$at:"; timeout 5 bash -c "exec 3<> /dev/tcp/$at && cat <&3"; done
+baluarte box run den -- /bin/sh -c 'cat /proc/net/tcp6 /proc/net/if_inet6'
+nft list table ip6 io.systemd.nat; nft list table inet baluarte | grep counter; cat /proc/net/nf_conntrack; ip -6 route"""
+
+
 def six(machine):
     """The same world over IPv6, where the machine has it. QEMU calls the host fec0::2 there."""
     host = ServerOfSix(("::1", 0), Server)
@@ -304,14 +316,15 @@ def six(machine):
     expect("a box reaches the world", code == 0 and output.startswith("fd62:616c:7561:"), output)
     refused(machine, "but not what listens on the machine", f"echo > /dev/tcp/{own}/22")
     refused(machine, "nor the cloud", f"curl --max-time 5 {url.replace('fec0::2', 'fd00:ec2::254')}")
-    # From the machine, as nothing outside gets in through QEMU this way.
     serve = "systemd-socket-activate --accept --inetd --listen=80 /bin/sh -c 'echo the box'"
     machine.check(f"baluarte box publish den 8080:80 && baluarte box stop den && baluarte box service den -- {serve}")
-    ask = f"exec 3<> /dev/tcp/{own}/8080 && cat <&3"
-    said = machine.run(f"for i in $(seq 20); do ({ask}) 2> /dev/null && break; sleep 0.5; done")[1]
-    detail = machine.run("nft list table ip6 io.systemd.nat; ip -6 address; ip -6 route")[1] if not said else ""
+    # Nothing outside gets in through QEMU this way. So a network of its own, with one cable to here, is the stranger.
+    machine.check(OTHER)
+    ask = "ip netns exec other timeout 5 bash -c 'exec 3<> /dev/tcp/fd00:9::1/8080 && cat <&3'"
+    said = machine.run(f"for i in $(seq 20); do {ask} 2> /dev/null && break; sleep 0.5; done")[1]
+    detail = "" if said else machine.run(f"{ask}; {DETAIL.replace('OWN', own)}")[1]
     expect("a port that is published is there too", said == "the box", f"{said} {detail}")
-    machine.check("baluarte box unpublish den 8080 && baluarte box service den --off")
+    machine.check("ip netns delete other; baluarte box unpublish den 8080 && baluarte box service den --off")
     host.shutdown()
 
 
@@ -355,12 +368,15 @@ def stays(machine):
 
 
 def pack(files):
-    """A layer with these files. A text in the place of the content is where a link leads."""
+    """A layer with these files. A text in the place of the content is where a link leads. A name that ends with a
+    slash is a folder of the user web."""
     layer = io.BytesIO()
     with tarfile.open(fileobj=layer, mode="w:gz") as tar:
         for name, content in files.items():
             entry = tarfile.TarInfo(name)
             entry.mode = 0o755
+            if name.endswith("/"):
+                entry.type, entry.mode, entry.uid = tarfile.DIRTYPE, 0o1770, 101
             if isinstance(content, str):
                 entry.type, entry.linkname, content = tarfile.SYMTYPE, content, b""
             entry.size = len(content)
@@ -381,7 +397,7 @@ def publish(new=b"new", more=None):
         "etc/passwd": b"root:x:0:0::/root:/bin/sh\nweb:x:101:102::/var/web:/bin/false\n",
         "start": b'#!/bin/sh\necho "it runs as $(id -u) for $WHO with $* at $HOME" > /dev/stdout\nexec sleep 8765\n',
         "usr/bin/.wh.uname": b"", "usr/local/.wh..wh..opq": b"", "usr/local/new": new, "out": "/etc",
-        "data/first": new, **(more or {}),
+        "data/first": new, "run/web/": b"", "run/web/kept": b"kept", **(more or {}),
     }  # fmt: skip
     layers = [put("blobs", content) for content in (FILES["/seed"], pack(first), pack({"out/hostile": b"hostile"}))]
     config = {"User": "web", "Env": ["WHO=somebody"], "Entrypoint": ["/start"], "Cmd": ["two words"]}
@@ -419,6 +435,8 @@ def images(machine):
     said = machine.check("journalctl -b -u baluarte-box@web --no-pager --output=cat")
     right = "it runs as 101 for somebody with two words at /var/web" in said
     expect("its own program runs as the user it names", runs and right, said)
+    code, output = web(machine, "stat -c '%n %a %u' /run/web; cat /run/web/kept; ls /run/hatch")
+    expect("what the image has in /run is there", output == "/run/web 1770 101\nkept/run/hatch", (code, output))
 
 
 def private(machine):
@@ -679,7 +697,12 @@ def composed(machine):
     code, output = compose("down --volumes --yes")
     left = machine.check("ls /var/lib/baluarte/box /var/lib/baluarte/volume")
     expect("until somebody wants those gone too", code == 0 and "blog" not in left, f"{output} {left}")
-    machine.check("systemctl stop registry.socket registry.service")
+    write("compose.yaml", "services: {ends: {image: 'localhost:5000/test/web:1', entrypoint: [sh, -c, exit 3]}}")
+    code, output = compose("up", 300)
+    listed = machine.check("baluarte box list | grep '^ends '")
+    right = "ends ended, and starts again" in output or "ends is on, after it ended" in output
+    expect("it says when a program does not stay", code == 0 and right, f"{output} {listed}")
+    machine.check("cd /srv/blog && baluarte compose down --yes && systemctl stop registry.socket registry.service")
 
 
 def goes(machine):

@@ -250,6 +250,10 @@ do_mounts() {
       write_hosts "$1" > "/run/baluarte/hosts/$1"
       echo "BindReadOnly=/run/baluarte/hosts/$1:/etc/hosts"
     fi
+    # An empty /run goes over the one of the image. `hatch` puts into it what is here.
+    if [ ! -L "$trees/$1/run" ] && [ -n "$(ls -A "$trees/$1/run" 2> /dev/null)" ]; then
+      echo "BindReadOnly=$trees/$1/run:/run/image:idmap"
+    fi
     while IFS= read -r folder; do
       if sound "$folder"; then
         printf 'Bind=%s:%s:rootidmap\n' "$folder" "$folder"
@@ -606,8 +610,13 @@ do_list() {
   for folder in "$state"/*/; do
     [ -e "$folder/number" ] || continue
     name=$(basename "$folder")
-    on=$(systemctl is-active "baluarte-box@$name.service") || true
-    [ "$on" = active ] && on=on || on=off
+    on=$(systemctl show --property=ActiveState,SubState --value "baluarte-box@$name.service" | paste -sd ' ')
+    case $on in
+      active*) on=on ;;
+      *auto-restart*) on="ended, starts again" ;;
+      activating*) on=starting ;;
+      *) on=off ;;
+    esac
     [ ! -e "$folder/service" ] || on="$on, a service"
     more=
     [ ! -e "$folder/auto" ] || more=", renews itself"

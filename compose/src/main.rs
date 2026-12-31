@@ -14,7 +14,8 @@ use std::io::{self, IsTerminal, Write as _};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
-use std::{env, fs};
+use std::time::Duration;
+use std::{env, fs, thread};
 
 use crate::plan::{Plan, Service};
 use crate::text::Variables;
@@ -26,6 +27,8 @@ const BOX: &str = "/usr/lib/baluarte/commands/box";
 const STATE: &str = "/var/lib/baluarte/box";
 const VOLUMES: &str = "/var/lib/baluarte/volume";
 const FILES: [&str; 4] = ["compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"];
+/// How long `up` looks at what it started.
+const FIRST_MOMENTS: Duration = Duration::from_secs(3);
 const USAGE: &str = "\
 Usage: baluarte compose <command> [FOLDER or FILE]
   show              what `up` would do, as commands of `baluarte box`; it changes nothing
@@ -336,8 +339,8 @@ fn up(place: &str) -> Result<()> {
         run(service)?;
         // Last, so that an `up` that did not get here is done again by the next one.
         write(&Path::new(STATE).join(&work.name).join("made"), &work.made).map_err(|error| error.to_string())?;
-        println!("{} is on", work.name);
     }
+    how_they_are(&work);
     for (name, one) in &known {
         if one.project == plan.project && work.iter().all(|work| work.name != *name) {
             println!("{name} is not in the file any more. To delete it: baluarte box remove {name}");
@@ -345,6 +348,33 @@ fn up(place: &str) -> Result<()> {
     }
     println!("What they say: journalctl -f -u 'baluarte-box@*'");
     Ok(())
+}
+
+/// Says of each box whether its program stays. Most of those that cannot work end in their first moments.
+fn how_they_are(work: &[Work]) {
+    if work.iter().any(|work| work.service.is_some()) {
+        thread::sleep(FIRST_MOMENTS);
+    }
+    for work in work {
+        let unit = format!("baluarte-box@{}.service", work.name);
+        let show = ["show", "--property=ActiveState,SubState,NRestarts", &unit];
+        let output = Command::new("systemctl").args(show).output().map(|output| output.stdout).unwrap_or_default();
+        println!("{} {}", work.name, state(&String::from_utf8_lossy(&output)));
+    }
+}
+
+/// What the lines of `systemctl show` mean for whoever waits for the program.
+fn state(shown: &str) -> &'static str {
+    let is = |name: &str, value: &str| {
+        shown.lines().filter_map(|line| line.split_once('=')).any(|(left, right)| left == name && right == value)
+    };
+    match (is("ActiveState", "active"), is("NRestarts", "0")) {
+        (true, true) => "is on",
+        (true, false) => "is on, after it ended and started again",
+        (false, _) if is("SubState", "auto-restart") => "ended, and starts again until it works",
+        (false, _) if is("ActiveState", "activating") => "is starting",
+        (false, _) => "is off",
+    }
 }
 
 /// A file that only root reads, whole or not at all.
@@ -438,6 +468,16 @@ fn list() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_program_that_ends_is_not_called_on() {
+        let shown = |active, sub, again| state(&format!("NRestarts={again}\nActiveState={active}\nSubState={sub}\n"));
+        assert_eq!(shown("active", "running", 0), "is on");
+        assert_eq!(shown("active", "running", 10), "is on, after it ended and started again");
+        assert_eq!(shown("activating", "auto-restart", 1), "ended, and starts again until it works");
+        assert_eq!(shown("activating", "start", 0), "is starting");
+        assert_eq!(state(""), "is off");
+    }
 
     fn plan(file: &str) -> Plan {
         plan::make(&yaml::read(file).unwrap(), Path::new("/srv/blog"), Variables::default()).unwrap()
