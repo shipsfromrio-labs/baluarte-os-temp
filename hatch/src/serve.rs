@@ -13,8 +13,9 @@ use std::thread;
 use std::time::Duration;
 use std::{fs, io};
 
-use crate::image::{self, Image, User};
+use crate::image::{self, Image};
 use crate::sys::{self, Ended};
+use crate::user::{self, User};
 use crate::{confine, network, seed};
 
 /// The first descriptor that systemd hands over: the socket where callers arrive.
@@ -190,7 +191,7 @@ fn program_of(image: &Image) -> io::Result<(Command, User)> {
     let [program, arguments @ ..] = image.command.as_slice() else {
         return Err(io::Error::other("the image of this box names no program"));
     };
-    let user = image::user(&image.user);
+    let user = user::user(&image.user);
     let user = user.ok_or_else(|| io::Error::other(format!("there is no user {} in this box", image.user)))?;
     // Makers of images count on somebody to make it. If this fails, starting the program says why.
     let _ = fs::create_dir_all(&image.folder);

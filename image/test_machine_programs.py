@@ -637,6 +637,107 @@ def renewed(machine):
     machine.check("baluarte box remove web --yes")
 
 
+# What somebody has next to a program. The image has a link from /out to its /etc, and the folder one to the /etc of
+# whoever follows it.
+DOCKERFILE = """# syntax=docker/dockerfile:1
+ARG BASE=localhost:5000/test/web
+FROM $BASE:1 AS build
+ARG WORD=none
+USER root
+WORKDIR /src
+COPY . .
+RUN [ ! -e secret ] && echo "$WORD by $(id -u) in $PWD, $(cat text)" > made && touch /tmp/left
+RUN <<END
+#!/usr/bin/bash
+ls /tmp/left > /dev/null && [[ $0 == /tmp/* ]] && chmod 750 made
+END
+
+FROM build AS broken
+RUN exit 7
+
+FROM localhost:5000/test/web:1
+WORKDIR /srv/deep/er
+COPY --from=build --chown=web /src/made ./
+COPY text /out/through
+COPY <<END /etc/settings
+who is $WHO
+END
+ENV WHO=cook
+USER root
+RUN chmod 1777 /tmp
+USER web
+RUN id -u > /tmp/me
+USER root
+RUN mkdir /run/state && cat /tmp/me > /run/state/me
+USER web
+VOLUME /srv/own
+CMD ["what", "the file says"]
+"""
+
+
+def baked(machine):
+    """A box from a Dockerfile, with two stages and a third one that nobody asks for."""
+
+    def write(name, text):
+        machine.check(f"mkdir -p /srv/app && printf %s {shlex.quote(text)} > /srv/app/{name}")
+
+    def left():
+        return machine.check("ls -A /var/lib/machines /var/lib/baluarte/box /run/systemd/nspawn")
+
+    def cook(script):
+        script = shlex.quote(f"cd /srv/deep/er; {script}")
+        return machine.run(f"baluarte box run cook -- /bin/sh -c {script}")[1]
+
+    for name, text in {"Dockerfile": DOCKERFILE, "text": "one", "secret": "x", ".dockerignore": "secret\n"}.items():
+        write(name, text)
+    machine.check("ln -s /etc /srv/app/etc")
+    before = left()
+    code, output = machine.run("cd /srv/app && baluarte box create cook --from . --target broken", 300)
+    right = code == 1 and "Dockerfile: line 15, RUN: it ended with 7" in output
+    expect("a step that fails says where, and leaves nothing", right and left() == before, f"{output} {left()}")
+    write("Trap", "FROM scratch\nCOPY etc/shadow /shadow\n")
+    code, output = machine.run("baluarte box create cook --from /srv/app --file Trap", 300)
+    right = code == 1 and "there is no etc/shadow" in output and left() == before
+    expect("a link in the folder does not lead out of it", right, f"{output} {left()}")
+
+    code, output = machine.run("baluarte box create cook --from /srv/app --arg WORD=first", 300)
+    expect("a Dockerfile becomes a box", code == 0 and "Box cook is ready" in output, output)
+    expect("its stages are gone", "0-" not in left() and "cook" in left(), left())
+    found = cook("cat made; stat -c '%u %a' made; ls /src /tmp/left")
+    right = found.startswith("first by 0 in /src, one\n101 750\n") and found.count("No such file") == 2
+    expect("it has what the last stage took, and nothing else of the first", right, found)
+    found = cook("cat /etc/through /etc/settings /run/state/me")
+    expect("a link in the box leads to the box", found == "onewho is somebody\n101", found)
+    expect("and not to the machine", machine.run("ls /etc/through /etc/settings")[0] != 0)
+    machine.check("baluarte box service cook")
+    runs_again(machine)
+    said = machine.check("journalctl -b -u baluarte-box@cook --no-pager --output=cat")
+    right = "it runs as 101 for cook with what the file says at /var/web" in said
+    expect("its program runs as the file says", right, said)
+    mode = machine.check("stat -c %a /var/lib/baluarte/box/cook/how")
+    expect("only root reads the arguments", mode == "600", mode)
+
+    cook("echo mine > /srv/own/note")
+    write("text", "two")
+    code, output = machine.run("baluarte box renew cook", 300)
+    found = cook("cat made /srv/own/note")
+    right = code == 0 and found == "first by 0 in /src, two\nmine"
+    expect("it is made again, with the same arguments and what it keeps", right, f"{output} {found}")
+    machine.check("baluarte box remove cook --yes")
+
+    write("compose.yaml", "services: {cook: {image: mine, build: {context: ., args: {WORD: third}}}}")
+    code, output = machine.run("cd /srv/app && baluarte compose up", 300)
+    found = cook("cat made")
+    expect("a compose file can name the folder", code == 0 and found == "third by 0 in /src, two", f"{output} {found}")
+    write("text", "three")
+    output = machine.check("cd /srv/app && baluarte compose up")
+    expect("it is made once", "as the file says" in output and "two" in cook("cat made"), output)
+    code, output = machine.run("cd /srv/app && baluarte compose up --build", 300)
+    expect("and again for --build", code == 0 and "three" in cook("cat made"), output)
+    machine.check("cd /srv/app && baluarte compose down --yes")
+    expect("nothing of it stays", left() == before, left())
+
+
 # As somebody writes it for Docker, with what differs between the two on purpose.
 COMPOSE = """
 services:
@@ -797,6 +898,7 @@ with tempfile.TemporaryDirectory() as folder:
             private,
             together,
             renewed,
+            baked,
             composed,
             six,
             ports,
