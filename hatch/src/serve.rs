@@ -136,7 +136,7 @@ fn start(wish: &[u8]) -> io::Result<(i32, Vec<OwnedFd>)> {
     };
     let mut command = Command::new(program);
     command.args(fields).env_clear().envs(ENVIRONMENT.iter().copied()).env("TERM", term);
-    command.envs(image::read().into_iter().flat_map(|image| image.environment));
+    command.envs(image::environment());
     // A folder of outside is here only if it was shared.
     let folders = [Path::new(folder), Path::new("/root")];
     command.current_dir(folders.into_iter().find(|folder| folder.is_dir()).unwrap_or(Path::new("/")));
@@ -177,7 +177,7 @@ fn start_service() -> io::Result<i32> {
     if let Some(user) = user {
         command.env("HOME", user.home).env_remove("USER").env_remove("LOGNAME");
     }
-    command.envs(image.into_iter().flat_map(|image| image.environment));
+    command.envs(image::environment());
     // SAFETY: as in `start`.
     unsafe { command.pre_exec(|| sys::lead(false)) };
     let child = command.spawn().map_err(|error| io::Error::other(format!("the service of this box: {error}")))?;

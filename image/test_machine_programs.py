@@ -426,6 +426,52 @@ def private(machine):
     expect("a name that is a way to another folder is refused", code == 1 and "not the name" in output, output)
 
 
+def together(machine):
+    """A box gets a password in a variable, and reaches one port of another box by its name."""
+    secret = "a pass=word, with 'much' in it"
+    machine.check(f"baluarte box set web WHO=else && echo {shlex.quote(secret)} | baluarte box set web WORD")
+    machine.check("baluarte box set web GONE=1 && baluarte box set web GONE --off && baluarte box stop web")
+    code, output = web(machine, 'echo "$WHO $WORD $GONE."; stat -c %a:%u /run/box/variables')
+    expect("the box has its variables, and only its root", output == f"else {secret} .\n600:0", (code, output))
+    end = time.monotonic() + 20
+    while time.monotonic() < end and "runs as 101 for else" not in (
+        said := machine.check("journalctl -b -u baluarte-box@web --no-pager --output=cat")
+    ):
+        machine.run("systemctl start baluarte-box@web; sleep 0.5")
+    expect("its service has them too", "runs as 101 for else" in said, said)
+    code, output = machine.run("setpriv --reuid=1000 --clear-groups cat /var/lib/baluarte/box/web/variables")
+    expect("nobody else reads them", code != 0 and "word" not in output, output)
+    listed = machine.check("baluarte box list")
+    expect("the list has only their names", "sets WHO WORD" in listed and "pass" not in listed, listed)
+
+    serve = "systemd-socket-activate --accept --inetd --listen=80 --listen=81 /bin/sh -c 'echo the box'"
+    machine.check(f"baluarte box service den -- {serve}")
+    number = machine.check("cat /var/lib/baluarte/box/den/number")
+
+    def reached(address):
+        for _ in range(8):
+            code, output = web(machine, f"exec 3<> /dev/tcp/{address} && cat <&3")
+            if code == 0:
+                return output
+            time.sleep(0.5)
+        return "nothing"
+
+    expect("a box does not reach another", (said := reached(f"10.213.{number}.2/80")) == "nothing", said)
+    code, output = machine.run("baluarte box reach web nobody:80; baluarte box reach web web:80")
+    expect("nor one that is not there, nor itself", code == 1 and "no box nobody" in output, output)
+    machine.check("baluarte box reach web den:80 && baluarte box stop web")
+    detail = "nft list set inet baluarte reach; cat /run/systemd/nspawn/web.nspawn"
+    expect("then it does, by name", (said := reached("den/80")) == "the box", f"{said} {machine.run(detail)[1]}")
+    expect("and only there", (said := reached("den/81")) == "nothing", said)
+    machine.check("systemctl reload firewall")
+    expect("also when the firewall loads again", (said := reached("den/80")) == "the box", said)
+    listed = machine.check("baluarte box list")
+    expect("the list says so", "reaches den:80/tcp" in listed, listed)
+    machine.check("baluarte box reach web den:80 --off")
+    expect("and not after the end of that", (said := reached(f"10.213.{number}.2/80")) == "nothing", said)
+    machine.check("baluarte box service den --off")
+
+
 def web(machine, script):
     return machine.run(f"baluarte box run web -- /bin/sh -c {shlex.quote(script)}")
 
@@ -518,7 +564,21 @@ with tempfile.TemporaryDirectory() as folder:
         seed = machine.check(PACK.replace("URL", address)).split()[0]
         print(f"a system of {len(FILES['/seed']) >> 10} KiB", flush=True)
         comes(machine, address, seed)
-        for step in (holds, shares, agent, jobs, people, limits, images, private, renewed, ports, stays, goes):
+        for step in (
+            holds,
+            shares,
+            agent,
+            jobs,
+            people,
+            limits,
+            images,
+            private,
+            together,
+            renewed,
+            ports,
+            stays,
+            goes,
+        ):
             print(step.__name__, flush=True)
             step(machine)
 print(f"{len(WRONG)} wrong", *WRONG, sep="\n")
