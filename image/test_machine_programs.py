@@ -544,6 +544,40 @@ def runs_again(machine):
     return runs
 
 
+def returns(machine):
+    """A box that somebody spoiled is what it was before, as often as they want."""
+    code, output = machine.run("baluarte box save web fine")
+    expect("a moment of a box is saved", code == 0 and runs_again(machine), output)
+    code, output = machine.run("baluarte box save web fine")
+    expect("and not a second one over it", code == 1 and "already" in output, output)
+    for turn in ("once", "twice"):
+        spoil = "rm /usr/local/new /data/more; echo spoiled > /srv/volume/note; touch /usr/local/more"
+        expect("the box is spoiled", (result := web(machine, spoil))[0] == 0, result)
+        code, output = machine.run("baluarte box back web fine")
+        found = web(machine, "cat /usr/local/new /data/more /srv/volume/note; ls /usr/local/more")[1]
+        right = code == 0 and found.startswith("newmore\nbefore\n") and "No such file" in found
+        expect(f"it is what it was, {turn}, and so is its volume", right, f"{output} {found}")
+    expect("its service runs", runs_again(machine))
+    listed = machine.check("baluarte box list")
+    expect("the list has the moment", "can go back to fine" in listed, listed)
+
+    code, output = machine.run("baluarte box copy web twin")
+    expect("a copy of a box is made", code == 0, output)
+    command = "baluarte box run twin -- /bin/sh -c 'cat /usr/local/new /data/more; rm /usr/local/new; ls /srv/volume 2> /dev/null; true'"
+    code, output = machine.run(command)
+    expect("it has the same in it, and no volume", output == "newmore", (code, output))
+    expect("and is another one", web(machine, "cat /usr/local/new")[1] == "new")
+    numbers = machine.check("cat /var/lib/baluarte/box/{web,twin}/number; ls /var/lib/baluarte/box/twin").split()
+    expect("with its own number and none of the rest", numbers[0] != numbers[1] and "service" not in numbers, numbers)
+    machine.check("baluarte box remove twin --yes")
+    machine.check("baluarte box volume web mine --off")
+    code, output = machine.run("baluarte box back web fine")
+    expect("a volume that it gave away stays", code == 0 and "mine stays" in output and runs_again(machine), output)
+    machine.check("baluarte box save web fine --off && baluarte box volumes --remove mine")
+    left = machine.check("ls -A /var/lib/baluarte/moment /var/lib/machines")
+    expect("forgotten, nothing of it is there", ".new" not in left and "fine" not in left, left)
+
+
 def renewed(machine):
     """The box of an image gets the next system, and what it keeps is as before."""
     found = web(machine, "ls -d '/var/not there' && cat /data/first")[1]
@@ -580,8 +614,8 @@ def renewed(machine):
     expect("and its volume too", (note := web(machine, "cat /srv/volume/note")[1]) == "before", note)
     listed = machine.check("baluarte box volumes")
     expect("which is on the list", "mine" in listed and listed.endswith("web"), listed)
-    machine.check("baluarte box volume web mine --off && baluarte box volumes --remove mine")
     expect("and the old service runs", runs_again(machine))
+    returns(machine)
     machine.check("baluarte box auto web")
     machine.check("systemctl start baluarte-box-renew.service")
     listed = machine.check("baluarte box list")
