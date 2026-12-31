@@ -178,8 +178,8 @@ def full(image, folder):
         code, output = machine.run("baluarte backup now", 600)
         expect("a disk that does not fit is said, and how to leave it out", code == 1 and "skip data" in output, output)
         expect("and the rest is copied", "Copied, as" in output, output)
-        output = machine.check("baluarte backup skip data && baluarte backup now", 600)
-        expect("left out, all is well", "because you said so: /srv/data" in output, output)
+        code, output = machine.run("baluarte backup skip data && baluarte backup now", 600)
+        expect("left out, all is well", code == 0 and "because you said so: /srv/data" in output, output)
 
 
 def added(image, folder):

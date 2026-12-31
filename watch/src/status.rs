@@ -116,7 +116,7 @@ fn look() -> Status {
         failed_services: ask("systemctl", &["list-units", "--failed", "--plain", "--no-legend", "--full"])
             .map(|text| text.lines().filter_map(|line| Some(line.split_whitespace().next()?.to_owned())).collect()),
         disk_free_percent: ask("df", &["--output=pcent", "/var"]).and_then(|text| free(&text)),
-        added_disks: added(mounts.as_deref().unwrap_or_default())
+        added_disks: added(mounts.as_deref().unwrap_or_default(), Path::new("/sys/class/block"))
             .into_iter()
             .map(|name| {
                 let used = ask("df", &["--output=pcent", &format!("/var/srv/{name}")]);
@@ -216,12 +216,17 @@ fn state(mounts: &str) -> Option<&'static str> {
     Some(if name.is_ok_and(|name| name.starts_with("CRYPT-")) { "encrypted" } else { "not encrypted" })
 }
 
-/// The names of the disks that `baluarte disk` opened, from the list of mounts.
-fn added(mounts: &str) -> Vec<String> {
+/// The names of the disks that `baluarte disk` opened, from the list of mounts. btrfs calls a device what it heard last,
+/// and that is /dev/mapper/disk-data or /dev/dm-1.
+fn added(mounts: &str, blocks: &Path) -> Vec<String> {
     let name = |line: &str| {
         let name = line.split(' ').nth(4)?.strip_prefix("/var/srv/")?;
         let device = line.split_once(" - ")?.1.split(' ').nth(1)?;
-        half_of(device.strip_prefix("/dev/mapper/")?, name).then(|| name.to_owned())
+        let called = match device.strip_prefix("/dev/mapper/") {
+            Some(called) => called.to_owned(),
+            None => fs::read_to_string(blocks.join(device.strip_prefix("/dev/")?).join("dm/name")).ok()?,
+        };
+        half_of(called.trim(), name).then(|| name.to_owned())
     };
     mounts.lines().filter_map(name).collect()
 }
@@ -600,8 +605,13 @@ mod tests {
             + &line("/run/box/data", "/dev/mapper/disk-data")
             + &line("/var/srv/half", "/dev/mapper/twin-half")
             + &line("/var/srv/data-2", "/dev/mapper/disk-data")
-            + &line("/var/srv/other", "/dev/sdb1");
-        assert_eq!(added(&mounts), ["data", "half"]);
+            + &line("/var/srv/other", "/dev/sdb1")
+            + &line("/var/srv/late", "/dev/dm-7");
+        let blocks = std::env::temp_dir().join(format!("baluarte-added-{}", std::process::id()));
+        fs::create_dir_all(blocks.join("dm-7/dm")).unwrap();
+        fs::write(blocks.join("dm-7/dm/name"), "disk-late\n").unwrap();
+        assert_eq!(added(&mounts, &blocks), ["data", "half", "late"]);
+        fs::remove_dir_all(blocks).unwrap();
         let mut status = Status { as_root: true, disk_free_percent: Some(50), ..Status::default() };
         status.added_disks = vec![Added { name: "data".into(), free_percent: Some(9), mirrored: None }];
         assert!(screen(&status).contains("50% free, data 9% free\n"));

@@ -88,7 +88,8 @@ def outlives(image, folder):
         code, output = machine.run("ls -d /srv/data /dev/mapper/disk-data")
         expect("a closed disk stays closed, and leaves no folder", "cannot access" in output and code, output)
         machine.check("baluarte disk open data")
-        machine.check("cd /srv/data && systemd-run --quiet --unit=user --working-directory=/srv/data sleep 1000")
+        # Of the type exec: it is started once the program runs, and so once it is in the folder.
+        machine.check("systemd-run --quiet --unit=user --service-type=exec --working-directory=/srv/data sleep 1000")
         code, output = machine.run("baluarte disk close data")
         expect("a disk that is in use stays", code == 1 and "still uses" in output, output)
         expect("with its files", (kept := machine.run("cat /srv/data/kept")[1]) == secret, kept)
@@ -234,14 +235,14 @@ def halves(image, folder):
 
     with Machine([(disk, "virtio"), (one, "nvme")]) as machine:
         machine.ready()
-        machine.check("baluarte disk close data")
+        expect("open with one half", machine.run("mountpoint --quiet /srv/data")[0] == 0)
         plug(machine, "late", two)
-        comes(machine, "the other half comes back", "baluarte disk open data && mountpoint --quiet /srv/data")
+        comes(machine, "the other half joins by itself", "baluarte disk list | grep -E 'still copying|on both disks'")
         whole(machine, "and gets what it missed")
         right(machine, "every file is right")
         well(machine, "and the machine is well")
 
-        machine.check("cd /srv/data && systemd-run --quiet --unit=user --working-directory=/srv/data sh -c "
+        machine.check("systemd-run --quiet --unit=user --service-type=exec --working-directory=/srv/data sh -c "
                       "'while sleep 0.2; do date > now || exit 1; done'")  # fmt: skip
         machine.ask("device_del", id="late")
         time.sleep(3)

@@ -103,9 +103,9 @@ do_prepare() {
 # Turns to one of the things that are copied: /var, or a disk of `baluarte disk` by its name.
 turn_to() {
   if [ "$1" = /var ]; then
-    from=/var snapshots=$mine/snapshots notes=$mine/disks theirs=$place/$(own_name)
+    from=/var called="this machine" snapshots=$mine/snapshots notes=$mine/disks theirs=$place/$(own_name)
   else
-    from=/var/srv/$1 snapshots=$tops/$1/snapshots notes=$mine/disks-of/$1 theirs=$place/$(own_name).$1
+    from=/var/srv/$1 called=/srv/$1 snapshots=$tops/$1/snapshots notes=$mine/disks-of/$1 theirs=$place/$(own_name).$1
     # Beside the files, where whoever owns them does not get.
     mkdir -p -m 700 $tops "$tops/$1"
     mountpoint --quiet "$tops/$1" || mount -t btrfs -o subvolid=5,nodev,nosuid,noexec,noatime \
@@ -162,21 +162,26 @@ oldest() {
   done | sort | sed -n '1s/^[^ ]* //p'
 }
 
+# Waits for the space of what was dropped. btrfs gives it back later, and only while the disk is there: a copy that did
+# not fit would otherwise keep the next one from fitting too.
+room() { btrfs subvolume sync $place > /dev/null || true; }
+
 # Copies what `turn_to` chose, as $1, to the disk $2. It says what is wrong and fails, so that the others get their turn:
 # then the shell does not stop at an error by itself.
 copy() {
-  local stamp=$1 disk=$2 path parent other used size
+  local stamp=$1 disk=$2 path parent other used size left
   mkdir -p "$theirs" "$notes" && mkdir -p -m 700 "$snapshots" || return 1
   for path in "$theirs"/*; do
     # What a power cut or a pulled cable left.
     [ ! -e "$path" ] || whole "$path" || drop "$path" || return 1
   done
+  room
   parent=$(cat "$notes/$disk" 2> /dev/null) || parent=
   [ -z "$parent" ] || { whole "$snapshots/$parent" && whole "$theirs/$parent"; } || parent=
   used=$(df --output=used -B1M "$from" | tail -n 1)
   size=$(df --output=size -B1M $place | tail -n 1)
   if [ "$from" != /var ] && [ "$used" -gt "$size" ]; then
-    echo "The copy of ${from#/var} did not work: the disk for copies is too small for it. Take a larger one, or leave" \
+    echo "The copy of $called did not work: the disk for copies is too small for it. Take a larger one, or leave" \
       "it out: baluarte backup skip ${from##*/}" >&2
     return 1
   fi
@@ -186,17 +191,20 @@ copy() {
 
   btrfs subvolume snapshot -r "$from" "$snapshots/$stamp" > /dev/null || return 1
   until btrfs send --quiet ${parent:+-p "$snapshots/$parent"} "$snapshots/$stamp" | btrfs receive --quiet "$theirs"; do
+    left=$(df --output=avail -B1M $place | tail -n 1)
     [ ! -e "$theirs/$stamp" ] || drop "$theirs/$stamp"
+    room
     path=$(oldest)
-    if [ "$(df --output=avail -B1M $place | tail -n 1)" -gt 256 ] || [ -z "$path" ]; then
+    if [ "$left" -gt 256 ] || [ -z "$path" ]; then
       drop "$snapshots/$stamp"
-      echo "The copy of ${from#/var} did not work. Those before it are as they were." >&2
+      echo "The copy of $called did not work. Those before it are as they were." >&2
       return 1
     fi
     echo "The disk is full, so its oldest copy goes: ${path#"$place"/}"
-    drop "$path" && btrfs subvolume sync $place > /dev/null || return 1
+    drop "$path" || return 1
+    room
   done
-  whole "$theirs/$stamp" || { echo "The copy of ${from#/var} is not complete." >&2; return 1; }
+  whole "$theirs/$stamp" || { echo "The copy of $called is not complete." >&2; return 1; }
   sync --file-system $place && echo "$stamp" > "$notes/$disk" || return 1
   thin "$theirs"
   tidy
