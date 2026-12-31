@@ -138,7 +138,8 @@ def outlives(image, folder):
         machine.check("baluarte disk remove data")
         listed = machine.check("baluarte disk list; ls /srv /var/lib/baluarte/disk")
         expect("removed, nothing is left of it here", "data" not in listed, listed)
-        machine.check("baluarte disk adopt data --key /run/key")
+        # The restart has emptied /run.
+        machine.check(f"echo {key} > /run/key && baluarte disk adopt data --key /run/key")
         expect("and its files are as they were", (kept := machine.run("cat /srv/data/kept")[1]) == secret, kept)
 
 
