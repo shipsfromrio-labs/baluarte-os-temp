@@ -50,7 +50,8 @@ release() {
 # Opens the disk for copies at $place. $1 is ro or rw. Nothing on it counts as a program or a device: a copy holds the
 # files of every user and every box.
 attach() {
-  local part file=$key
+  # A key that does not fit fails at once, instead of a question that perhaps nobody sees.
+  local part file=$key options=headless=yes
   part=$(copies)
   [ -n "$part" ] || die "No disk for copies is plugged in. To make one: baluarte backup prepare"
   release
@@ -60,9 +61,9 @@ attach() {
     file=$place.key
     (umask 077 && printf %s "$(< "$given")" > "$file")
   elif [ ! -s "$file" ]; then
-    file=-
+    file=- options=timeout=5min,tries=3
   fi
-  SYSTEMD_LOG_LEVEL=warning systemd-cryptsetup attach copies "/dev/$part" "$file" timeout=5min,tries=3 ||
+  SYSTEMD_LOG_LEVEL=warning systemd-cryptsetup attach copies "/dev/$part" "$file" "$options" ||
     die "This key does not open the disk. The one that \`baluarte backup prepare\` showed does: --key FILE"
   mkdir -p -m 700 $place
   mount -t btrfs -o "$1,nodev,nosuid,noexec,noatime,compress=zstd:3" /dev/mapper/copies $place

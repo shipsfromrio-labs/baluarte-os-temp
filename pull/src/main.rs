@@ -6,6 +6,8 @@
 //! folders where the image keeps what must not get lost, and `digest`. If the image still has DIGEST, nothing is there
 //! and the code is 3.
 //!
+//! `pull --login HOST FILE FOLDER` says whether that registry takes the user and the password in the two lines of FILE.
+//!
 //! `curl`, `sha256sum`, `zstd` and `tar` do the work here, as in `baluarte box`. The kernel puts the layers together.
 
 mod layers;
@@ -22,6 +24,9 @@ use crate::registry::Registry;
 fn main() -> ExitCode {
     let arguments: Vec<String> = env::args().skip(1).collect();
     let result = match arguments.as_slice() {
+        [option, host, file, folder] if option == "--login" => {
+            registry::check(host, Path::new(file), Path::new(folder)).map(|()| true)
+        }
         [image, folder] => pull(image, Path::new(folder), None),
         [image, folder, known] => pull(image, Path::new(folder), Some(known)),
         _ => Err(io::Error::other("usage: pull IMAGE FOLDER [DIGEST]")),
@@ -42,7 +47,7 @@ fn pull(image: &str, folder: &Path, known: Option<&str>) -> io::Result<bool> {
         .ok_or_else(|| io::Error::other(format!("{image} is not the name of an image, like docker.io/nginx:1.29")))?;
     eprintln!("Getting {}/{}", image.host, image.path);
     fs::create_dir_all(folder)?;
-    let mut registry = Registry::new(&image, folder);
+    let mut registry = Registry::new(&image, folder)?;
     let (digest, manifest) = registry.manifest()?;
     if known == Some(digest.as_str()) {
         return Ok(false);
