@@ -3,5 +3,3 @@
 console=ttyS0,115200
 # Programs write to the last console: the screen, where there is one.
 console=tty0
-# Until the machine keeps its state on the disk.
-systemd.volatile=state

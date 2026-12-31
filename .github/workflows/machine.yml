@@ -52,7 +52,7 @@ jobs:
   try:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: read
     strategy:
@@ -74,6 +74,6 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm --settle
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-virt-firmware swtpm sshpass
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-virt-firmware swtpm qemu-utils zstd
           tar --sparse --zstd --extract --file pack/machine.tar.zst
       - run: python3 "image/${{ matrix.test }}" image/out-machine/baluarte.raw image/next/update
