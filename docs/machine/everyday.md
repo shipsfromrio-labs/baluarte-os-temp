@@ -5,6 +5,7 @@ What you do on other systems, and how it goes here. All of it stays after a rest
 | To | Command |
 | --- | --- |
 | install a program | [`baluarte box`](programs.md): `apt`, `dnf` and `pacman` are inside a box, not outside |
+| type less, or see what comes next | the Tab key, twice for a list. It knows `baluarte` and the commands of the system |
 | name the machine | `run0 hostnamectl hostname ship` |
 | say where it is | `run0 timedatectl set-timezone America/Sao_Paulo`, and `timedatectl list-timezones` |
 | write a file | `nano notes.txt`, or `run0 nano /etc/hosts` |
@@ -43,7 +44,8 @@ WantedBy=timers.target
 ```
 
 `run0 systemctl enable --now tidy.timer` turns it on, `systemctl list-timers` shows what comes next, and
-`journalctl -u tidy` what it said. For once, without a file: `run0 systemd-run --on-active=2h systemctl poweroff`.
+`journalctl -u tidy` what it said. For once, without a file: `run0 systemd-run --on-active=2h systemctl poweroff`, give
+or take a minute.
 
 A program of a box works here too: `ExecStart=/usr/bin/baluarte box run dev -- backup-my-photos`, without the line
 `User=`.
