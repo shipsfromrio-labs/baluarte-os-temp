@@ -101,6 +101,7 @@ that share a network in the file reach each other under their names, and no box 
   a box write as many users, which a folder of yours cannot tell apart. One that has files stays your folder, and the
   box only reads it if it belongs to root.
 - **A file or a folder with `:ro`** comes in as it is, and the box cannot change it.
+- **`secrets` and `configs`** come from a `file:`, and the box only reads them.
 - **A port of 127.0.0.1** stays closed. From the machine ask the address of the box, as with any service.
 
 What a box cannot be is an error, and nothing is done: `privileged`, `devices`, the socket of Docker, the network of the
@@ -218,7 +219,7 @@ file of a system works too: `create NAME --from URL --sha256 SUM`.
 
 ## What does not work yet
 
-- In a `compose.yaml`: `build`, `secrets`, `configs`, `extends`, several files at once, and more than one box for a
+- In a `compose.yaml`: `build`, `extends`, several files at once, and more than one box for a
   service. `depends_on` does not wait: a program whose database is not there yet ends, and starts again.
 - Programs with windows, sound and the graphics card: a box has none of these.
 - Containers in a box, and the sandbox of Chrome, Flatpak and Bazel: they make user namespaces, which a box refuses.
