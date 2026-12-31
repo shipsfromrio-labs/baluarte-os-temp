@@ -74,12 +74,6 @@ table, so yours can close more and cannot open what is closed here.
 At a cloud, one address gives the keys of the machine to whoever asks. Only root may ask here, and not boxes, cells or
 users. Names and the time come from the same address at some clouds, and stay open.
 
-## Disks
-
-`status` asks each disk how it is, with `smartctl`. When one says that it is failing, that is the first thing you read:
-copy what matters to another disk that day. "Worn" is how much of what its maker promised was written. Many disks go on
-past 100%, and some fail without a word, so a copy elsewhere is still yours to keep. A disk that sleeps is not woken up.
-
 ## Processor
 
 `status` names the flaws of your processor that nothing covers. The system brings no microcode yet, so "no microcode"

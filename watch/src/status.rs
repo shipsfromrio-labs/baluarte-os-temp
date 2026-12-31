@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::signs::{self, Entries};
 use crate::{firewall, history};
@@ -32,8 +31,6 @@ struct Status {
     available: Option<String>,
     failed_services: Option<Vec<String>>,
     disk_free_percent: Option<u32>,
-    /// Only disks that say how they are. A virtual one often does not.
-    disks: Option<Vec<Disk>>,
     memory_free_percent: Option<u32>,
     hottest_celsius: Option<u32>,
     clock_right: Option<bool>,
@@ -49,15 +46,6 @@ struct Status {
     signals: Option<Vec<Signal>>,
     as_root: bool,
     advice: String,
-}
-
-/// What a disk says about itself.
-#[derive(Debug, PartialEq, Eq, Serialize)]
-struct Disk {
-    name: String,
-    failing: bool,
-    /// How much of what its maker promised was written. It can go over 100.
-    worn_percent: Option<u64>,
 }
 
 /// A flaw of the processor that nothing here covers.
@@ -105,7 +93,6 @@ fn look() -> Status {
         failed_services: ask("systemctl", &["list-units", "--failed", "--plain", "--no-legend", "--full"])
             .map(|text| text.lines().filter_map(|line| Some(line.split_whitespace().next()?.to_owned())).collect()),
         disk_free_percent: ask("df", &["--output=pcent", "/var"]).and_then(|text| free(&text)),
-        disks: if as_root { disks() } else { None },
         memory_free_percent: fs::read_to_string("/proc/meminfo").ok().and_then(|text| memory(&text)),
         hottest_celsius: hottest(),
         clock_right: ask("timedatectl", &["show", "--property=NTPSynchronized", "--value"])
@@ -147,29 +134,6 @@ fn yes(text: &str) -> Option<bool> {
 fn free(text: &str) -> Option<u32> {
     let used: u32 = text.lines().nth(1)?.trim().strip_suffix('%')?.parse().ok()?;
     100_u32.checked_sub(used)
-}
-
-/// Every disk that `smartctl` finds and that answers it.
-fn disks() -> Option<Vec<Disk>> {
-    let found = serde_json::from_str(&ask("smartctl", &["--scan", "--json"])?).ok()?;
-    // A disk that sleeps stays asleep.
-    let about = |name: &String| {
-        ask("smartctl", &["--json", "--health", "--attributes", "--nocheck=standby", name])
-            .and_then(|text| disk(name, &serde_json::from_str(&text).ok()?))
-    };
-    Some(names(&found).iter().filter_map(about).collect())
-}
-
-/// The disks in the list of `smartctl --scan`. There is no list at all where there is no disk.
-fn names(found: &Value) -> Vec<String> {
-    let devices = found["devices"].as_array().into_iter().flatten();
-    devices.filter_map(|device| Some(device["name"].as_str()?.to_owned())).collect()
-}
-
-fn disk(name: &str, answer: &Value) -> Option<Disk> {
-    let passed = answer["smart_status"]["passed"].as_bool()?;
-    let worn_percent = answer["endurance_used"]["current_percent"].as_u64();
-    Some(Disk { name: name.to_owned(), failing: !passed, worn_percent })
 }
 
 fn memory(text: &str) -> Option<u32> {
@@ -269,9 +233,6 @@ fn signals() -> Option<Vec<Signal>> {
 /// The one thing to do next: first what stops the machine from doing its work, then what may be an attack, then what
 /// can wait.
 fn advice(status: &Status) -> String {
-    if let Some(disk) = status.disks.iter().flatten().find(|disk| disk.failing) {
-        return format!("The disk {} says that it is failing. Copy what matters to another one now.", disk.name);
-    }
     if let Some([first, ..]) = status.failed_services.as_deref() {
         return format!("Look at what failed: systemctl status {first}");
     }
@@ -325,18 +286,6 @@ fn about_processor(status: &Status) -> String {
         "update the firmware of the board"
     };
     format!("open: {}; {help}", names.join(", "))
-}
-
-fn about_disks(status: &Status) -> String {
-    let Some(disks) = &status.disks else { return UNKNOWN.into() };
-    if disks.is_empty() {
-        return "no disk here says how it is".into();
-    }
-    let about = |disk: &Disk| {
-        let worn = disk.worn_percent.map(|percent| format!(", {percent}% worn")).unwrap_or_default();
-        format!("{} {}{worn}", disk.name, if disk.failing { "IS FAILING" } else { "is well" })
-    };
-    disks.iter().map(about).collect::<Vec<_>>().join("; ")
 }
 
 const UNKNOWN: &str = "not known";
@@ -393,7 +342,6 @@ fn screen(status: &Status) -> String {
         ("Next version", next),
         ("Services", failed),
         ("Disk", percent(status.disk_free_percent)),
-        ("Disk health", about_disks(status)),
         ("Memory", percent(status.memory_free_percent)),
         ("Temperature", or_unknown(heat)),
         ("Clock", choice(status.clock_right, "right", "NOT SET BY THE NETWORK")),
@@ -433,31 +381,6 @@ mod tests {
         assert_eq!(free("df: broken"), None);
         assert_eq!(memory("MemTotal:  2000 kB\nMemFree: 1 kB\nMemAvailable:  500 kB\n"), Some(25));
         assert_eq!(memory("MemTotal: 0 kB\nMemAvailable: 0 kB\n"), None);
-    }
-
-    #[test]
-    fn a_disk_says_how_it_is() {
-        let about = |text: &str| disk("/dev/a", &serde_json::from_str(text).unwrap());
-        let expected = |failing, worn_percent| Some(Disk { name: "/dev/a".into(), failing, worn_percent });
-        let worn = r#"{"smart_status":{"passed":true},"endurance_used":{"current_percent":3}}"#;
-        assert_eq!(about(worn), expected(false, Some(3)));
-        assert_eq!(about(r#"{"smart_status":{"passed":false}}"#), expected(true, None));
-        // One that sleeps, or that does not know.
-        assert_eq!(about(r#"{"smartctl":{"exit_status":2}}"#), None);
-        let found = serde_json::from_str(r#"{"devices":[{"name":"/dev/sda"},{"name":"/dev/nvme0"}]}"#).unwrap();
-        assert_eq!(names(&found), ["/dev/sda", "/dev/nvme0"]);
-        assert!(names(&Value::Null).is_empty());
-    }
-
-    #[test]
-    fn a_failing_disk_comes_before_all_else() {
-        let disk = |name: &str, failing| Disk { name: name.into(), failing, worn_percent: None };
-        let mut status = Status { as_root: true, disks: Some(Vec::new()), ..Status::default() };
-        assert_eq!(about_disks(&status), "no disk here says how it is");
-        status.failed_services = Some(vec!["a.service".into()]);
-        status.disks = Some(vec![disk("/dev/a", false), disk("/dev/b", true)]);
-        assert_eq!(about_disks(&status), "/dev/a is well; /dev/b IS FAILING");
-        assert!(advice(&status).starts_with("The disk /dev/b says"));
     }
 
     #[test]
