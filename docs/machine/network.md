@@ -64,7 +64,8 @@ Id=20
 - WireGuard is in the kernel, and has about 4,000 lines. OpenVPN and IPsec are far larger. For a network that only
   speaks those, put their program in a [box](programs.md); it then serves that box alone.
 - Tailscale and others that build on WireGuard bring their own program, which wants to change the network of the
-  machine. A box does not allow it. Their mode without a network card (`tailscaled --tun=userspace-networking`) does not need it.
+  machine. A box does not allow it. Their mode without a network card (`tailscaled --tun=userspace-networking`)
+  does not need it.
 
 ## What does not work yet
 

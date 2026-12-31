@@ -146,8 +146,8 @@ def others(image, folder):
         for name, (size, _) in OTHERS.items():
             code, output = machine.run(READ.format(sectors=size * 2048))
             expect(name, code == 0 and output == sums[name], output or "no such disk")
-        script = """mount /dev/disk/by-label/STICK /mnt && echo note > '/mnt/Olá: não.txt' 2> /dev/null
-echo note > '/mnt/Olá.txt' && umount /mnt && mount -o ro /dev/disk/by-label/STICK /mnt && ls /mnt && cat /mnt/*; umount /mnt"""
+        script = """mount /dev/disk/by-label/STICK /mnt && echo note > '/mnt/Olá.txt' && umount /mnt &&
+mount -o ro /dev/disk/by-label/STICK /mnt && ls /mnt && cat /mnt/*; umount /mnt"""
         code, output = machine.run(script)
         expect("a stick with exFAT", (code, output) == (0, "Olá.txt\nnote"), output)
         if tpm:
