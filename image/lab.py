@@ -31,6 +31,9 @@ with tempfile.TemporaryDirectory(dir=".") as folder:
         show("sleep 5; baluarte status", "Disk")
         show("baluarte box create web --from docker.io/nginx:1.29-alpine && baluarte box publish web 8080:80 && baluarte box service web; "
              f"sleep 4; curl -sI http://{OWN}:8080/ | head -n 1", "200")
+        show("mkdir -p /srv/gitea && cd /srv/gitea && curl -fsSL -o compose.yaml https://raw.githubusercontent.com/docker/awesome-compose/"
+             "master/gitea-postgres/compose.yaml && baluarte compose up; for i in $(seq 40); do curl -s "
+             f"http://{OWN}:3000/ | grep -o -m 1 Gitea && break; sleep 2; done", "\nGitea")
         show("echo failed: $(systemctl --failed --no-legend --plain) none", "failed: none")
         show("baluarte update; echo code $?", "code 0")
         show("baluarte rollback; echo code $?", "code 0")

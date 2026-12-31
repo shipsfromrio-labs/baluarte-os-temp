@@ -36,6 +36,6 @@ jobs:
           sudo udevadm trigger --name-match=kvm --settle
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-virt-firmware swtpm qemu-utils zstd
-      - run: python3 image/lab.py 2026.12.28 2026.12.29
+      - run: python3 image/lab.py 2026.12.29 2026.12.31
       - if: always()
-        run: python3 image/lab2.py . x 2026.12.29
+        run: python3 image/lab2.py . x 2026.12.31
