@@ -30,7 +30,7 @@ WRONG = []
 PACK = r"""set -e
 mkdir -p /run/seed/{etc,root,tmp,var,usr/bin,usr/lib,usr/local/bin}
 cd /run/seed
-programs=$(command -v bash cat chmod curl head id ls mknod mount rm sleep stat systemd-socket-activate touch tr \
+programs=$(command -v bash cat chmod curl head id ls mkdir mknod mount rm sleep stat systemd-socket-activate touch tr \
   uname unshare)
 cp $programs usr/bin
 for library in $(ldd $programs | grep -o '/[^ ]*[.]so[^ ]*' | sort -u); do cp -L $library usr/lib; done
@@ -342,7 +342,7 @@ def renewed(machine):
     expect("the folders that the image keeps are there", found == "/var/not there\nnew", found)
     script = "mkdir -p /srv/mine; echo note > /srv/mine/note; echo more > /data/more; chmod 600 /data/more; touch /lost"
     expect("the box writes", (result := web(machine, script))[0] == 0, result)
-    for wrong in ("/srv/nothing", "srv/mine", "/srv/../etc", "/out"):
+    for wrong in ("/srv/nothing", "srv/mine", "/srv/../etc", "/bin"):
         code, output = machine.run(f"baluarte box keep web {wrong}")
         expect(f"it cannot keep {wrong}", code == 1, output)
     machine.check("baluarte box keep web /srv/mine")
