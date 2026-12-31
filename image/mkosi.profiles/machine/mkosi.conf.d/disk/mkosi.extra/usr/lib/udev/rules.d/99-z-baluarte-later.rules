@@ -1,0 +1,7 @@
+# In the first of the two steps of a boot (state.target) there is no /var yet. A card for Wi-Fi that is found then wants
+# a service, and that wants the rest of the system, which would start without the files of this machine. The services
+# for switches of radios and for the light of a screen would fail, since they remember things in /var. So these devices
+# want nothing until state-ready.service has udev look at them again. This file comes after 99-systemd.rules.
+TEST=="/run/baluarte/second-step", GOTO="end"
+SUBSYSTEM=="backlight|leds|misc|net|rfkill", ENV{SYSTEMD_WANTS}=""
+LABEL="end"
