@@ -88,7 +88,8 @@ def outlives(image, folder):
         code, output = machine.run("ls -d /srv/data /dev/mapper/disk-data")
         expect("a closed disk stays closed, and leaves no folder", "cannot access" in output and code, output)
         machine.check("baluarte disk open data")
-        machine.check("cd /srv/data && systemd-run --quiet --unit=user --working-directory=/srv/data sleep 1000")
+        # Of the type exec: it is started once the program runs, and so once it is in the folder.
+        machine.check("systemd-run --quiet --unit=user --service-type=exec --working-directory=/srv/data sleep 1000")
         code, output = machine.run("baluarte disk close data")
         expect("a disk that is in use stays", code == 1 and "still uses" in output, output)
         expect("with its files", (kept := machine.run("cat /srv/data/kept")[1]) == secret, kept)
