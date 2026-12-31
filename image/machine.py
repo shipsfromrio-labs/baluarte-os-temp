@@ -57,6 +57,11 @@ def connect(path, process, timeout=20):
     raise BootFailed("QEMU did not start")
 
 
+# The shell is there before D-Bus is. `is-system-running --wait` then fails, or waits for a message that already came.
+VERDICT = """while state=$(timeout 5 systemctl is-system-running 2> /dev/null)
+case $state in running | degraded | maintenance | stopping) false ;; esac; do sleep 0.2; done; echo $state"""
+
+
 class Line:
     """What one serial line said so far, and a way to answer.
 
@@ -175,7 +180,7 @@ class Machine:
             self.shell.wait(f"^{HELLO}$", timeout)
         except BootFailed as error:
             raise BootFailed(f"{error}\nThe console:\n{self.console.text[-3000:]}") from None
-        return self.run("systemctl is-system-running --wait", timeout)[1].strip()
+        return self.run(VERDICT, timeout)[1].strip()
 
     def run(self, command, timeout=120):
         """Runs `command` as root and returns its exit code and what it wrote, errors included."""
