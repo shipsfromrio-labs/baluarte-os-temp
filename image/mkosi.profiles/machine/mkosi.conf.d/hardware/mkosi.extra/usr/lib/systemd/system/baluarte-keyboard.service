@@ -1,0 +1,18 @@
+# systemd leaves the keyboard to udev, which asks for it once, as soon as there is a screen. Before the state is there
+# /etc/vconsole.conf is that of the system, and while state-ready.service lets systemd read everything again nobody hears
+# udev. So this asks once more.
+#
+# A step of its own: the question for the password of the disk waits for systemd-vconsole-setup.service. If that in turn
+# waited for the state, the machine would wait for the disk without asking for its password.
+[Unit]
+Description=Give the console the keyboard of whoever uses this machine
+DefaultDependencies=no
+ConditionPathExists=/dev/tty0
+After=state-ready.service
+Before=sysinit.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/systemctl restart systemd-vconsole-setup.service

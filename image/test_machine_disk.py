@@ -260,14 +260,22 @@ def recovers(image, folder):
         expect("the TPM opens the disk", right, f"{state} {now}")
         machine.check(f"echo {SECRET} > /home/kept")
         stop(machine)
+    question = r"(?i)(passphrase|recovery key|password).*:"
+    # What asks starts at the same time as much else, and once waited for something that waited for the disk.
+    for turn in range(1, 6):
+        with Machine([(disk, "nvme")], tpm=folder / "other") as machine:
+            machine.console.wait(question, 180)
+            expect(f"start {turn} in another machine asks for the key", True)
     with Machine([(disk, "nvme")], tpm=folder / "other") as machine:
         for answer in ("wrong", key[1]):
-            machine.console.wait(r"(?i)(passphrase|recovery key|password).*:", 180)
+            machine.console.wait(question, 180)
             machine.console.send(answer + "\r")
         machine.ready()
         expect("the key opens the disk in another machine", machine.run("cat /home/kept")[1] == SECRET)
         code, output = machine.run("baluarte recovery-key < /dev/null")
         expect("without the TPM and the key there is no new key", code != 0, output)
+        before = machine.check("systemctl list-dependencies --all --plain --after systemd-ask-password-console.service")
+        expect("the question waits for nothing that waits for the disk", "state-ready" not in before, before)
 
 
 def full(image, folder):
