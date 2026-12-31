@@ -210,6 +210,12 @@ do_add() {
   encrypted_disk "$disk" "$mine/$name/new" $work
   mv "$mine/$name/new" "$mine/$name/key"
   attach "$mine/$name/key" || die "$disk could not be opened."
+  # What is yours lies in a part of its own, and is what is mounted from now on. Beside it there is room for what whoever
+  # owns the folder must not touch, like snapshots for a copy.
+  btrfs subvolume create "$place/files" > /dev/null
+  btrfs subvolume set-default "$place/files"
+  umount "$place"
+  attach "$mine/$name/key" || die "$disk could not be opened again."
   btrfs filesystem resize max "$place" > /dev/null
   chown "$person:$group" "$place"
   chmod 750 "$place"
@@ -285,7 +291,7 @@ do_mend() {
   [ "$why" = new ] || btrfs scrub start -B "$place" ||
     die "Something cannot be read on either disk of $name. The files: journalctl -k -g 'checksum error'"
   # What was written while there was only one half is on that one alone.
-  btrfs balance start --quiet -dconvert=raid1,soft -mconvert=raid1,soft "$place"
+  btrfs balance start -dconvert=raid1,soft -mconvert=raid1,soft "$place" > /dev/null
   btrfs device stats --reset "$place" > /dev/null
   sync --file-system "$place"
   rm "$mine/$name/behind"

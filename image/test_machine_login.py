@@ -141,6 +141,7 @@ def first_console(image, folder, key, public):
 
         console.send("br\n")
         console.wait(r"there are:.* br-abnt2\b")
+        console.wait("^Keyboard.*: the one of the US[.] ")
         console.send("br-abnt2\n")
         console.wait("^User name: ")
         said = machine.run("dumpkeys | grep -c -E 'ccedilla|U[+]00e7'; cat /etc/vconsole.conf")[1]

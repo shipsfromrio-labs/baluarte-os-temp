@@ -2,12 +2,14 @@
 # Copy all that is yours to another disk, encrypted, and bring it back
 #
 #   prepare DISK [--erase DISK]     makes DISK one for copies. Everything on it will be gone
-#   now                             copies /home, /etc, the boxes and the rest of /var
+#   now                             copies /home, /etc, the boxes, the rest of /var, and the disks of `baluarte disk`
 #   list                            the copies on the disk that is plugged in
 #   open                            shows them as folders in /run/baluarte/backup, only to read
 #   close                           before you unplug it again
-#   restore COPY                    this machine becomes what it was then, from the next start on
+#   restore COPY                    this machine becomes what it was then, from the next start on. The copy of an
+#                                   added disk, as in HOST.NAME/TIME, fills /srv/NAME, which has to be empty
 #   forget                          after a restore: deletes what was here before
+#   skip NAME                       leaves out the disk /srv/NAME from now on, and `take NAME` does not any more
 #
 # On another machine, list, open and restore ask for the key that `prepare` showed. --key FILE has it in a file.
 #
@@ -18,11 +20,12 @@ set -euo pipefail
 # The functions of `disks` that make a partition and find it by its name now do so for this one.
 label=baluarte-copies
 mine=/var/lib/baluarte/backup
-snapshots=$mine/snapshots
 key=$mine/key
 place=/run/baluarte/backup
 work=/run/baluarte/prepare
 top=/run/baluarte/top
+# The whole of each added disk, of which /srv/NAME shows one part.
+tops=/run/baluarte/tops
 attached=
 
 die() {
@@ -97,13 +100,43 @@ do_prepare() {
   do_now
 }
 
+# Turns to one of the things that are copied: /var, or a disk of `baluarte disk` by its name.
+turn_to() {
+  if [ "$1" = /var ]; then
+    from=/var snapshots=$mine/snapshots notes=$mine/disks theirs=$place/$(own_name)
+  else
+    from=/var/srv/$1 snapshots=$tops/$1/snapshots notes=$mine/disks-of/$1 theirs=$place/$(own_name).$1
+    # Beside the files, where whoever owns them does not get.
+    mkdir -p -m 700 $tops "$tops/$1"
+    mountpoint --quiet "$tops/$1" || mount -t btrfs -o subvolid=5,nodev,nosuid,noexec,noatime \
+      "$(findmnt --noheadings --nofsroot --output SOURCE "$from")" "$tops/$1"
+  fi
+}
+
+# The disks of `baluarte disk` that are to be copied.
+added() {
+  local path
+  for path in /var/lib/baluarte/disk/*/key; do
+    [ -e "$path" ] || continue
+    path=${path%/key}
+    path=${path##*/}
+    if [ -e "$mine/skip/$path" ]; then
+      echo "Not in the copy, because you said so: /srv/$path" >&2
+    elif ! mountpoint --quiet "/var/srv/$path"; then
+      echo "Not in the copy, because it is not there: /srv/$path" >&2
+    else
+      echo "$path"
+    fi
+  done
+}
+
 # Deletes the snapshots here that are not the last one on some disk. The others say what changed since then. A disk that
 # did not come back for three months gets everything again.
 tidy() {
   local path
-  find $mine/disks -type f -mtime +90 -delete
-  for path in $snapshots/*; do
-    [ ! -e "$path" ] || grep -qrx "${path##*/}" $mine/disks || drop "$path"
+  find "$notes" -type f -mtime +90 -delete
+  for path in "$snapshots"/*; do
+    [ ! -e "$path" ] || grep -qrx "${path##*/}" "$notes" || drop "$path"
   done
 }
 
@@ -119,9 +152,60 @@ thin() {
   done
 }
 
-do_now() {
-  local theirs stamp path parent disk other
+# The oldest copy of this machine that has a newer one of the same thing.
+oldest() {
+  local folder path
   local -a kept
+  for folder in "$place/$(own_name)" "$place/$(own_name)".*; do
+    kept=("$folder"/*)
+    for path in "${kept[@]:0:${#kept[@]}-1}"; do echo "${path##*/} $path"; done
+  done | sort | sed -n '1s/^[^ ]* //p'
+}
+
+# Copies what `turn_to` chose, as $1, to the disk $2. It says what is wrong and fails, so that the others get their turn:
+# then the shell does not stop at an error by itself.
+copy() {
+  local stamp=$1 disk=$2 path parent other used size
+  mkdir -p "$theirs" "$notes" && mkdir -p -m 700 "$snapshots" || return 1
+  for path in "$theirs"/*; do
+    # What a power cut or a pulled cable left.
+    [ ! -e "$path" ] || whole "$path" || drop "$path" || return 1
+  done
+  parent=$(cat "$notes/$disk" 2> /dev/null) || parent=
+  [ -z "$parent" ] || { whole "$snapshots/$parent" && whole "$theirs/$parent"; } || parent=
+  used=$(df --output=used -B1M "$from" | tail -n 1)
+  size=$(df --output=size -B1M $place | tail -n 1)
+  if [ "$from" != /var ] && [ "$used" -gt "$size" ]; then
+    echo "The copy of ${from#/var} did not work: the disk for copies is too small for it. Take a larger one, or leave" \
+      "it out: baluarte backup skip ${from##*/}" >&2
+    return 1
+  fi
+  other=$(btrfs subvolume list -o "$from" | sed 's/^.* path //' |
+    grep -v -e 'lib/baluarte/backup/snapshots/' -e '^restored-[^/]*$') || other=
+  [ -z "$other" ] || printf 'Not in the copy, because it is a subvolume of its own: %s\n' "$other" >&2
+
+  btrfs subvolume snapshot -r "$from" "$snapshots/$stamp" > /dev/null || return 1
+  until btrfs send --quiet ${parent:+-p "$snapshots/$parent"} "$snapshots/$stamp" | btrfs receive --quiet "$theirs"; do
+    [ ! -e "$theirs/$stamp" ] || drop "$theirs/$stamp"
+    path=$(oldest)
+    if [ "$(df --output=avail -B1M $place | tail -n 1)" -gt 256 ] || [ -z "$path" ]; then
+      drop "$snapshots/$stamp"
+      echo "The copy of ${from#/var} did not work. Those before it are as they were." >&2
+      return 1
+    fi
+    echo "The disk is full, so its oldest copy goes: ${path#"$place"/}"
+    drop "$path" && btrfs subvolume sync $place > /dev/null || return 1
+  done
+  whole "$theirs/$stamp" || { echo "The copy of ${from#/var} is not complete." >&2; return 1; }
+  sync --file-system $place && echo "$stamp" > "$notes/$disk" || return 1
+  thin "$theirs"
+  tidy
+  echo "Copied, as ${theirs#"$place"/}/$stamp."
+}
+
+do_now() {
+  local stamp disk wrong=0 what
+  local -a all
   need_state
   if [ "${1:-}" = --if-there ]; then
     [ -n "$(copies)" ] && ! mountpoint --quiet $place || return 0
@@ -132,42 +216,35 @@ do_now() {
   attach rw
   btrfs filesystem resize max $place > /dev/null
   disk=$(findmnt --noheadings --output UUID $place)
-  theirs=$place/$(own_name)
   stamp=$(now_utc)
-  mkdir -p "$theirs" $snapshots $mine/disks
-  for path in "$theirs"/*; do
-    # What a power cut or a pulled cable left.
-    [ ! -e "$path" ] || whole "$path" || drop "$path"
+  mapfile -t all < <(echo /var; added)
+  for what in "${all[@]}"; do
+    turn_to "$what"
+    copy "$stamp" "$disk" || wrong=1
   done
-  parent=$(cat "$mine/disks/$disk" 2> /dev/null) || parent=
-  [ -z "$parent" ] || { whole "$snapshots/$parent" && whole "$theirs/$parent"; } || parent=
-  other=$(btrfs subvolume list -o /var | sed 's/^.* path //' |
-    grep -v -e 'lib/baluarte/backup/snapshots/' -e '^restored-[^/]*$') || other=
-  [ -z "$other" ] || printf 'Not in the copy, because it is a subvolume of its own: %s\n' "$other" >&2
-  for path in /var/lib/baluarte/disk/*/key; do
-    [ ! -e "$path" ] || echo "Not in the copy, because it is a disk of its own: /srv/$(basename "${path%/key}")" >&2
-  done
-
-  btrfs subvolume snapshot -r /var "$snapshots/$stamp" > /dev/null
-  until btrfs send --quiet ${parent:+-p "$snapshots/$parent"} "$snapshots/$stamp" | btrfs receive --quiet "$theirs"; do
-    [ ! -e "$theirs/$stamp" ] || drop "$theirs/$stamp"
-    kept=("$theirs"/*)
-    if [ "$(df --output=avail -B1M $place | tail -n 1)" -gt 256 ] || [ ${#kept[@]} -lt 2 ]; then
-      drop "$snapshots/$stamp"
-      die "The copy did not work. Those before it are as they were."
-    fi
-    echo "The disk is full, so its oldest copy goes: ${kept[0]##*/}"
-    drop "${kept[0]}"
-    btrfs subvolume sync $place > /dev/null
-  done
-  whole "$theirs/$stamp" || die "The copy is not complete."
-  sync --file-system $place
-  echo "$stamp" > "$mine/disks/$disk"
-  thin "$theirs"
   release
-  tidy
+  [ $wrong = 0 ] || die "Not everything was copied."
   echo "$stamp" > $mine/last
-  echo "Copied, as $(own_name)/$stamp. You can unplug the disk."
+  echo "You can unplug the disk."
+}
+
+do_skip() {
+  local path
+  [ -s "/var/lib/baluarte/disk/${1:-}/key" ] && [[ $1 != */* ]] || die "There is no such disk: baluarte disk list"
+  mkdir -p $mine/skip
+  touch "$mine/skip/$1"
+  rm -rf "$mine/disks-of/$1"
+  if mountpoint --quiet "/var/srv/$1"; then
+    turn_to "$1"
+    for path in "$snapshots"/*; do [ ! -e "$path" ] || drop "$path"; done
+  fi
+  echo "/srv/$1 is not copied any more. The copies that there are stay."
+}
+
+do_take() {
+  [ -e "$mine/skip/${1:?Which disk?}" ] || die "This disk is not left out."
+  rm "$mine/skip/$1"
+  echo "/srv/$1 is copied again, from the next copy on."
 }
 
 do_list() {
@@ -191,12 +268,40 @@ show_top() {
   mount -t btrfs -o subvolid=5,nodev,noatime "$(findmnt --noheadings --nofsroot --output SOURCE /var)" $top
 }
 
+# Brings the copy $1 back to the added disk $2.
+restore_disk() {
+  local entire=$tops/$2
+  mountpoint --quiet "/var/srv/$2" || die "First there has to be a disk for it: baluarte disk add DISK $2"
+  [ -z "$(ls -A "/var/srv/$2")" ] ||
+    die "/srv/$2 is not empty. To take single files out of a copy: baluarte backup open"
+  turn_to "$2"
+  mkdir -p -m 700 "$entire/arriving"
+  [ ! -e "$entire/arriving/${1##*/}" ] || drop "$entire/arriving/${1##*/}"
+  btrfs send --quiet "$place/$1" | btrfs receive --quiet "$entire/arriving"
+  whole "$entire/arriving/${1##*/}" || die "The copy did not come over completely. Nothing was changed."
+  umount "/var/srv/$2" || die "Something uses /srv/$2. Nothing was changed."
+  [ ! -e "$entire/new" ] || drop "$entire/new"
+  btrfs subvolume snapshot "$entire/arriving/${1##*/}" "$entire/new" > /dev/null
+  btrfs subvolume set-default "$entire/new"
+  # From here on a power cut leaves the files, and at most an empty part beside them.
+  sync --file-system "$entire"
+  drop "$entire/arriving/${1##*/}"
+  [ ! -e "$entire/files" ] || drop "$entire/files"
+  mv "$entire/new" "$entire/files"
+  /usr/lib/baluarte/commands/disk open "$2"
+}
+
 do_restore() {
   local copy=${1:-} name=${1:-}
   need_state
   attach ro
   name=${copy##*/}
   [[ $copy == */* && $copy != *..* ]] && whole "$place/$copy" || die "There is no copy \"$copy\": baluarte backup list"
+  if [[ $copy == *.*/* ]]; then
+    copy=${copy%/*}
+    restore_disk "$copy/$name" "${copy##*.}"
+    return
+  fi
   show_top
   mkdir -p -m 700 $top/arriving
   [ ! -e "$top/arriving/$name" ] || drop "$top/arriving/$name"
@@ -228,8 +333,8 @@ do_forget() {
 }
 
 leave() {
-  local code=$?
-  ! mountpoint --quiet $top || umount $top
+  local code=$? path
+  for path in $top $tops/*; do ! mountpoint --quiet "$path" || umount "$path"; done
   [ -z "$attached" ] || release || code=1
   rm -rf $work $place.key
   exit $code
@@ -245,7 +350,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 case $verb in
-  prepare | now | list | open | close | restore | forget) ;;
+  prepare | now | list | open | close | restore | forget | skip | take) ;;
   *) echo "Usage: baluarte backup <what>"; sed -n 's/^#   \(.*\)/  \1/p' "$0"; [ -z "$verb" ] || exit 2; exit 0 ;;
 esac
 [ "$(id -u)" = 0 ] || die "Only root can do this."

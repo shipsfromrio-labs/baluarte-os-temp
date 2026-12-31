@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from machine import Machine  # noqa: E402
 from test_machine_disk import GIB, WRONG, empty, expect, holds, restart, start_of, stop, written  # noqa: E402
 
-TROUBLE = "journalctl -b -u 'baluarte-disks*' --no-pager; ls -l /dev/mapper; findmnt; baluarte disk list"
+TROUBLE = "journalctl -b -u 'baluarte-disk*' --no-pager; ls -l /dev/mapper; findmnt; baluarte disk list"
 # A box as `box create` leaves it, without its system: enough to ask what it would see.
 BOX = """mkdir -p /var/lib/baluarte/box/den && cd /var/lib/baluarte/box/den && echo 9 > number && touch reach ports
 echo /var/srv/data/work > shares"""
@@ -69,6 +69,8 @@ def outlives(image, folder):
         expect("the folder has the room of the whole disk", room > 2900, f"{room} MiB")
         owner = machine.check("stat -c %U:%a /srv/data")
         expect("it belongs to who it is for, and nobody else gets in", owner == "ana:750", owner)
+        part = machine.check("findmnt --noheadings --output FSROOT /srv/data; ls -A /srv/data")
+        expect("whose part of the disk is not all of it", part == "/files", part)
         machine.check(f"echo {secret} > /srv/data/kept; mkdir /srv/data/work; chown -R 1000:1000 /srv/data; sync")
         code, output = machine.run("baluarte disk add nvme0n1 data --erase nvme0n1")
         expect("nothing takes the disk while it is in use", code == 1, output)

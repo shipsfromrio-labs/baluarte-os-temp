@@ -258,7 +258,7 @@ def tell(m):
     m.check(look)
     expect(got() == [], "once")
     Told.away = True
-    m.check(f"systemctl reset-failed; echo '{KEY} zoe' >> /root/.ssh/authorized_keys")
+    m.check(f"systemctl reset-failed; echo '{KEY.replace('VYQU', 'WmFu')} zoe' >> /root/.ssh/authorized_keys")
     time.sleep(ROUNDS)
     m.check(look)
     now = status(m)

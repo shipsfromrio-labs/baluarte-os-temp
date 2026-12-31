@@ -73,8 +73,8 @@ If the disk is not there, the machine starts without it, and `baluarte status` s
 that nothing fills the disk of the system by mistake, and a box that shares a folder of it waits instead of starting
 from nothing.
 
-`baluarte backup` leaves it out, and says so. Ubuntu and Fedora ask you for a partition, a `crypttab`, an `fstab` and a
-`nofail` for the same.
+`baluarte backup` copies it too, unless you say `baluarte backup skip data`. Ubuntu and Fedora ask you for a partition,
+a `crypttab`, an `fstab` and a `nofail` for the same.
 
 ### The same files on two disks
 
@@ -98,8 +98,7 @@ new key, which opens both on another machine. There is as much room as on the sm
 Only the disk with the newest files opens alone. The other one waits for it, so that you never have two halves that
 each go on by themselves.
 
-A mirror is no copy: a file that you delete is gone from both. For that there is `baluarte backup`, for the files on the
-disk of the system.
+A mirror is no copy: a file that you delete is gone from both. For that there is `baluarte backup`.
 
 Once a month the machine reads all that its disks keep and compares it with its checksums, when nobody else needs them.
 A mirror mends itself then. With one disk you learn it while your copy still has the file: `baluarte status`. To do it
