@@ -136,6 +136,12 @@ fn keyboard(name: &str) -> io::Result<()> {
     Ok(())
 }
 
+/// Whether somebody chose a keyboard already. The system comes with that of the US.
+fn chosen(settings: &str) -> bool {
+    let name = settings.lines().filter_map(|line| line.strip_prefix("KEYMAP=")).next_back().unwrap_or_default();
+    !matches!(name.trim_matches(['"', '\'']), "" | "us")
+}
+
 /// What to say to somebody who typed `name`, which is no keyboard: those that have it in their name.
 fn like(name: &str, keymaps: &BTreeSet<String>) -> String {
     let close: Vec<&str> = keymaps.iter().filter(|known| known.contains(name)).map(String::as_str).take(12).collect();
@@ -253,7 +259,7 @@ fn ask() -> io::Result<()> {
          Some questions make the first user, who may also become administrator.\n"
     );
     // Before the password, so that it is typed as it will be from now on.
-    if !fs::read_to_string(KEYBOARD).unwrap_or_default().contains("KEYMAP=") {
+    if !chosen(&fs::read_to_string(KEYBOARD).unwrap_or_default()) {
         let keymaps = keymaps();
         let read = until("Keyboard, like br-abnt2, de or fr. Empty: the one of the US. ", |name| {
             if name.is_empty() || keymaps.contains(name) { Ok(()) } else { Err(like(name, &keymaps)) }
@@ -356,6 +362,12 @@ fn run_here(program: &str, args: &[&str]) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_keyboard_of_the_factory_is_not_a_choice() {
+        assert!(!chosen("") && !chosen("KEYMAP=us\n") && !chosen("FONT=x\nKEYMAP=\"us\"\n"));
+        assert!(chosen("FONT=x\nKEYMAP=br-abnt2\n"));
+    }
 
     #[test]
     fn a_part_of_a_name_finds_the_keyboard() {
