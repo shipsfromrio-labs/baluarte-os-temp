@@ -658,7 +658,8 @@ RUN exit 7
 FROM localhost:5000/test/web:1
 WORKDIR /srv/deep/er
 COPY --from=build --chown=web /src/made ./
-COPY text /out/through
+COPY links /
+COPY text /way/through
 COPY <<END /etc/settings
 who is $WHO
 END
@@ -690,7 +691,7 @@ def baked(machine):
 
     for name, text in {"Dockerfile": DOCKERFILE, "text": "one", "secret": "x", ".dockerignore": "secret\n"}.items():
         write(name, text)
-    machine.check("ln -s /etc /srv/app/etc")
+    machine.check("mkdir -p /srv/app/links && ln -s /etc /srv/app/etc && ln -s /etc /srv/app/links/way")
     before = left()
     code, output = machine.run("cd /srv/app && baluarte box create cook --from . --target broken", 300)
     right = code == 1 and "Dockerfile: line 15, RUN: it ended with 7" in output
