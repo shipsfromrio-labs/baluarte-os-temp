@@ -1,0 +1,8 @@
+[Unit]
+Description=Download a newer version of the system, and say so
+
+[Service]
+Type=oneshot
+EnvironmentFile=/usr/lib/baluarte/update.conf
+EnvironmentFile=-/etc/baluarte/update.conf
+ExecStart=/usr/lib/baluarte/commands/update --background

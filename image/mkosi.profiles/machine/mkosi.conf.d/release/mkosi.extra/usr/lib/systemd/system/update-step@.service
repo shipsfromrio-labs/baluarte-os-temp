@@ -1,0 +1,37 @@
+# One step of `baluarte update`: look, fetch or check. This is what speaks to a server and reads what it sent, so it is
+# nobody, sees nothing of the machine, and can write only to its own folder.
+[Unit]
+Description=Step of an update: %i
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+EnvironmentFile=/usr/lib/baluarte/update.conf
+EnvironmentFile=-/etc/baluarte/update.conf
+ExecStart=/usr/lib/baluarte/update %i
+# `baluarte update` shows this to whoever asked.
+StandardOutput=truncate:/run/baluarte/update.log
+StandardError=inherit
+TimeoutStartSec=6h
+# This also makes the system read-only and gives it a /tmp of its own.
+DynamicUser=yes
+User=baluarte-update
+StateDirectory=baluarte/update
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+PrivateDevices=yes
+ProcSubset=pid
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

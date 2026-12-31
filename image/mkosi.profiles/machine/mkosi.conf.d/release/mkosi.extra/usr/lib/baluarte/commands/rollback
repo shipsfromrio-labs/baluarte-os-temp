@@ -1,0 +1,39 @@
+#!/usr/bin/bash
+# Go back to the other version of the system
+#
+# The boot loader starts the newest version that has attempts left, and the name of its file says how many. Without any,
+# a version stays on the disk and is passed over, as if it had failed its trial: the next update then takes its slot.
+set -euo pipefail
+[ $# -eq 0 ] || { echo "Usage: baluarte rollback" >&2; exit 2; }
+[ "$EUID" -eq 0 ] || { echo "Only root can change the version of the system." >&2; exit 1; }
+mkdir -p /run/baluarte
+exec 9> /run/baluarte/update.lock
+flock --nonblock 9 || { echo "Another update or rollback is at work." >&2; exit 1; }
+. /usr/lib/os-release
+
+version() { local name=${1##*/}; name=${name#baluarte_}; name=${name%.efi}; echo "${name%%+*}"; }
+running=$(bootctl --print-stub-path)
+case ${running##*/} in
+  baluarte_*) running=$(version "$running") ;;
+  *) running=$IMAGE_VERSION ;; # A power cut can leave a short name: see repair-entries.
+esac
+cd /efi/EFI/Linux
+own='' other=''
+for entry in baluarte_*.efi; do
+  if [ ! -s "$entry" ]; then continue; fi
+  if [ "$(version "$entry")" = "$running" ]; then own=$entry; else other=$entry; fi
+done
+[ -n "$own" ] || { echo "The boot partition does not have version $running, which runs." >&2; exit 1; }
+[ -n "$other" ] || { echo "Version $running is the only one on this machine." >&2; exit 1; }
+target=$(version "$other")
+
+if [ "$(printf '%s\n' "$target" "$running" | sort --version-sort | tail -n 1)" = "$target" ]; then
+  # From the older version to the newer one, which is on trial again.
+  case $other in *+0*) mv "$other" "baluarte_$target+3-0.efi" ;; esac
+else
+  case $other in *+0*) echo "Version $target did not prove itself, so there is no way back to it." >&2; exit 1 ;; esac
+  case $own in *+0*) ;; *) mv "$own" "baluarte_$running+0-1.efi" ;; esac
+fi
+sync --file-system .
+rm -f /run/motd.d/50-baluarte-update
+echo "Version $target starts with the next restart. This is $running."
