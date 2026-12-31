@@ -1,0 +1,2 @@
+enable setup.service
+enable sshd.service

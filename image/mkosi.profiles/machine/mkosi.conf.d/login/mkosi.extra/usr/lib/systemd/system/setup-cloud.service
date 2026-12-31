@@ -1,0 +1,23 @@
+# systemd knows the clouds and how to ask each of them. It takes a key, a name and answers in one declared form, and
+# never runs what the cloud says. This starts systemd's own program, and keeps what it brings away from every other
+# service: otherwise any credential, of any name, goes to whichever service asks for that name later.
+[Unit]
+Description=Ask the cloud who gets this machine
+ConditionPathExists=!/var/lib/baluarte/setup.done
+RequiresMountsFor=/var/lib/baluarte
+Wants=network-online.target
+After=systemd-imdsd.socket network-online.target
+Before=setup.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# A cloud that does not answer must not keep the machine from starting. The console then asks.
+ExecStart=-/usr/lib/systemd/systemd-imds --import
+TimeoutStartSec=2min
+RuntimeDirectory=baluarte-cloud
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+BindPaths=/run/baluarte-cloud:/run/credstore
+# Here it would leave a copy of everything, for all to read, and credentials that only this machine can open.
+TemporaryFileSystem=/run/systemd/imds /run/credstore.encrypted
