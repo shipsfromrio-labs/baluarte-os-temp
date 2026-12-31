@@ -1,0 +1,23 @@
+[Unit]
+Description=Firewall: nothing comes in but what was opened
+DefaultDependencies=no
+# Before any network, and that can be early: at a cloud, systemd asks for the settings of the machine before
+# sysinit.target. There is no ExecStop: whoever stops this service by mistake keeps the rules.
+After=local-fs.target
+Before=network-pre.target sysinit.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/baluarte/watch firewall
+ExecReload=/usr/lib/baluarte/watch firewall --strict
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_NETLINK AF_UNIX
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=sysinit.target

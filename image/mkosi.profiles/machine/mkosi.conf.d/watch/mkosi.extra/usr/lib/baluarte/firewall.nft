@@ -1,0 +1,78 @@
+# The firewall: nothing comes in but SSH, what a network needs, and the ports of /etc/baluarte/open-ports. Everything
+# goes out, except questions to the cloud about this machine. `watch firewall` fills the empty sets and loads all of it
+# in one step, so there is no moment without rules. Other tables of nftables are left alone.
+table inet baluarte
+delete table inet baluarte
+table inet baluarte {
+	set open_tcp {
+		type inet_service
+		flags interval
+		auto-merge
+	}
+	set open_udp {
+		type inet_service
+		flags interval
+		auto-merge
+	}
+	# Who may ask the cloud: root, and the service of systemd that asks for everybody else. In a box root has another
+	# number, and a cell never runs as root.
+	set system {
+		typeof meta skuid
+		elements = { 0 }
+	}
+	# Where clouds answer with the secrets of the machine, from hwdb.d/40-imds.hwdb of systemd. 169.254.170.2 and .23
+	# give the keys of a container at AWS, 168.63.129.16 is the agent of Azure, and fd20:ce::254 is Google's.
+	set cloud4 {
+		type ipv4_addr
+		elements = { 169.254.169.254, 169.254.42.42, 169.254.170.2, 169.254.170.23, 100.100.100.200, 168.63.129.16 }
+	}
+	set cloud6 {
+		type ipv6_addr
+		elements = { fd00:ec2::254, fd00:ec2::23, fd00:42::42, fd00:c1::a9fe:a9fe, fd20:ce::254, fe80::a9fe:a9fe }
+	}
+
+	chain input {
+		type filter hook input priority filter; policy drop;
+		iif lo accept
+		ct state established,related accept
+		icmp type echo-request accept
+		icmpv6 type { echo-request, nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, mld-listener-query } accept
+		# The answer about an address can come before this machine has one, or from another address than was asked.
+		udp sport 67 udp dport 68 accept
+		ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
+		# Only root can listen here, and does so while SSH is on. Off, the kernel answers that nobody is there.
+		tcp dport 22 accept
+		tcp dport @open_tcp accept
+		udp dport @open_udp accept
+		# A box asks this machine for its address.
+		iifname "ve-*" udp dport 67 accept
+	}
+
+	chain output {
+		type filter hook output priority filter; policy accept;
+		meta skuid @system accept
+		jump cloud
+	}
+
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+		jump cloud
+		ct state established,related accept
+		iifname "ve-*" accept
+		# Ports of a box that somebody opened with the box.
+		ct status dnat accept
+	}
+
+	# The same address gives names, time and leases at some clouds, and those are for everybody.
+	chain cloud {
+		ip daddr @cloud4 meta l4proto { tcp, udp } th dport != { 53, 67, 123 } goto refuse
+		ip6 daddr @cloud6 meta l4proto { tcp, udp } th dport != { 53, 123, 547 } goto refuse
+	}
+
+	# An answer at once. Whoever is met with silence tries again for minutes.
+	chain refuse {
+		counter
+		meta l4proto tcp reject with tcp reset
+		reject
+	}
+}
