@@ -101,7 +101,7 @@ pub fn reserved(name: &str, list: &str) -> bool {
     list.lines().any(|line| {
         let mut fields = line.split(':');
         fields.next() == Some(name)
-            && !fields.nth(1).and_then(|id| id.parse().ok()).is_some_and(|id| PEOPLE.contains(&id))
+            && !fields.nth(1).and_then(|id| id.parse::<u32>().ok()).is_some_and(|id| PEOPLE.contains(&id))
     })
 }
 

@@ -211,7 +211,7 @@ fn console(prompt: &[String]) -> io::Result<()> {
         && let Err(error) = ask()
     {
         println!("\nThat did not work: {error}\nThe questions start again.\n");
-        // systemd starts this again at once, and gives up on a program that ends too often.
+        // systemd starts this again. Somebody has to be able to read that first.
         thread::sleep(Duration::from_secs(3));
         return Ok(());
     }
