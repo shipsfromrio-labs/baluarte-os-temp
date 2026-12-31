@@ -296,11 +296,14 @@ ip link add near type veth peer name far netns other
 ip address add fd00:9::1/64 dev near nodad
 ip link set near up
 ip -n other address add fd00:9::2/64 dev far nodad
+ip -n other link set lo up
 ip -n other link set far up
 """
-DETAIL = """for at in fd62:616c:7561:1::2/80 OWN/8080; do echo "$at:"; timeout 5 bash -c "exec 3<> /dev/tcp/$at && cat <&3"; done
+DETAIL = """for at in fd62:616c:7561:1::2/80 OWN/8080; do
+echo "$at:"; timeout 5 bash -c "exec 3<> /dev/tcp/$at && cat <&3"; done
 baluarte box run den -- /bin/sh -c 'cat /proc/net/tcp6 /proc/net/if_inet6'
-nft list table ip6 io.systemd.nat; nft list table inet baluarte | grep counter; cat /proc/net/nf_conntrack; ip -6 route"""
+nft list table ip6 io.systemd.nat; nft list table inet baluarte | grep counter
+cat /proc/net/nf_conntrack; ip -6 route"""
 
 
 def six(machine):
@@ -320,10 +323,11 @@ def six(machine):
     machine.check(f"baluarte box publish den 8080:80 && baluarte box stop den && baluarte box service den -- {serve}")
     # Nothing outside gets in through QEMU this way. So a network of its own, with one cable to here, is the stranger.
     machine.check(OTHER)
-    ask = "ip netns exec other timeout 5 bash -c 'exec 3<> /dev/tcp/fd00:9::1/8080 && cat <&3'"
-    said = machine.run(f"for i in $(seq 20); do {ask} 2> /dev/null && break; sleep 0.5; done")[1]
-    detail = "" if said else machine.run(f"{ask}; {DETAIL.replace('OWN', own)}")[1]
-    expect("a port that is published is there too", said == "the box", f"{said} {detail}")
+    for who, start, there in (("others", "ip netns exec other ", "fd00:9::1"), ("this machine", "", own)):
+        ask = f"{start}timeout 5 bash -c 'exec 3<> /dev/tcp/{there}/8080 && cat <&3'"
+        said = machine.run(f"for i in $(seq 20); do {ask} && break; sleep 0.5; done")[1]
+        detail = "" if said.endswith("the box") else machine.run(DETAIL.replace("OWN", own))[1]
+        expect(f"a port that is published is there for {who}", said.endswith("the box"), f"{said} {detail}")
     machine.check("ip netns delete other; baluarte box unpublish den 8080 && baluarte box service den --off")
     host.shutdown()
 
@@ -601,6 +605,7 @@ services:
       WHO: ${WHO:-nobody}
     volumes: ["files:/data", "./conf:/etc/app:ro", "./new:/new"]
     depends_on: [store]
+    secrets: [word]
   store:
     image: localhost:5000/test/web:1
     container_name: the_store
@@ -612,6 +617,8 @@ services:
     mem_limit: 256m
 volumes:
   files:
+secrets:
+  word: {file: ./conf/settings}
 """
 
 
@@ -664,6 +671,8 @@ def composed(machine):
     code, output = app("cat /data/first /etc/app/settings; touch /data/made /new/made; touch /etc/app/made")
     right = code != 0 and "newer" in output and "color = red" in output and "Read-only" in output
     expect("a volume starts with the files of the image, and settings are only read", right, output)
+    said = app("cat /run/secrets/word; echo x > /run/secrets/word")[1]
+    expect("and so is a secret", "color = red" in said and "Read-only" in said, said)
     other = machine.run("baluarte box run store -- /bin/sh -c 'ls /data; touch /data/more'")
     expect("the other one sees them and cannot write", "made" in other[1] and "Read-only" in other[1], other)
     found = machine.check("stat -c '%u %n' /var/lib/baluarte/volume/blog.*; stat -c %a /var/lib/baluarte/volume")

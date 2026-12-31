@@ -68,6 +68,8 @@ const RIGHTS: [&str; 11] = [
 ];
 /// Where `baluarte box volume` has them.
 const VOLUMES: &str = "/var/lib/baluarte/volume";
+/// Files that the top of a compose file names, and where a box has them if it does not say.
+const FILES: [(&str, &str); 2] = [("secrets", "/run/secrets"), ("configs", "")];
 /// What programs in containers ask for to know the time. A box has the time zone of the machine.
 const TIME: [&str; 2] = ["/etc/localtime", "/etc/timezone"];
 
@@ -78,6 +80,8 @@ struct Reader<'a> {
     notes: Vec<String>,
     /// The volumes at the top of the file, with the name that each one has here.
     volumes: Vec<(String, String)>,
+    /// Those of `FILES`: which of the two, the name, and the file of the machine.
+    files: Vec<(&'static str, String, PathBuf)>,
 }
 
 /// The name of a project is in the file, or else it is that of its folder.
@@ -97,11 +101,11 @@ pub fn project(file: &Node, folder: &Path, variables: &mut Variables) -> Result<
 
 pub fn make(file: &Node, folder: &Path, mut variables: Variables) -> Result<Plan> {
     let project = project(file, folder, &mut variables)?;
-    let mut reader = Reader { folder, project, variables, notes: Vec::new(), volumes: Vec::new() };
+    let mut reader = Reader { folder, project, variables, notes: Vec::new(), volumes: Vec::new(), files: Vec::new() };
     let Node::Map(top) = file else { return Err("this is no file for compose".into()) };
     for (name, _) in top {
-        if !matches!(name.as_str(), "name" | "services" | "volumes" | "networks" | "version") && !name.starts_with("x-")
-        {
+        let known = ["name", "services", "volumes", "networks", "version", "secrets", "configs"];
+        if !known.contains(&name.as_str()) && !name.starts_with("x-") {
             return Err(format!("{name}: a box does not know this"));
         }
     }
@@ -141,6 +145,15 @@ pub fn make(file: &Node, folder: &Path, mut variables: Variables) -> Result<Plan
         }
         if !matches!(options.get("ipam"), Node::Nothing) {
             reader.notes.push(format!("{place}: every box gets another address than there"));
+        }
+    }
+
+    for (kind, _) in FILES {
+        for (name, options) in entries(file.get(kind))? {
+            only(options, &["file", "labels", "name"], &format!("{kind}: {name}"))?;
+            let path = reader.text(options.get("file"))?;
+            let path = path.ok_or_else(|| format!("{kind}: {name}: say in which file: it is"))?;
+            reader.files.push((kind, name.clone(), resolved(&folder.join(path))));
         }
     }
 
@@ -257,6 +270,11 @@ impl Reader<'_> {
             "volumes" => {
                 for volume in list(value)? {
                     self.volume(service, volume)?;
+                }
+            }
+            "secrets" | "configs" => {
+                for file in list(value)? {
+                    self.file(service, key, file)?;
                 }
             }
             "networks" => match value {
@@ -514,6 +532,28 @@ impl Reader<'_> {
         Ok(())
     }
 
+    /// A secret or a config: a file of the machine that the box only reads.
+    fn file(&mut self, service: &mut Service, kind: &str, node: &Node) -> Result<()> {
+        let (name, target) = if let Node::Map(_) = node {
+            only(node, &["source", "target", "uid", "gid", "mode"], "")?;
+            if ["uid", "gid", "mode"].iter().any(|key| !matches!(node.get(key), Node::Nothing)) {
+                self.notes.push(format!("{}: {kind} keep the owner and the rights of their file", service.name));
+            }
+            (self.text(node.get("source"))?.unwrap_or_default(), self.text(node.get("target"))?)
+        } else {
+            (self.text(node)?.unwrap_or_default(), None)
+        };
+        let found = self.files.iter().find(|(other, one, _)| *other == kind && *one == name);
+        let path = found.map(|(_, _, path)| path.clone());
+        let path = path.ok_or_else(|| format!("{name} is not under {kind}: at the end of the file"))?;
+        let place = FILES.iter().find(|(other, _)| *other == kind).map_or("", |(_, place)| place);
+        let target = target.unwrap_or(name);
+        let target = if target.starts_with('/') { target } else { format!("{place}/{target}") };
+        let target = inside(&target).ok_or_else(|| format!("{target:?} is no file in a box"))?;
+        service.shares.push((path, target, true));
+        Ok(())
+    }
+
     fn memory(&mut self, service: &mut Service, node: &Node) -> Result<()> {
         if let Some(text) = self.text(node)? {
             let size = text::mebibytes(&text).ok_or_else(|| format!("{text} is no size"))?;
@@ -675,6 +715,21 @@ volumes:
     }
 
     #[test]
+    fn secrets_and_configs_are_files_that_a_box_reads() {
+        let file = "services: {a: {image: x, secrets: [word, {source: word, target: other}], configs: [{source: conf, \
+                    target: /etc/x.conf}, conf]}}\nsecrets: {word: {file: ./word.txt}}\nconfigs: {conf: {file: ../c}}";
+        let service = plan(file).unwrap().services.remove(0);
+        let home = "/var/home/ana";
+        let wanted = [
+            (format!("{home}/My App/word.txt"), "/run/secrets/word"),
+            (format!("{home}/My App/word.txt"), "/run/secrets/other"),
+            (format!("{home}/c"), "/etc/x.conf"),
+            (format!("{home}/c"), "/conf"),
+        ];
+        assert_eq!(service.shares, wanted.map(|(path, place)| (path.into(), place.into(), true)));
+    }
+
+    #[test]
     fn only_a_common_network_connects() {
         let file = "services:\n a: {image: x, networks: [front]}\n b: {image: x, networks: {front: , back: {aliases: \
                     [store]}}}\n c: {image: x, networks: [back]}\n d: {image: x}\n";
@@ -716,6 +771,7 @@ volumes:
             ("ports: [\"1-3:1-2\"]", "as many ports"),
             ("ports: [\"0:80\"]", "no port"),
             ("depends_on: [z]", "which is not in this file"),
+            ("secrets: [z]", "z is not under secrets"),
             ("depends_on: [a]", "in a circle"),
             ("deploy: {replicas: 2}", "one box for each"),
             ("colour: red", "colour: a box does not know this"),
@@ -730,7 +786,9 @@ volumes:
             "services:",
             "services: {a: {}}",
             "services: {a b: {image: x}}",
-            "services: {a: {image: x}}\nsecrets: {}",
+            "services: {a: {image: x}}\nmodels: {}",
+            "services: {a: {image: x}}\nsecrets: {b: {environment: B}}",
+            "services: {a: {image: x}}\nsecrets: {b: {}}",
         ] {
             assert!(plan(file).is_err(), "{file}");
         }
