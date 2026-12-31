@@ -14,6 +14,7 @@ A Linux system for a computer, a virtual machine or a cloud, on which people and
 | join a private network, or give the machine a fixed address | `baluarte vpn` | [network.md](network.md) |
 | keep copies of your files on another disk | `baluarte backup` | [backup.md](backup.md) |
 | run a service from an image, with its database | `baluarte box service`, `reach`, `publish` | [programs.md](programs.md) |
+| run all that a `compose.yaml` describes | `baluarte compose` | [programs.md](programs.md) |
 | let an agent work with those programs and nothing else of yours | `baluarte box agent` | [programs.md](programs.md) |
 | let it go on by itself, also after a restart | `baluarte box job` | [programs.md](programs.md) |
 | give a box a newer system, and keep its data | `baluarte box renew` | [programs.md](programs.md) |

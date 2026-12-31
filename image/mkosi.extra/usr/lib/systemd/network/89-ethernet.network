@@ -8,6 +8,8 @@ Kind=!*
 [Network]
 # The routers say whether IPv6 has a server to ask as well.
 DHCP=ipv4
+# Also on a machine that sends the packets of others on, as one with boxes does. A router would not ask.
+IPv6AcceptRA=yes
 # Nobody here wants to know which router is at the other end of the cable.
 LLDP=no
 

@@ -15,15 +15,15 @@ def project(name, url, port, wanted, more=""):
 cd /srv/{name} && baluarte compose show
 cd /srv/{name} && baluarte compose up
 baluarte box list; baluarte box volumes
-ip=10.213.$(cat $(grep -l '^tcp:{port}:' /var/lib/baluarte/box/*/ports | head -n 1 | xargs dirname)/number).2; inside=$(sed -n 's/^tcp:{port}://p' /var/lib/baluarte/box/*/ports | head -n 1); for i in $(seq 90); do curl -sL --max-time 20 http://$ip:$inside/ | grep -o -m 1 '{wanted}' && break; sleep 2; done || true; echo "{name}: $i tries"; [ $i -lt 90 ] || journalctl -b -u 'baluarte-box@*' --no-pager --output=short | tail -n 80
+ip=10.213.$(cat $(grep -l '^tcp:{port}:' /var/lib/baluarte/box/*/ports | head -n 1 | xargs dirname)/number).2; inside=$(sed -n 's/^tcp:{port}://p' /var/lib/baluarte/box/*/ports | head -n 1); for i in $(seq 60); do curl -sL --connect-timeout 2 --max-time 10 http://$ip:$inside/ | grep -o -m 1 '{wanted}' && break; sleep 2; done || true; echo "{name}: $i tries"; [ $i -lt 60 ] || {{ baluarte box list; journalctl -b --no-pager --output=short | grep -v "audit" | tail -n 120; }}
 cd /srv/{name} && baluarte compose up
 cd /srv/{name} && baluarte compose down --volumes --yes; baluarte box list; baluarte box volumes; df -h /var | tail -n 1"""
 
 
 STEPS = "\n".join([
+    project("wordpress", f"{AWESOME}/wordpress-mysql/compose.yaml", 80, "WordPress"),
     project("miniflux", f"{RAW}/miniflux/v2/main/contrib/docker-compose/basic.yml", 80, "Miniflux"),
     project("gitea", f"{AWESOME}/gitea-postgres/compose.yaml", 3000, "Gitea"),
-    project("wordpress", f"{AWESOME}/wordpress-mysql/compose.yaml", 80, "WordPress"),
     project("nextcloud", f"{AWESOME}/nextcloud-redis-mariadb/compose.yaml", 80, "Nextcloud"),
     project("metrics", f"{NGINX}/compose.yaml", 9090, "Prometheus",
             f"mkdir -p prometheus grafana; curl -fsSL -o prometheus/prometheus.yml {NGINX}/prometheus/prometheus.yml; "
