@@ -12,6 +12,25 @@ import test_machine_login as login
 from machine import Machine
 
 
+SPY = r"""#!/bin/bash
+# systemd-shutdown lets a process of root live whose name starts with @.
+echo $$ > /sys/fs/cgroup/cgroup.procs
+exec > /dev/kmsg 2>&1 < /dev/null
+cd /
+n=0
+while [ $n -lt 25 ]; do
+  read -r c < /proc/1/comm
+  if [ "$c" != systemd ]; then
+    n=$((n + 1))
+    while read -r l; do echo "SPY$n map $l"; done < <(grep -H /etc /proc/[0-9]*/maps)
+    while read -r l; do echo "SPY$n fd $l"; done < <(ls -l /proc/[0-9]*/fd /proc/[0-9]*/cwd 2> /dev/null | grep -E '^/proc|/etc|/var' | grep -B1 -E -- '-> /(etc|var)')
+    [ $n != 3 ] || while read -r l; do echo "SPY$n ns $l"; done < <(readlink /proc/[0-9]*/ns/mnt | sort | uniq -c; ps ax -o pid,args | grep -v '\[')
+  fi
+  sleep 0.05
+done
+"""
+
+
 def say(machine, command, seconds=120):
     code, output = machine.run(command, seconds)
     print(f"$ {command}\n{output[-9000:]}\n[{code}]", flush=True)
@@ -25,11 +44,14 @@ def stop(folder):
         print("===== stop", machine.ready(), flush=True)
         say(machine, "cat /proc/self/mountinfo")
         machine.run("systemctl log-level debug; echo 8 > /proc/sys/kernel/printk; echo on > /proc/sys/kernel/printk_devkmsg")
+        machine.run("cat > /run/spy << 'END'\n" + SPY + "END\nchmod +x /run/spy; mount -o remount,exec /run")
+        machine.run("(exec -a @spy setsid bash /run/spy) > /dev/null 2>&1 < /dev/null &")
+        say(machine, "sleep 1; ps ax -o pid,args | grep spy; grep -H /etc /proc/1/maps; ls -l /proc/1/fd | grep /etc")
         machine.run("systemctl --no-block reboot")
         print("=====", machine.ready(), flush=True)
         text = machine.console.text
         start = text.find("systemd-shutdown[1]")
-        print(text[max(start - 2000, 0) : start + 14000])
+        print(text[max(start - 2000, 0) : start + 24000])
 
 
 def cloud(folder):
@@ -45,21 +67,19 @@ def cloud(folder):
     }), encoding="utf-8")
     log = folder / "asked"
     program = folder / "serve.sh"
-    program.write_text(f"#!/bin/bash\nexec {sys.executable} {Path(login.__file__).resolve()} --cloud {answers} 2>> {log}\n")
+    program.write_text(f"#!/bin/bash\necho $(date +%T.%N) >> {log}\nexec {sys.executable} {Path(login.__file__).resolve()} --cloud {answers} 2>> {log}\n")
     program.chmod(0o755)
     port = login.free_port()
     card = f"virtio-net-pci,net=169.254.169.0/24,guestfwd=tcp:{login.CLOUD_IP}:80-cmd:{program}"
     maker = ["-smbios", "type=1,manufacturer=OpenStack Foundation"]
     with Machine(login.copy(Path(sys.argv[1]), folder, "cloud"), card=card, ssh=port, extra=maker) as machine:
         print("===== cloud", machine.ready(), flush=True)
-        say(machine, "sleep 10; systemctl list-jobs --no-pager; ip addr; ip route; networkctl --no-pager")
-        say(machine, "systemctl list-units --all --no-pager '*imds*' '*setup*' '*ssh*'")
-        say(machine, "journalctl -b --no-pager -o short-monotonic -u 'systemd-imds*' -u 'setup*' -u 'ssh*' -u systemd-networkd")
-        say(machine, "for u in setup-cloud.service systemd-imds-import.service systemd-imds-early-network.service; do "
-                     "systemctl cat $u; systemctl status --no-pager -l $u; done")
-        say(machine, "find /run/credstore /run/baluarte-cloud /run/systemd/imds; head -c 400 /run/baluarte-cloud/*; "
-                     "cat /etc/hostname; hostnamectl --no-pager; getent passwd 1000; ls -la /home/*/.ssh")
-        say(machine, f"curl -v --max-time 5 http://{login.CLOUD_IP}/1.0/meta-data/hostname")
+        say(machine, "mkdir -p /run/systemd/system/systemd-imdsd@.service.d; printf '[Service]\\nEnvironment=SYSTEMD_LOG_LEVEL=debug\\n' > "
+                     "/run/systemd/system/systemd-imdsd@.service.d/d.conf; systemctl daemon-reload")
+        say(machine, "for k in /1.0/meta-data/hostname /1.0/meta-data/public-ipv4 /1.0/meta-data/public-keys/0/openssh-key "
+                     f"/openstack/latest/user_data; do curl -sS -w '%{{http_code}} %{{time_total}}\\n' --max-time 5 http://{login.CLOUD_IP}$k; done")
+        say(machine, "rm -rf /run/systemd/imds/cache; SYSTEMD_LOG_LEVEL=debug /usr/lib/systemd/systemd-imds --import", 200)
+        say(machine, "journalctl -b --no-pager -o short-monotonic | grep -i imds | tail -150")
         print(log.read_text() if log.exists() else "nothing on stderr")
 
 
