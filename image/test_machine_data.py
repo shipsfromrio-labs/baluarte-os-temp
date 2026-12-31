@@ -197,10 +197,11 @@ def halves(image, folder):
         shown = machine.check("baluarte status")
         expect("the status says it", re.search(r"^Disk .*data \d+% free on two disks$", shown, re.MULTILINE), shown)
 
-        # Writes over the middle of one half, below the file system, as a bad disk would.
+        # Writes over one half, below the file system, as a bad disk would. The first 16 MiB are the head of the
+        # encryption, and the next one says what file system it is. The files can be anywhere behind those.
         machine.check("baluarte disk close data")
         part = "/dev/nvme1n1p1"
-        machine.check(f"dd if=/dev/urandom of={part} bs=1M seek=100 count=2500 conv=notrunc status=none && sync")
+        machine.check(f"dd if=/dev/urandom of={part} bs=1M seek=18 count=2800 conv=notrunc status=none && sync")
         machine.check("baluarte disk open data")
         right(machine, "with one half spoiled, every file reads right")
         code, output = machine.run("baluarte disk check", 300)
