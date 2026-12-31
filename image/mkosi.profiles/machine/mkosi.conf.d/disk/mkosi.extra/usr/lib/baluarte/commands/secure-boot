@@ -138,11 +138,12 @@ with_tpm() {
 }
 
 # Has the TPM give the key of the disk while its registers $1 are as they are now.
+# --tpm2-pcrlock= : not also while they are as systemd-pcrlock foresaw, which an older version of this system asked.
 bind() {
   local part
   part=$(with_tpm) || return 0
-  systemd-cryptenroll --unlock-tpm2-device=auto --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs="$1" "$part" \
-    > $work/log 2>&1 || { cat $work/log >&2; return 1; }
+  systemd-cryptenroll --unlock-tpm2-device=auto --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs="$1" \
+    --tpm2-pcrlock= "$part" > $work/log 2>&1 || { cat $work/log >&2; return 1; }
 }
 
 # From here to the end of the next start the disk opens on this TPM whatever starts. $1 is what somebody wants.
