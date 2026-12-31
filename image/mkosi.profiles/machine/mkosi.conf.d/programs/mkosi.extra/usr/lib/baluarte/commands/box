@@ -145,7 +145,8 @@ set_up() {
   for name; do
     number=$(< "$state/$name/number")
     # Only the machine and the box are on this network. Its packets go to the world as those of the machine. `hatch` sets
-    # the other end of both addresses.
+    # the other end of both addresses. The one that starts with fe80 is there because the kernel asks from it where the
+    # box is, when a packet of somebody else comes for it.
     cat > "/run/systemd/network/70-box-$name.network" << END
 [Match]
 Kind=veth
@@ -156,7 +157,7 @@ RequiredForOnline=no
 Address=10.213.$number.1/30
 Address=fd62:616c:7561:$(printf %x "$number")::1/64
 IPMasquerade=both
-LinkLocalAddressing=no
+LinkLocalAddressing=ipv6
 IPv6AcceptRA=no
 LLDP=no
 END
