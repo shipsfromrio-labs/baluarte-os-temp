@@ -26,7 +26,7 @@ partition() {
     state_image "$image" $folder/empty || return
   fi
   state_definition "$(systemd-id128 --uuid machine-id)" "${2:-off}" "$image" > $folder/definitions/state.conf
-  systemd-repart --dry-run=no --seed=random --tpm2-pcrlock= --definitions=$folder/definitions "/dev/$1"
+  systemd-repart --dry-run=no --seed=random --definitions=$folder/definitions "/dev/$1"
   code=$?
   rm -rf $folder
   return $code

@@ -110,24 +110,16 @@ class Machine:
     `card` is a network card of QEMU. `network` lets it reach the world, and `ssh` is a port of 127.0.0.1 on the host
     that leads to port 22 of the machine. `credentials` are names and texts for systemd. `tpm` is the folder of a TPM,
     which remembers there what it holds; swtpm must be installed. `shell` can be left out to see what a stranger sees.
-    `firmware` is a program for the firmware and the file with its settings, which stay there when the machine is off.
     """
 
     def __init__(
         self, disks, card="virtio-net-pci", network=False, ssh=None, credentials=None, tpm=None, memory=2048, cpus=2,
-        shell=True, extra=(), firmware=None,
+        shell=True, extra=(),
     ):  # fmt: skip
         self.disks, self.card, self.network, self.ssh, self.tpm = disks, card, network, ssh, tpm
         self.credentials, self.memory, self.cpus = dict(credentials or {}), memory, cpus
-        self.with_shell, self.extra, self.firmware = shell, extra, firmware
+        self.with_shell, self.extra = shell, extra
         self.process = self.chip = None
-
-    def chosen_firmware(self, temp):
-        if not self.firmware:
-            return firmware(temp)
-        code, settings = self.firmware
-        return ["-drive", f"if=pflash,format=raw,readonly=on,file={code}",
-                "-drive", f"if=pflash,format=raw,file={settings}"]  # fmt: skip
 
     def arguments(self, temp):
         forward = f",hostfwd=tcp:127.0.0.1:{self.ssh}-:22" if self.ssh else ""
@@ -135,7 +127,7 @@ class Machine:
         args = [
             "qemu-system-x86_64", "-name", "baluarte-machine", "-machine", "q35,accel=kvm", "-cpu", "host",
             "-m", str(self.memory), "-smp", str(self.cpus), "-nodefaults", "-no-user-config", "-display", "none",
-            *self.chosen_firmware(temp), "-vga", "std", "-device", "qemu-xhci", "-device", "usb-kbd",
+            *firmware(temp), "-vga", "std", "-device", "qemu-xhci", "-device", "usb-kbd",
             "-device", "i6300esb", "-action", "watchdog=reset", "-device", "virtio-rng-pci",
             "-nic", f"user,model={self.card},restrict={'off' if self.network else 'on'}{forward}",
             *(word for name in lines for word in (

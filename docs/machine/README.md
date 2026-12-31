@@ -35,9 +35,8 @@ A Linux system for a computer, a virtual machine or a cloud, on which people and
 
 Security, first:
 
-- There is no signature that the firmware of a computer you bought knows, so Secure Boot has to be off to install. Until
-  you turn it on with a key of the machine, somebody who has the whole computer, and not just its disk, can start
-  another system on it and read the encrypted disk: [secure-boot.md](secure-boot.md).
+- There is no signature that the firmware of a computer you bought knows, so Secure Boot has to be off. Then somebody
+  who has the whole computer, and not just its disk, can start another system on it and read the encrypted disk.
 - Updates are signed with a key that is only for the alphas. A later release brings the one that stays.
 - The fixes for flaws of the processor, the microcode, are in the kernel, and no real processor has taken them from it
   yet. `baluarte status` names the flaws that stay open. In a virtual machine this is up to the host.
