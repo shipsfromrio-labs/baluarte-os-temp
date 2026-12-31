@@ -40,11 +40,14 @@ out, up to 4 GiB of it hold what was not used for a while, compressed.
 
 ## The processor's own flaws
 
-**This alpha brings no microcode, the fixes that Intel and AMD publish for their processors.** On a computer whose
-firmware is old, the flaws of the processor that need such a fix stay open, and one program may read what another one
-keeps secret. Update the firmware from the maker of the computer first. In a virtual machine or a cloud this is the work
-of the host.
+Intel and AMD publish fixes for flaws of their processors, the microcode. This kernel carries them for every processor
+that it runs on, and gives the processor its own at each start, before anything else runs. Two exceptions:
 
+- the servers of Intel called Xeon 6, which get theirs with the firmware of the board;
+- the newest fixes for some processors of AMD. The kernel takes only those whose sum it knows, since a flaw of these
+  processors lets a false one pass.
+
+**We have not seen it work on a real processor yet**: our tests run in virtual machines, where only the host can do this.
 See what your processor lacks:
 
 ```
@@ -52,9 +55,12 @@ grep . /sys/devices/system/cpu/vulnerabilities/*
 grep -m 1 microcode /proc/cpuinfo
 ```
 
-A line of the first command with `Vulnerable`, and above all with `no microcode`, is an open flaw. The second is the
-version you have. Intel lists the current ones in its
+A line of the first command with `Vulnerable`, and above all with `no microcode`, is an open flaw: look for a newer
+firmware of the board. The second is the version you have. Intel lists the current ones in its
 [release notes](https://github.com/intel/Intel-Linux-Processor-Microcode-Data-Files/blob/main/releasenote.md).
+
+Other systems hand these files to the kernel in an initrd. This kernel takes none, so they are inside it, as in ChromeOS,
+and cost it 10 MB of memory. `kernel/microcode.sh` names the versions.
 
 ## How it is made
 

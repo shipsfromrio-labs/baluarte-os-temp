@@ -13,14 +13,18 @@ usage() {
   cat << 'END'
 Usage: baluarte box <command>
   create NAME [--from SOURCE]        a new box from debian (the default), fedora, ubuntu, alpine or arch
+  create NAME --from IMAGE           or from an image, like docker.io/nginx:1.29
   create NAME --from URL --sha256 SUM  or from any tar file of a system
   enter NAME                         a shell in it
   run NAME -- COMMAND...             one command in it
   list                               the boxes, and what they share
   share NAME FOLDER                  lets the box read and write a folder; nothing is shared unless you say so
   unshare NAME FOLDER                takes it back
+  publish NAME PORT[:INSIDE][/udp]   whoever reaches PORT of the machine gets INSIDE of the box
+  unpublish NAME PORT[/udp]          closes it again
   limit NAME [--memory 2G] [--cpus 2]  what the box may use; without options, up to 3/4 of the memory
-  service NAME -- COMMAND...         runs this whenever the machine is on; `service NAME --off` ends that
+  service NAME [-- COMMAND...]       runs this whenever the machine is on, or what the image of the box says;
+                                     `service NAME --off` ends that
   export NAME PROGRAM                puts a program of the box among your own
   agent NAME [--connect PORT]... -- COMMAND...
                                      one command in a cell: it sees the programs of the box, and may change only the
@@ -144,6 +148,10 @@ do_mounts() {
         echo "$folder is not shared with box $1 this time: $unsound" >&2
       fi
     done < "$state/$1/shares"
+    if [ -s "$state/$1/ports" ]; then
+      echo "[Network]"
+      sed 's/^/Port=/' "$state/$1/ports"
+    fi
   } > "/run/systemd/nspawn/$1.nspawn"
 }
 
@@ -164,11 +172,13 @@ do_create() {
   if [[ $from == *://* ]]; then
     [[ $sum =~ ^[0-9a-f]{64}$ ]] || die "for a file from elsewhere, give its SHA-256 with --sha256"
     urls=("$from")
+  elif [[ $from == */* ]]; then
+    [ -z "$sum" ] || die "an image has its sum in its name: $from@sha256:$sum"
   else
     [ -z "$sum" ] || die "the sum of $from is part of this system"
     while read -r -a source && [ "${source[0]-}" != "$from" ]; do :; done < "$library/box/sources"
     [[ $from =~ ^[a-z]+$ ]] && [ ${#source[@]} -gt 2 ] || die "the sources are $(sed -n 's/^\([a-z]*\) .*/\1/p' \
-      "$library/box/sources" | xargs), or a URL"
+      "$library/box/sources" | xargs), an image like docker.io/$from, or a URL"
     sum=${source[1]} urls=("${source[@]:2}")
   fi
 
@@ -192,12 +202,15 @@ do_create() {
     fi
     rm -f "$temp/file"
   done
-  [ -e "$temp/file" ] || die "no server gave the right file, and nothing was opened"
-
-  # zstd opens gzip and xz too, and lets a plain tar file through. The box gets its devices from systemd-nspawn.
-  mkdir "$temp/tree"
-  zstd -dcf "$temp/file" | tar --extract --directory "$temp/tree" --numeric-owner --anchored \
-    --exclude='dev/*' --exclude='./dev/*' --exclude='root.x86_64/dev/*'
+  if [ ${#urls[@]} = 0 ]; then
+    "$library/pull" "$from" "$temp" || die "there is no box from this"
+  else
+    [ -e "$temp/file" ] || die "no server gave the right file, and nothing was opened"
+    # zstd opens gzip and xz too, and lets a plain tar file through. The box gets its devices from systemd-nspawn.
+    mkdir "$temp/tree"
+    zstd -dcf "$temp/file" | tar --extract --directory "$temp/tree" --numeric-owner --anchored \
+      --exclude='dev/*' --exclude='./dev/*' --exclude='root.x86_64/dev/*'
+  fi
   tree=$temp/tree
   if [ ! -d "$tree/usr" ]; then
     # The one of Arch has everything in a folder, next to a list of its packages.
@@ -210,6 +223,10 @@ do_create() {
   mkdir "$state/$name"
   : > "$state/$name/shares"
   echo "$from" > "$state/$name/source"
+  if [ -e "$temp/image" ]; then
+    mv "$temp/image" "$state/$name/image"
+    echo "This is $from as of today. For the same one again: --from ${from%@*}@$(< "$temp/digest")"
+  fi
   echo "$number" > "$state/$name/number"
   set_up "$name"
   if [ "${#source[@]}" -gt 0 ] && [ -e "$library/box/$from.setup" ]; then
@@ -248,7 +265,7 @@ do_enter() {
 }
 
 do_list() {
-  local folder name on shares
+  local folder name on shares ports
   for folder in "$state"/*/; do
     [ -e "$folder/number" ] || continue
     name=$(basename "$folder")
@@ -256,7 +273,9 @@ do_list() {
     [ "$on" = active ] && on=on || on=off
     [ ! -e "$folder/service" ] || on="$on, a service"
     shares=$(paste -sd ' ' "$folder/shares")
-    printf '%-12s %-14s from %s, shares %s\n' "$name" "$on" "$(< "$folder/source")" "${shares:-nothing}"
+    ports=$(sed -E 's/^(...):(.*):(.*)/\2:\3\/\1/' "$folder/ports" 2> /dev/null | paste -sd ' ') || true
+    printf '%-12s %-14s from %s, shares %s%s\n' "$name" "$on" "$(< "$folder/source")" "${shares:-nothing}" \
+      "${ports:+, publishes $ports}"
   done
 }
 
@@ -288,6 +307,32 @@ do_unshare() {
   when "$1"
 }
 
+# systemd-nspawn sends what arrives at the port on to the box, and the firewall lets through what is sent on.
+do_publish() {
+  local usage="usage: baluarte box publish NAME PORT[:INSIDE][/udp]" kind port inside other
+  lock
+  check_box "${1-}"
+  [[ ${2-} =~ ^([1-9][0-9]{0,4})(:([1-9][0-9]{0,4}))?(/(tcp|udp))?$ ]] || die "$usage"
+  port=${BASH_REMATCH[1]} inside=${BASH_REMATCH[3]:-${BASH_REMATCH[1]}} kind=${BASH_REMATCH[5]:-tcp}
+  [ "$port" -le 65535 ] && [ "$inside" -le 65535 ] || die "$usage"
+  [ "$kind:$port" != tcp:22 ] || die "port 22 is how people get into this machine"
+  other=$(grep -ls "^$kind:$port:" "$state"/*/ports | head -n 1) || true
+  [ -z "$other" ] || die "port $port already leads to box $(basename "$(dirname "$other")")"
+  echo "$kind:$port:$inside" >> "$state/$1/ports"
+  when "$1"
+}
+
+do_unpublish() {
+  local port=${2-} kind=tcp
+  lock
+  check_box "${1-}"
+  [[ $port != */udp ]] || kind=udp
+  port=${port%/*}
+  [[ $port =~ ^[0-9]+$ ]] && grep -qs "^$kind:$port:" "$state/$1/ports" || die "box $1 does not publish ${2-}"
+  sed -i "/^$kind:$port:/d" "$state/$1/ports"
+  when "$1"
+}
+
 do_limit() {
   local name=${1-} limits=''
   lock
@@ -310,16 +355,27 @@ do_limit() {
 
 do_service() {
   local name=${1-}
+  local -a image=()
   lock
   check_box "$name"
   shift
+  if [ $# = 0 ] && [ -e "$state/$name/image" ]; then
+    # The user, the folder, how many variables, the variables, and then the command.
+    mapfile -d '' image < "$state/$name/image"
+    [ ${#image[@]} -gt $((3 + image[2])) ] || die "the image of box $name names no program: service $name -- COMMAND..."
+  fi
   systemctl --no-warn stop "baluarte-box@$name.service"
   if [ "$*" = --off ]; then
     rm -f "$state/$name/service"
   else
     [ "${1-}" != -- ] || shift
-    [ $# -gt 0 ] || die "usage: baluarte box service NAME -- COMMAND..., or --off"
-    printf 'exec %s\n' "$(quote "$@")" > "$state/$name/service"
+    if [ $# -gt 0 ]; then
+      printf 'exec %s\n' "$(quote "$@")" > "$state/$name/service"
+    elif [ ${#image[@]} -gt 0 ]; then
+      : > "$state/$name/service"
+    else
+      die "usage: baluarte box service NAME -- COMMAND..., or --off"
+    fi
   fi
   set_up "$name"
 }
@@ -423,7 +479,8 @@ do_remove() {
 }
 
 case ${1-} in
-  create | enter | run | list | share | unshare | limit | service | export | agent | stop | remove | up | mounts)
+  create | enter | run | list | share | unshare | publish | unpublish | limit | service | export | agent | stop \
+    | remove | up | mounts)
     command=do_$1
     shift
     "$command" "$@"

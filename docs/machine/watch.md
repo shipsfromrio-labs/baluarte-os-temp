@@ -66,7 +66,8 @@ echo 443/tcp | run0 tee --append /etc/baluarte/open-ports
 run0 systemctl reload firewall
 ```
 
-A line is a port or a range, `60000-61000/udp`. A line that is neither is left out, and `reload` says so.
+A line is a port or a range, `60000-61000/udp`. A line that is neither is left out, and `reload` says so. For a program
+in a box, `baluarte box publish` is enough, and nothing goes here.
 
 Rules of your own go in another table of `nftables`, which this one does not touch. A port has to be open in every
 table, so yours can close more and cannot open what is closed here.
@@ -74,10 +75,18 @@ table, so yours can close more and cannot open what is closed here.
 At a cloud, one address gives the keys of the machine to whoever asks. Only root may ask here, and not boxes, cells or
 users. Names and the time come from the same address at some clouds, and stay open.
 
+## Disks
+
+`status` asks each NVMe and SATA disk how it is, but not those behind USB. When one says that it is failing, that is the
+first thing you read: copy what matters to another disk that day. "Worn" is how much of what its maker promised was
+written, and only NVMe says it. Many disks go on past 100%, and some fail without a word, so a copy elsewhere is still
+yours to keep. A disk that sleeps is not woken up.
+
 ## Processor
 
-`status` names the flaws of your processor that nothing covers. The system brings no microcode yet, so "no microcode"
-means that the firmware of the board is what to update. In a virtual machine only the owner of the host can do that.
+`status` names the flaws of your processor that nothing covers. "No microcode" means that the kernel brings no fix for
+this processor, so the firmware of the board is what to update. In a virtual machine only the owner of the host can do
+that.
 
 ## How others do it
 

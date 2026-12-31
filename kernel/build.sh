@@ -5,7 +5,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 here=$PWD out=$PWD/out
 fragments=("$here/base.config")
-[ "${EDITION:-guest}" = guest ] || { fragments+=("$here/$EDITION.config"); out=$here/out-$EDITION; }
+if [ "${EDITION:-guest}" != guest ]; then
+  # A virtual machine gets the fixes for flaws of the processor from its host, and a computer from its kernel.
+  fragments+=("$here/$EDITION.config" /var/tmp/microcode.config)
+  out=$here/out-$EDITION
+  ./microcode.sh /var/tmp/microcode /var/tmp/microcode.config "$out/licenses"
+fi
 # Of two files that name the same option, the later one counts. So no edition takes back an option of security.
 fragments+=("$here/security.config")
 
