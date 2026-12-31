@@ -246,8 +246,11 @@ fn date(text: &str) -> bool {
 
 /// Versions are numbers with dots between them, and systemd puts such versions in the same order as this does.
 fn numbers(version: &str) -> Option<Vec<u32>> {
-    let digits = |part: &&str| part.bytes().all(|byte| byte.is_ascii_digit());
-    version.split('.').map(|part| Some(part).filter(digits)?.parse().ok()).collect()
+    let number = |part: &str| -> Option<u32> {
+        // A number may start with a plus sign for Rust, and not for systemd.
+        if part.starts_with('+') { None } else { part.parse().ok() }
+    };
+    version.split('.').map(number).collect()
 }
 
 /// Whether a list that is signed names something newer than what runs. Dates of this form are in order as text.

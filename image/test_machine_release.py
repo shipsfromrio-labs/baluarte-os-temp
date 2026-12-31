@@ -230,8 +230,10 @@ def main(image, update=None):
 
             print(machine.ready())
             check("the timer", machine.run("systemctl is-active baluarte-update.timer")[0] == 0)
-            code, said = machine.run("baluarte update --check")
-            check("a build without a key", code == 1 and ("names no key" in said or "did not come" in said), said)
+            # The one question to the real address. The answer may be that nothing is there, but it has to come over
+            # TLS, or the machine does not know the certificates of the world.
+            said = machine.run("baluarte update --check")[1]
+            check("the real address", "curl:" not in said or "error: 404" in said, said)
             machine.check(setup)
             before = machine.check(SLOTS)
             check("one free slot", before == f"2 0 baluarte_{old}.efi", before)
