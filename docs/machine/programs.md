@@ -151,12 +151,14 @@ file of a system works too: `create NAME --from URL --sha256 SUM`.
 
 ## What does not work yet
 
-- Images that need a password, and files like `compose.yaml` that start several at once.
+- Files like `compose.yaml` that start several boxes at once. One box does not reach another, except through a port that
+  you publish.
+- Variables for the program of an image, like the password that the one of PostgreSQL wants.
 - Programs with windows, sound and the graphics card: a box has none of these.
 - Containers in a box, and the sandbox of Chrome, Flatpak and Bazel: they make user namespaces, which a box refuses.
 - `sudo`, `su` and `ping` as a user inside: no program in a box gets more rights than who started it. You are root
   there already. systemd as the init of a box does not run either.
 - IPv6 from a box, and to one of its ports.
 - Boxes have the addresses 10.213.0.0/16. If your network has them too, a box does not reach that part of it.
-- Nothing updates a box by itself: `apt upgrade` or its like from inside, or `renew` for one from an image.
+- Nothing updates a box of a distribution by itself: `apt upgrade` or its like from inside.
 - This machine and all its boxes have one kernel. A flaw in it is a way out of a box, as with every container.
