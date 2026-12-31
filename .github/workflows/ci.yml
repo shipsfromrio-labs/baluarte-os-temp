@@ -20,6 +20,11 @@ env:
 jobs:
   probe:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [login, programs]
+        copy: [1, 2, 3]
     timeout-minutes: 60
     permissions:
       contents: read
@@ -32,7 +37,7 @@ jobs:
         with:
           name: machine
           path: pack
-          run-id: 52888705561
+          run-id: 52892142250
           github-token: ${{ github.token }}
       - name: Prepare virtual machines
         run: |
@@ -43,4 +48,4 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-virt-firmware swtpm qemu-utils zstd
           tar --sparse --zstd --extract --file pack/machine.tar.zst
-      - run: python3 "image/test_machine_login.py" image/out-machine/baluarte.raw image/next/update
+      - run: for i in 1 2 3; do python3 "image/test_machine_${{ matrix.test }}.py" image/out-machine/baluarte.raw image/next/update; done
