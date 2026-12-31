@@ -1,41 +1,37 @@
-"""Starts the published alpha as a stranger would: downloads it, checks it, boots it and asks it for updates."""
-
-import shutil
-import subprocess
-import sys
-import tempfile
+"""Where a packet to a published port goes. For the bench only."""
+import socket, subprocess, sys, tempfile, time
 from pathlib import Path
-
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from machine import Machine
 
-BASE = "https://github.com/shipsfromrio-labs/baluarte-os-temp/releases/download"
-VERSION = sys.argv[3] if len(sys.argv) > 3 else "2026.12.24"
-PUB = Path(__file__).with_name("mkosi.profiles") / "machine/mkosi.conf.d/release/mkosi.extra/usr/lib/baluarte/release.pub"
+with socket.create_server(("127.0.0.1", 0)) as free:
+    outside = free.getsockname()[1]
 
+def reach(seconds=6):
+    try:
+        with socket.create_connection(("127.0.0.1", outside), timeout=seconds) as link:
+            return link.recv(100)
+    except OSError as error:
+        return repr(error)
 
-def run(command, folder):
-    print("$", command, flush=True)
-    done = subprocess.run(["bash", "-euo", "pipefail", "-c", command], cwd=folder, capture_output=True, text=True)
-    print(done.stdout[-1500:] + done.stderr[-1500:], f"[{done.returncode}]", flush=True)
-    if done.returncode:
-        sys.exit(1)
-
-
-with tempfile.TemporaryDirectory(dir=".") as folder:
-    folder = Path(folder).resolve()
-    shutil.copy(PUB, folder / "release.pub")
-    name = f"baluarte-machine_{VERSION}"
-    for file in (f"v{VERSION}/{name}.qcow2", f"v{VERSION}/{name}.raw.zst", f"v{VERSION}/SHA256SUMS", f"v{VERSION}/SHA256SUMS.sig"):
-        run(f"curl --fail --silent --show-error --location --remote-name {BASE}/{file}", folder)
-    run("ssh-keygen -Y verify -f release.pub -I baluarte -n baluarte-release -s SHA256SUMS.sig < SHA256SUMS", folder)
-    run("sha256sum --ignore-missing --check SHA256SUMS", folder)
-    run(f"for f in SHA256SUMS SHA256SUMS.sig; do curl -fsSL {BASE}/alpha/$f | cmp - $f; done; echo the channel is the same", folder)
-    run(f"zstd -q -d {name}.raw.zst -o stick.raw; qemu-img convert -O raw {name}.qcow2 disk.raw; cmp stick.raw disk.raw; "
-        "truncate -s 16G disk.raw; ls -ls", folder)
-    with Machine([(folder / "disk.raw", "virtio")], network=True, memory=4096, cpus=4) as machine:
-        print("=====", machine.ready(), flush=True)
-        for command in ("baluarte status", "baluarte update; echo code $?", "baluarte box create a --from alpine",
-                        "baluarte box run a -- sh -c 'apk add ripgrep && rg --version'",
-                        "systemctl --failed --no-legend --plain; cat /run/baluarte/state"):
-            code, output = machine.run(command, 300)
-            print(f"$ {command}\n{output}\n[{code}]", flush=True)
+network = ["-nic", f"user,model=virtio-net-pci,net=10.0.3.0/24,hostfwd=tcp:127.0.0.1:{outside}-:8080"]
+with tempfile.TemporaryDirectory() as folder:
+    disk = Path(folder) / "disk.raw"
+    subprocess.run(["cp", "--sparse=always", sys.argv[1], disk], check=True)
+    with disk.open("r+b") as file:
+        file.truncate(16 << 30)
+    with Machine([(disk, "virtio")], network=True, memory=4096, extra=network) as machine:
+        def show(*commands):
+            for command in commands:
+                print("\n$", command, "\n", *machine.run(command, 120), flush=True)
+        print(machine.ready())
+        machine.check("until grep -q $'\\t00000000\\t' /proc/net/route; do sleep 0.1; done; sleep 2")
+        print(*machine.run("baluarte box create web --from docker.io/nginx:1.29-alpine", 600))
+        show("ip -br address; ip route", "mkdir -p /run/systemd/system/baluarte-box@web.service.d; printf '[Service]\\nEnvironment=SYSTEMD_LOG_LEVEL=debug\\n' > /run/systemd/system/baluarte-box@web.service.d/90-debug.conf; systemctl daemon-reload",
+             "baluarte box publish web 8080:80; baluarte box service web; sleep 5; cat /run/systemd/nspawn/web.nspawn",
+             "nft list table ip io.systemd.nat", "journalctl -b -u baluarte-box@web --no-pager -o cat | tail -n 60",
+             "curl -sI -m 5 http://10.213.1.2/ | head -n 1", "sysctl net.ipv4.ip_forward net.ipv4.conf.all.rp_filter net.ipv4.conf.all.forwarding",
+             "nft add table inet trace; nft 'add chain inet trace pre { type filter hook prerouting priority -350; }'; nft add rule inet trace pre tcp dport 8080 meta nftrace set 1; (timeout 40 nft monitor trace > /run/trace 2>&1 &)")
+        print("reached:", reach(), reach(), flush=True)
+        show("cat /run/trace | head -n 80", "nft list table ip io.systemd.nat", "networkctl --no-pager; ip -br address", "journalctl -b -u systemd-networkd --no-pager -o cat | tail -n 30")
+        show("ip -4 -o address show dev ve-web", "nft list ruleset | grep -A12 'chain forward'")
