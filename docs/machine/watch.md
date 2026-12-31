@@ -76,8 +76,9 @@ users. Names and the time come from the same address at some clouds, and stay op
 
 ## Processor
 
-`status` names the flaws of your processor that nothing covers. The system brings no microcode yet, so "no microcode"
-means that the firmware of the board is what to update. In a virtual machine only the owner of the host can do that.
+`status` names the flaws of your processor that nothing covers. "No microcode" means that the kernel brings no fix for
+this processor, so the firmware of the board is what to update. In a virtual machine only the owner of the host can do
+that.
 
 ## How others do it
 
