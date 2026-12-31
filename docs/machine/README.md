@@ -19,6 +19,7 @@ A Linux system for a computer, a virtual machine or a cloud, on which people and
 | let an agent work with those programs and nothing else of yours | `baluarte box agent` | [programs.md](programs.md) |
 | let it go on by itself, also after a restart | `baluarte box job` | [programs.md](programs.md) |
 | give a box a newer system, and keep its data | `baluarte box renew` | [programs.md](programs.md) |
+| do what you do on other systems: name, time zone, timers, people | `hostnamectl` and others | [everyday.md](everyday.md) |
 | get the next version, or go back to the one before | `baluarte update`, `baluarte rollback` | [release.md](release.md) |
 | see how the machine is, and what ran on it | `baluarte status`, `baluarte history` | [watch.md](watch.md) |
 | hear of it elsewhere when something goes wrong | `baluarte tell` | [watch.md](watch.md#somebody-elsewhere) |

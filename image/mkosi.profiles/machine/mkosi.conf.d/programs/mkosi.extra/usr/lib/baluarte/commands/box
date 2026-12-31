@@ -14,6 +14,9 @@ jobs=/var/lib/baluarte/job
 logins=/var/lib/baluarte/registry
 # Folders that belong to no box, so they outlive each one. The users in their files are those of a box, as in $trees.
 volumes=/var/lib/baluarte/volume
+# What boxes were at a moment that somebody wants back: BOX/MOMENT/tree, its volumes, and what `made_of` names.
+moments=/var/lib/baluarte/moment
+made_of=(source kept image entry digest)
 
 usage() {
   cat << 'END'
@@ -59,6 +62,10 @@ Usage: baluarte box <command>
   keep NAME FOLDER [--off]           this folder of the box outlives its system: see renew
   renew NAME [--from SOURCE]         the newest system from where the box came, or from another source; all is
                                      gone except what the box keeps, its ports, limits, shares and service
+  save NAME MOMENT                   remembers all that is in it now, under a word of yours;
+                                     `save NAME MOMENT --off` forgets that
+  back NAME MOMENT                   it is again what it was then
+  copy NAME NEW                      another box with the same in it, and with no share, port, service or variable
   auto NAME [--off]                  renews it every day, if it is from an image; one whose service does not hold
                                      goes back, as with `renew`
   remove NAME [--yes]                the box and all that is in it
@@ -410,17 +417,24 @@ read_source() {
   done
 }
 
+# Tells the first number that no box has.
+free_number() {
+  local number=1
+  while grep -qsx "$number" "$state"/*/number; do
+    number=$((number + 1))
+  done
+  [ "$number" -le 254 ] || die "there are 254 boxes already"
+  echo "$number"
+}
+
 do_create() {
-  local name=${1-} from=debian sum='' number=1
+  local name=${1-} from=debian sum='' number
   check_name "$name"
   shift
   read_source create "$@"
   lock
   [ ! -e "$state/$name" ] && [ ! -e "$trees/$name" ] || die "there is a box $name already"
-  while grep -qsx "$number" "$state"/*/number; do
-    number=$((number + 1))
-  done
-  [ "$number" -le 254 ] || die "there are 254 boxes already"
+  number=$(free_number)
   fetch "$from" "$sum" ''
   bring "$temp/nothing" "$tree" < "$temp/volumes" || die "there is no box from this"
   mv "$tree" "$trees/$name"
@@ -432,8 +446,6 @@ do_create() {
   echo "Box $name is ready: baluarte box enter $name"
 }
 
-# Everything comes and opens while the box still runs, so it is off only for the copy of what it keeps. Until the two
-# systems change places, which is one step for the kernel, the box is the one before.
 # Whether the service of a box still works after a while, and never had to start again.
 holds() {
   local second found
@@ -444,8 +456,122 @@ holds() {
   done
 }
 
+# Copies the volumes that only the box $1 has to the folder $2. $3 is what `cp` does where no two files can have the
+# same blocks: `auto` takes the space, and with `always` such a volume is left out.
+hold() {
+  local kind volume
+  [ ! -e "$state/$1/volumes" ] || while IFS=$'\t' read -r kind volume _; do
+    [ "$kind" = rw ] && [ "$(holders "$volume")" = "$1" ] && [ ! -e "$2/$volume" ] || continue
+    cp --archive --reflink="$3" "$volumes/$volume" "$2/$volume" 2> /dev/null && continue
+    rm -rf "${2:?}/$volume"
+    [ "$3" = always ] || return 1
+  done < "$state/$1/volumes"
+}
+
+# Copies what the box $1 is made of to the folder $2, if it is off.
+copy_box() {
+  local file
+  for file in "${made_of[@]}"; do
+    [ ! -e "$state/$1/$file" ] || cp "$state/$1/$file" "$2/$file" || return 1
+  done
+  cp --archive --reflink=auto "$trees/$1" "$2/tree"
+}
+
+# Turns off a box whose files somebody is about to copy or change. `set_up` lets it start again.
+turn_off() {
+  systemctl --no-warn stop "baluarte-box@$1.socket" "baluarte-box@$1.service"
+}
+
+# Sets `folder` to where the moment $2 of the box $1 is, and makes a place for a copy beside it.
+moment() {
+  check_box "$1"
+  [[ ${2-} =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]] || die "a moment is named with up to 32 of a-z, 0-9 and -"
+  folder=$moments/$1/$2
+  mkdir -p -m 0700 "$moments" "$moments/$1"
+  # What a power cut left.
+  rm -rf "$moments/$1"/.new-*
+  temp=$(mktemp -d "$moments/$1/.new-XXXXXX")
+  trap 'rm -rf "$temp"; rmdir --ignore-fail-on-non-empty "${temp%/*}" 2> /dev/null || true' EXIT
+}
+
+# The box is off for the copy, so that no program is halfway through a file. Jobs only read its files, and go on.
+do_save() {
+  local name=${1-} folder
+  lock
+  moment "$name" "${2-}"
+  if [ "${3-}" = --off ]; then
+    [ -d "$folder" ] || die "box $name has no moment $2"
+    rm -rf "$folder"
+    return
+  fi
+  [ ! -e "$folder" ] || die "box $name has a moment $2 already. To forget that one: baluarte box save $name $2 --off"
+  turn_off "$name"
+  mkdir "$temp/volumes"
+  if ! copy_box "$name" "$temp" || ! hold "$name" "$temp/volumes" auto || ! sync --file-system "$temp"; then
+    set_up "$name"
+    die "nothing was saved, and box $name is as it was"
+  fi
+  mv --no-target-directory "$temp" "$folder"
+  set_up "$name"
+  echo "To make box $name what it is now: baluarte box back $name $2"
+}
+
+do_back() {
+  local name=${1-} folder file volume
+  lock
+  moment "$name" "${2-}"
+  [ -d "$folder" ] || die "box $name has no moment ${2-}: baluarte box list"
+  # The moment stays, for the next time.
+  cp --archive --reflink=auto "$folder" "$temp/then" || die "box $name is as it was"
+  end_jobs "$name"
+  turn_off "$name"
+  # A power cut in here leaves some of each. Then the same command once more makes it right.
+  for file in "$temp/then/volumes"/*; do
+    [ -e "$file" ] || continue
+    volume=${file##*/}
+    if [ "$(holders "$volume")" = "$name" ]; then
+      mv --exchange --no-target-directory "$file" "$volumes/$volume"
+    else
+      echo "The volume $volume stays as it is, because it is not of box $name alone any more" >&2
+    fi
+  done
+  mv --exchange --no-target-directory "$temp/then/tree" "$trees/$name"
+  for file in "${made_of[@]}"; do
+    rm -f "$state/$name/$file"
+    [ ! -e "$temp/then/$file" ] || mv "$temp/then/$file" "$state/$name/$file"
+  done
+  set_up "$name"
+  echo "Box $name is what it was at $2, with its shares, ports, limits and service as they are now"
+}
+
+# For an agent that is to be root in a box of its own, and may break it.
+do_copy() {
+  local name=${1-} new=${2-} number
+  lock
+  check_box "$name"
+  check_name "$new"
+  [ ! -e "$state/$new" ] && [ ! -e "$trees/$new" ] || die "there is a box $new already"
+  number=$(free_number)
+  temp=$(mktemp -d "$trees/.new-XXXXXX")
+  trap 'rm -rf "$temp"' EXIT
+  turn_off "$name"
+  if ! copy_box "$name" "$temp"; then
+    set_up "$name"
+    die "there is no box $new"
+  fi
+  mv "$temp/tree" "$trees/$new"
+  : > "$temp/shares"
+  echo "$number" > "$temp/number"
+  chmod 0755 "$temp"
+  mv --no-target-directory "$temp" "$state/$new"
+  set_up "$name" "$new"
+  echo "Box $new is ready: baluarte box enter $new"
+}
+
+# Everything comes and opens while the box still runs, so it is off only for the copy of what it keeps. Until the two
+# systems change places, which is one step for the kernel, the box is the one before.
 do_renew() {
-  local name=${1-} from sum='' known='' file kept kind volume
+  local name=${1-} from sum='' known='' file kept
   lock
   check_box "$name"
   shift
@@ -462,28 +588,25 @@ do_renew() {
     return
   fi
   end_jobs "$name"
-  systemctl --no-warn stop "baluarte-box@$name.socket" "baluarte-box@$name.service"
+  turn_off "$name"
   if ! bring "$trees/$name" "$tree" < "$state/$name/kept" || ! bring "$temp/nothing" "$tree" < "$temp/volumes"; then
     set_up "$name"
     die "box $name stays as it was"
   fi
   mkdir "$temp/was"
-  for file in source kept image entry digest; do
+  for file in "${made_of[@]}"; do
     [ ! -e "$state/$name/$file" ] || cp "$state/$name/$file" "$temp/was/$file"
   done
   # The volumes that are its own, for the case that the new system fails and leaves them half changed. On btrfs this
   # takes no space. Elsewhere it could take all of it, so there they stay as the new one leaves them.
   mkdir "$temp/held"
-  [ ! -e "$state/$name/volumes" ] || while IFS=$'\t' read -r kind volume _; do
-    [ "$kind" = rw ] && [ "$(holders "$volume")" = "$name" ] && [ ! -e "$temp/held/$volume" ] || continue
-    cp --archive --reflink=always "$volumes/$volume" "$temp/held/$volume" 2> /dev/null || rm -rf "$temp/held/$volume"
-  done < "$state/$name/volumes"
+  hold "$name" "$temp/held" always
   mv --exchange --no-target-directory "$tree" "$trees/$name"
   settle "$name" "$from"
   # The old system is in $tree now, with what the box kept as it was a moment ago.
   if [ -e "$state/$name/service" ] && ! holds "$name"; then
     end_jobs "$name"
-    systemctl --no-warn stop "baluarte-box@$name.socket" "baluarte-box@$name.service"
+    turn_off "$name"
     mv --exchange --no-target-directory "$tree" "$trees/$name"
     # So that `auto` does not try the same one every day.
     [ ! -e "$state/$name/digest" ] || mv "$state/$name/digest" "$state/$name/refused"
@@ -629,6 +752,8 @@ do_list() {
     [ -z "$variables" ] || more+=", sets $variables"
     held=$(cut -f 2,3 "$folder/volumes" 2> /dev/null | tr '\t' : | paste -sd ' ') || true
     [ -z "$held" ] || more+=", has the volumes $held"
+    held=$(cd "$moments/$name" 2> /dev/null && echo *) || true
+    [ -z "$held" ] || more+=", can go back to $held"
     [ ! -s "$folder/project" ] || more+=", is part of $(head -n 1 "$folder/project")"
     shares=$({ cat "$folder/shares"; cut -f 2,3 "$folder/binds" 2> /dev/null | tr '\t' :; } | paste -sd ' ') || true
     ports=$(sed -E 's/^(...):(.*):(.*)/\2:\3\/\1/' "$folder/ports" 2> /dev/null | paste -sd ' ') || true
@@ -1136,7 +1261,7 @@ do_remove() {
   rm -rf "${jobs:?}/$name":*
   end_jobs "$name"
   systemctl stop "baluarte-box@$name.socket" "baluarte-box@$name.service"
-  rm -rf --one-file-system "${trees:?}/$name"
+  rm -rf --one-file-system "${trees:?}/$name" "${moments:?}/$name"
   rm -rf "${state:?}/$name" "/run/systemd/system/baluarte-box@$name.service.d" \
     "/run/systemd/nspawn/$name.nspawn" "/run/systemd/network/70-box-$name.network"
   # Another box that gets this name is not the one that somebody meant.
@@ -1150,7 +1275,7 @@ do_remove() {
 case ${1-} in
   create | enter | run | list | share | unshare | publish | unpublish | limit | service | export | agent | stop \
     | reach | set | login | logout | keep | renew | auto | autos | job | jobs | work | remove | up | mounts \
-    | volume | volumes | alias | plain | variables)
+    | volume | volumes | alias | plain | variables | save | back | copy)
     command=do_$1
     shift
     "$command" "$@"

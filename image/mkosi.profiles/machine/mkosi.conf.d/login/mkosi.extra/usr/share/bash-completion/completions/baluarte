@@ -1,0 +1,15 @@
+# Tab after `baluarte`: the commands, then the words that each of them explains in its help, and then files. It reads
+# the help, so it works without being root, and knows a new word as soon as the help does.
+_baluarte() {
+  local folder=/usr/lib/baluarte/commands command=${COMP_WORDS[1]} words=''
+  COMPREPLY=()
+  if [ "$COMP_CWORD" = 1 ]; then
+    words=$(cd "$folder" && echo *)
+  elif [ "$COMP_CWORD" = 2 ] && [[ $command != */* && -f $folder/$command ]]; then
+    # The help is under "Usage:" or in the comment at the top, as `  word`. That of `compose` is in a program.
+    words=$({ if [ "$command" = compose ]; then baluarte compose --help; else cat "$folder/$command"; fi; } |
+      sed -nE -e '/^Usage:/,/^END$/s/^  ([a-z][a-z-]+)( .*)?$/\1/p' -e 's/^#   ([a-z][a-z-]+)( .*)?$/\1/p')
+  fi
+  mapfile -t COMPREPLY < <(compgen -W "$words" -- "${COMP_WORDS[COMP_CWORD]}" | sort --unique)
+}
+complete -o default -F _baluarte baluarte
