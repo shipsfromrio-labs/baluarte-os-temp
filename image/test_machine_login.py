@@ -129,7 +129,7 @@ def first_console(image, folder, key, public):
         report("the console asks", True)
         report("a machine without a user is a whole one", (state := machine.ready()) == "running", state)
         report("nobody from outside", not (said := banner(port, 5)), said)
-        open_accounts = machine.check("awk -F: '$2 !~ /^[!*]/ { print $1 }' /etc/shadow")
+        open_accounts = machine.run("grep -v '^[^:]*:[!*]' /etc/shadow | cut -d : -f 1")[1]
         report("no password from the factory", not open_accounts, open_accounts)
         report("the screen asks too", machine.check("systemctl is-active getty@tty1.service") == "active")
 

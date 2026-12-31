@@ -12,7 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from machine import Line, Machine, connect
+from machine import Machine
 
 # The disk to start from and the part of its path in /sys that names it, and the network card and its driver.
 COMPUTERS = [
@@ -55,10 +55,7 @@ def expect(what, true, seen):
 def picture(machine, folder):
     """What the screen shows, as QEMU sees it from outside."""
     file = Path(folder, "screen.ppm")
-    with connect(machine.control, machine.process) as link:
-        link.sendall(b'{"execute": "qmp_capabilities"}\n')
-        link.sendall(f'{{"execute": "screendump", "arguments": {{"filename": "{file}"}}}}\n'.encode())
-        Line(link).wait(r'"return"[\s\S]*"return"', 20)
+    machine.ask("screendump", filename=str(file))
     return file.read_bytes()
 
 

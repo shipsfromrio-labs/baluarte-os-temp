@@ -178,12 +178,16 @@ def main(image, update=None):
         print(f"{'ok' if good else 'WRONG':<6}{name}: {said}", flush=True)
 
     # Beside the image, because that is where there is room.
-    with tempfile.TemporaryDirectory(dir=image.parent) as temp:
+    # The key is elsewhere: image/release.sh takes none from the folder of the project.
+    with tempfile.TemporaryDirectory(dir=image.parent) as temp, tempfile.TemporaryDirectory() as safe:
         folder = Path(temp)
         if update is None:
             update = folder / "next"
             next_version(image.parent / "update", update)
-        old, key, stranger, signers = version_of(image.parent / "update"), *(folder / n for n in ("key", "bad", "who"))
+        old, key, stranger, signers = (
+            version_of(image.parent / "update"),
+            *(Path(safe, n) for n in ("key", "bad", "who")),
+        )
         signer = f'baluarte namespaces="baluarte-release" {new_key(key)}'
         signers.write_text(signer + "\n")
         new_key(stranger)

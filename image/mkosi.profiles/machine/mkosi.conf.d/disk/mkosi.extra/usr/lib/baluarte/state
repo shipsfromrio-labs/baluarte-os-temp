@@ -22,13 +22,23 @@ partition() {
   mkdir -p /run/baluarte/repart
   state_definition "$(systemd-id128 --uuid machine-id)" "$2" > /run/baluarte/repart/state.conf
   systemd-repart --dry-run=no --seed=random --definitions=/run/baluarte/repart "/dev/$1"
+  local code=$?
+  # udev looks at what is new. The kernel mounts nothing that somebody else has open for writing.
+  udevadm settle --timeout=10
+  return $code
 }
 
 # btrfs puts itself right after a power cut. When it cannot, an older root, and then the loss of the last seconds, are
 # better than no state.
 mount_var() {
-  local options=nodev,noatime,compress=zstd:1
-  mount -t btrfs -o "$options" "$1" /var && return
+  local options=nodev,noatime,compress=zstd:1 said end=$((SECONDS + 10))
+  # A partition that somebody has open is busy, and not damaged.
+  until said=$(LC_ALL=C mount -t btrfs -o "$options" "$1" /var 2>&1); do
+    echo "$said"
+    [[ $said == *busy* && $SECONDS -lt $end ]] || break
+    sleep 0.2
+  done
+  ! mountpoint --quiet /var || return 0
   warn "The file system of the state is damaged. Save what you need: this machine is trying to go on with it."
   mount -t btrfs -o "$options,rescue=usebackuproot" "$1" /var && return
   btrfs rescue zero-log "$1" && mount -t btrfs -o "$options" "$1" /var

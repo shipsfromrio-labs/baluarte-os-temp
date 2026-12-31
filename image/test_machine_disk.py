@@ -1,6 +1,7 @@
-"""Keeps, installs, encrypts and breaks the state of a machine. Usage: test_machine_disk.py <image> [<test> ...]
+"""Keeps, installs, encrypts and breaks the state of a machine.
 
-<image> is the one of EDITION=machine, and is only read. Every test starts from new disks. swtpm has to be installed.
+Usage: test_machine_disk.py <image> [<update> [<test> ...]]. <image> is the one of EDITION=machine, and is only read.
+No test here takes <update>. Every test starts from new disks. swtpm has to be installed.
 """
 
 import base64
@@ -309,7 +310,7 @@ def without(image, folder):
 
 TESTS = {test.__name__: test for test in (stays, installs, interrupted, cuts, sealed, recovers, full, without)}
 if __name__ == "__main__":
-    for wanted in sys.argv[2:] or TESTS:
+    for wanted in sys.argv[3:] or TESTS:
         print(f"{wanted}: {TESTS[wanted].__doc__}", flush=True)
         with tempfile.TemporaryDirectory() as place:
             began = time.monotonic()

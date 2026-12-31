@@ -7,6 +7,7 @@ gets, stays on for as many commands as the test has, and survives a restart of t
 import base64
 import codecs
 import contextlib
+import json
 import re
 import signal
 import socket
@@ -192,11 +193,19 @@ class Machine:
 
     def press(self, *keys):
         """Presses keys together on the USB keyboard, by QEMU's names for them, like "ctrl", "alt", "f2"."""
-        with connect(self.control, self.process) as link:
-            link.sendall(b'{"execute": "qmp_capabilities"}\n')
-            held = ", ".join(f'{{"type": "qcode", "data": "{key}"}}' for key in keys)
-            link.sendall(f'{{"execute": "send-key", "arguments": {{"keys": [{held}]}}}}\n'.encode())
-            time.sleep(0.3)
+        self.ask("send-key", keys=[{"type": "qcode", "data": key} for key in keys])
+        time.sleep(0.3)
+
+    def ask(self, command, **arguments):
+        """Has QEMU do `command` of its own, and waits until it did. It listens to one connection at a time."""
+        with connect(self.control, self.process) as link, link.makefile("rw", encoding="utf-8") as talk:
+            link.settimeout(20)
+            for words in ({"execute": "qmp_capabilities"}, {"execute": command, "arguments": arguments}):
+                talk.write(json.dumps(words) + "\n")
+                talk.flush()
+                while "return" not in (answer := json.loads(talk.readline())):
+                    if "error" in answer:
+                        raise BootFailed(f"QEMU did not {command}: {answer['error']}")
 
     def cut(self):
         """Takes the power away. The disks keep what QEMU had written by then."""
