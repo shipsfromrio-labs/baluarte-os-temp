@@ -1,0 +1,3 @@
+enable systemd-timesyncd.service
+# Once a week a disk hears which of its blocks are free. Without that, flash gets slower and wears out sooner.
+enable fstrim.timer
