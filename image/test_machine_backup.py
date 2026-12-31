@@ -78,7 +78,7 @@ def comes_back(image, folder):
         machine.check("touch -d '2 days ago' /var/lib/baluarte/backup/last")
         expect("the next start is good", (state := restart(machine)) == "running", state)
         end = time.monotonic() + 90
-        while machine.run("test /var/lib/baluarte/backup/last -nt /proc/1")[0] and time.monotonic() < end:
+        while not machine.check("find /var/lib/baluarte/backup/last -mmin -60") and time.monotonic() < end:
             time.sleep(1)
         said = machine.run(TROUBLE)[1] if time.monotonic() > end else ""
         expect("a disk that comes gets a copy by itself", not said and len(now := listed(machine)) == 3, said or now)
