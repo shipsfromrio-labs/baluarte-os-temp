@@ -68,9 +68,10 @@ def inside(machine, script, timeout=60):
 
 
 def refused(machine, what, script):
-    """The script has to fail in the box. That the box answers at all is what the line before it shows."""
+    """The script has to fail in the box. That the box answers at all is what the line `here` shows. Its place does not
+    count: what a command says and its errors come out of the box on two ways."""
     code, output = inside(machine, f"echo here; {script}")
-    expect(what, code not in (0, 125) and output.startswith("here"), f"{code} {output}")
+    expect(what, code not in (0, 125) and "here" in output.splitlines(), f"{code} {output}")
 
 
 def process(machine, command):
