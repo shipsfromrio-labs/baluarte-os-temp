@@ -313,7 +313,7 @@ do_service() {
   lock
   check_box "$name"
   shift
-  systemctl stop "baluarte-box@$name.service"
+  systemctl --no-warn stop "baluarte-box@$name.service"
   if [ "$*" = --off ]; then
     rm -f "$state/$name/service"
   else
@@ -401,7 +401,7 @@ do_agent() {
 do_stop() {
   need_root
   check_box "${1-}"
-  systemctl stop "baluarte-box@$1.service"
+  systemctl --no-warn stop "baluarte-box@$1.service"
 }
 
 do_remove() {
