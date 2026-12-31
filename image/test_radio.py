@@ -69,6 +69,10 @@ def tries(machine):
         look = "systemctl --failed --no-legend; ls -ld /var /var/run; journalctl -b -p warning --no-pager | tail -n 60"
         state += "\n" + machine.run(look)[1]
     expect("the machine starts", state == "running", state)
+    # The radios are there before the state is. What they want must wait for that, and still come.
+    asked = "grep '^where=' /run/*/state; systemctl is-active systemd-rfkill.socket baluarte-wifi@wlan1"
+    left = machine.check(asked)
+    expect("the state is there, and the radios have their services", left == "where=disk\nactive\nactive", left)
     machine.check(TOWER)
     network(machine, WPA3)
     listed = machine.check("baluarte wifi")
