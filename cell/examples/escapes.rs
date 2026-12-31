@@ -247,6 +247,16 @@ fn attempts(file: &str) -> io::Result<()> {
         wrong += u32::from(started);
         println!("{} a cell that cannot keep {path}", if started { "STARTED " } else { "refused " });
     }
+    // Neither may the report be where the command can change it.
+    refresh(&[], &[])?;
+    for (path, code) in [("/srv/report", 0), ("/srv/work/report", 125)] {
+        let mut cell = Command::new("/srv/bin/cell");
+        cell.args(["--policy", "/srv/policy.toml", "--cgroup", "/sys/fs/cgroup/cells", "--report", path]);
+        let ended = cell.args(["--", "/usr/bin/true"]).current_dir("/srv/work").status()?;
+        let right = ended.code() == Some(code);
+        wrong += u32::from(!right);
+        println!("{} a report in {path}: {ended}", if right { "right   " } else { "WRONG   " });
+    }
     victim.kill()?;
     println!("{} attempts, {} that must work, {wrong} wrong", corpus.attempt.len(), corpus.works.len());
     if wrong == 0 { Ok(()) } else { Err(io::Error::other("the cell does not hold")) }
@@ -479,6 +489,10 @@ fn poke(words: &[&str]) -> io::Result<()> {
                 };
                 let askers: Vec<_> = (0..8).map(|_| thread::spawn(ask)).collect();
                 askers.into_iter().try_for_each(|asker| asker.join()).map_err(|_| io::Error::other("an asker ended"))
+            }
+            ["inotify", count] => {
+                let count: u32 = count.parse().unwrap();
+                (0..count).try_for_each(|_| check(libc::inotify_init1(libc::IN_CLOEXEC).into()).map(drop))
             }
             ["segment"] => check(libc::shmget(SEGMENT, 0, 0).into()).map(drop),
             ["attribute", path] => {

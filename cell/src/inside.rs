@@ -119,8 +119,12 @@ fn view(policy: &Policy) -> Step<()> {
     sys::mount(c"proc", Path::new("/proc"), flags | libc::MS_NOEXEC, c"").explain("/proc")?;
     // Inside another user namespace the command would be root again, over a large part of the kernel.
     fs::write("/proc/sys/user/max_user_namespaces", "0").explain("user namespaces")?;
+    // A program that watches files takes one of these, and those of a cell count for its launcher too. The kernel gives
+    // 128 to all the programs of a user together, so what works elsewhere works here.
+    fs::write("/proc/sys/user/max_inotify_instances", "128").explain("inotify instances")?;
     // Landlock does not see programs run from memory. The system makes memory files data unless the program
-    // asks otherwise, and the filter refuses that request.
+    // asks otherwise, and the filter refuses that request. So no memory file starts by itself. The dynamic loader can
+    // still map one, and an interpreter can run machine code from its own memory: the rest of the cell holds such code.
     let data_only = fs::read_to_string("/proc/sys/vm/memfd_noexec").explain("memory files")?;
     if data_only.trim() == "0" {
         return Err("the system must set vm.memfd_noexec to 1 or 2".into());
@@ -188,6 +192,20 @@ fn run(policy: &Policy, command: &Command, socket: &OwnedFd) -> Step<i32> {
     }
 }
 
+/// Keeps the memory of a program that crashes off the disk, where the system would put it, outside the cell. With 1 the
+/// kernel does not start the program that keeps such copies. With 0 it does, and that program keeps nothing. So a limit
+/// that is already 0 may stay, and nobody inside can raise either.
+fn no_memory_on_disk() -> io::Result<()> {
+    // SAFETY: zero is valid for a structure of integers, which outlives both calls.
+    unsafe {
+        let mut size: libc::rlimit = std::mem::zeroed();
+        check(libc::getrlimit(libc::RLIMIT_CORE, &raw mut size).into())?;
+        size.rlim_max = size.rlim_max.min(1);
+        size.rlim_cur = size.rlim_max;
+        check(libc::setrlimit(libc::RLIMIT_CORE, &raw const size).into()).map(drop)
+    }
+}
+
 /// Gives up everything the policy does not grant and becomes the command.
 fn start(policy: &Policy, command: &Command, socket: &OwnedFd) -> Step<std::convert::Infallible> {
     // SAFETY: calls with plain integers.
@@ -195,6 +213,7 @@ fn start(policy: &Policy, command: &Command, socket: &OwnedFd) -> Step<std::conv
         check(libc::setsid().into()).explain("session")?;
         check(libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0).into()).explain("no_new_privs")?;
     }
+    no_memory_on_disk().explain("size of memory copies")?;
     let program = sys::c_path(&command.program);
     restrict(policy).explain("landlock")?;
     let refused = filter::install(!policy.connect.is_empty()).explain("seccomp")?;
