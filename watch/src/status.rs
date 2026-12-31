@@ -11,6 +11,7 @@ use std::process::{Command, Stdio};
 
 use serde::{Deserialize, Serialize};
 
+use crate::disks::{self, Disk};
 use crate::signs::{self, Entries};
 use crate::{firewall, history};
 
@@ -31,6 +32,8 @@ struct Status {
     available: Option<String>,
     failed_services: Option<Vec<String>>,
     disk_free_percent: Option<u32>,
+    /// Only disks that say how they are. A virtual one often does not.
+    disks: Option<Vec<Disk>>,
     memory_free_percent: Option<u32>,
     hottest_celsius: Option<u32>,
     clock_right: Option<bool>,
@@ -93,6 +96,7 @@ fn look() -> Status {
         failed_services: ask("systemctl", &["list-units", "--failed", "--plain", "--no-legend", "--full"])
             .map(|text| text.lines().filter_map(|line| Some(line.split_whitespace().next()?.to_owned())).collect()),
         disk_free_percent: ask("df", &["--output=pcent", "/var"]).and_then(|text| free(&text)),
+        disks: as_root.then(disks::all),
         memory_free_percent: fs::read_to_string("/proc/meminfo").ok().and_then(|text| memory(&text)),
         hottest_celsius: hottest(),
         clock_right: ask("timedatectl", &["show", "--property=NTPSynchronized", "--value"])
@@ -233,6 +237,9 @@ fn signals() -> Option<Vec<Signal>> {
 /// The one thing to do next: first what stops the machine from doing its work, then what may be an attack, then what
 /// can wait.
 fn advice(status: &Status) -> String {
+    if let Some(disk) = status.disks.iter().flatten().find(|disk| disk.failing) {
+        return format!("The disk {} says that it is failing. Copy what matters to another one now.", disk.name);
+    }
     if let Some([first, ..]) = status.failed_services.as_deref() {
         return format!("Look at what failed: systemctl status {first}");
     }
@@ -286,6 +293,18 @@ fn about_processor(status: &Status) -> String {
         "update the firmware of the board"
     };
     format!("open: {}; {help}", names.join(", "))
+}
+
+fn about_disks(status: &Status) -> String {
+    let Some(disks) = &status.disks else { return UNKNOWN.into() };
+    if disks.is_empty() {
+        return "no disk here says how it is".into();
+    }
+    let about = |disk: &Disk| {
+        let worn = disk.worn_percent.map(|percent| format!(", {percent}% worn")).unwrap_or_default();
+        format!("{} {}{worn}", disk.name, if disk.failing { "IS FAILING" } else { "is well" })
+    };
+    disks.iter().map(about).collect::<Vec<_>>().join("; ")
 }
 
 const UNKNOWN: &str = "not known";
@@ -342,6 +361,7 @@ fn screen(status: &Status) -> String {
         ("Next version", next),
         ("Services", failed),
         ("Disk", percent(status.disk_free_percent)),
+        ("Disk health", about_disks(status)),
         ("Memory", percent(status.memory_free_percent)),
         ("Temperature", or_unknown(heat)),
         ("Clock", choice(status.clock_right, "right", "NOT SET BY THE NETWORK")),
@@ -381,6 +401,17 @@ mod tests {
         assert_eq!(free("df: broken"), None);
         assert_eq!(memory("MemTotal:  2000 kB\nMemFree: 1 kB\nMemAvailable:  500 kB\n"), Some(25));
         assert_eq!(memory("MemTotal: 0 kB\nMemAvailable: 0 kB\n"), None);
+    }
+
+    #[test]
+    fn a_failing_disk_comes_before_all_else() {
+        let disk = |name: &str, failing| Disk { name: name.into(), failing, worn_percent: None };
+        let mut status = Status { as_root: true, disks: Some(Vec::new()), ..Status::default() };
+        assert_eq!(about_disks(&status), "no disk here says how it is");
+        status.failed_services = Some(vec!["a.service".into()]);
+        status.disks = Some(vec![disk("/dev/a", false), disk("/dev/b", true)]);
+        assert_eq!(about_disks(&status), "/dev/a is well; /dev/b IS FAILING");
+        assert!(advice(&status).starts_with("The disk /dev/b says"));
     }
 
     #[test]

@@ -11,8 +11,9 @@
 //! The record has a journal of its own, which only root can write to: a program that talks without a pause, or that
 //! wants its traces gone, can push nothing out of it.
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
+mod disks;
 mod firewall;
 mod history;
 mod record;

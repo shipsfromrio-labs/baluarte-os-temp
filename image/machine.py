@@ -36,7 +36,7 @@ code=$$?; echo; echo {END} $$code; done'
 """
 BUSES = {
     "virtio": ["virtio-blk-pci,drive={0}"],
-    "nvme": ["nvme,drive={0},serial={0}"],
+    "nvme": ["nvme,drive={0},serial={0},id=nvme-{0}"],
     "sata": ["ide-hd,drive={0}"],
     "scsi": ["virtio-scsi-pci,id=bus-{0}", "scsi-hd,bus=bus-{0}.0,drive={0}"],
     "usb": ["usb-storage,drive={0}"],
