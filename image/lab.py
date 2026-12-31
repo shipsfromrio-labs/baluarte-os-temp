@@ -1,36 +1,55 @@
-"""Why a command in a box does not come back."""
+"""What fails in a boot with a TPM, and a box of each distribution from the real servers."""
 
 import os
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from machine import Machine
 
-STEPS = [
-    "systemctl list-jobs --no-pager",
-    "baluarte box create a --from alpine",
-    "(timeout 25 baluarte box run a -- id; echo code $? > /run/told) > /run/said 2>&1 &",
-    "sleep 8; systemctl list-jobs --no-pager; systemctl status baluarte-box@a.service baluarte-box@a.socket --no-pager -l",
-    "journalctl -b -u baluarte-box@a.service --no-pager -o short-monotonic | tail -40",
-    "for p in /proc/[0-9]*; do echo $p $(tr '\\0' ' ' < $p/cmdline) :: $(cat $p/wchan) :: $(cat $p/stack 2> /dev/null); "
-    "done | grep -E 'hatch|nspawn'",
-    "ps ax -o pid,ppid,user,stat,wchan:30,args | tail -40",
-    "ip addr; networkctl --no-pager; cat /run/systemd/nspawn/a.nspawn",
-    "sleep 18; cat /run/said /run/told",
-    "SYSTEMD_LOG_LEVEL=debug timeout 15 systemd-nspawn --quiet --register=no --directory=/var/lib/machines/a "
-    "--machine=a --private-users=pick /bin/sh -c id 2>&1 | tail -60",
-    "journalctl -b --no-pager -p 5 -o short-monotonic | tail -60",
-    "journalctl -b -k --no-pager -o short-monotonic | tail -20",
-]
+BRING = {
+    "alpine": "apk add ripgrep",
+    "debian": "apt-get update -q && apt-get install -y -q --no-install-recommends ripgrep",
+    "ubuntu": "apt-get update -q && apt-get install -y -q --no-install-recommends ripgrep",
+    "fedora": "dnf install -y -q ripgrep",
+    "arch": "pacman -Syu --noconfirm ripgrep",
+}
+BOX = "/usr/lib/baluarte/commands/box"
+
+
+def say(machine, command, seconds=600):
+    began = time.monotonic()
+    code, output = machine.run(command, seconds)
+    print(f"$ {command}\n{output[-6000:]}\n[{code}, {time.monotonic() - began:.0f} s]", flush=True)
+
 
 with tempfile.TemporaryDirectory(dir=".") as folder:
-    disk = Path(folder) / "disk.raw"
+    folder = Path(folder)
+    disk = folder / "disk.raw"
+    shutil.copy(sys.argv[1], disk)
+    os.truncate(disk, 8 << 30)
+    with Machine([(disk, "virtio")], tpm=folder / "tpm") as machine:
+        for turn in range(2):
+            print("===== with a TPM", turn, machine.ready(), flush=True)
+            say(machine, "cat /run/baluarte/state; systemctl --failed --no-legend --plain")
+            say(machine, "for u in $(systemctl --failed --no-legend --plain | cut -d' ' -f1); do "
+                         "systemctl status --no-pager -l $u; journalctl -b --no-pager -u $u; systemctl cat $u; done")
+            say(machine, "journalctl -b -p 4 --no-pager -o short-monotonic | tail -40; systemctl list-units '*tpm*' '*pcr*' --all")
+            machine.run('sync; systemctl --no-block reboot')
+    disk.unlink()
     shutil.copy(sys.argv[1], disk)
     os.truncate(disk, 24 << 30)
-    with Machine([(disk, "virtio")], network=True, memory=6144, cpus=4) as machine:
-        print("=====", machine.ready(), flush=True)
-        for step in STEPS:
-            code, output = machine.run(step, 90)
-            print(f"$ {step}\n{output}\n[{code}]", flush=True)
+    with Machine([(disk, "virtio")], network=True, memory=12288, cpus=4) as machine:
+        print("===== boxes", machine.ready(), flush=True)
+        say(machine, r"sed 's/Parameters=/Boot=no\\n&/' " + f"{BOX} > /run/box.new; diff {BOX} /run/box.new; "
+                     f"chmod 755 /run/box.new; mount --bind /run/box.new {BOX}")
+        for name, bring in BRING.items():
+            say(machine, f"baluarte box create {name}x --from {name}")
+            say(machine, f"baluarte box run {name}x -- sh -c 'id; cat /etc/os-release | head -2; exit 7'", 90)
+            say(machine, f"baluarte box run {name}x -- sh -c '{bring}' 2>&1 | tail -15")
+            say(machine, f"baluarte box run {name}x -- rg --version", 90)
+            say(machine, f"journalctl -b --no-pager -u baluarte-box@{name}x | tail -20; du -sm /var/lib/machines/{name}x")
+            say(machine, f"baluarte box remove {name}x --yes")
+        say(machine, "baluarte box list; systemctl --failed --no-legend --plain; journalctl -b -p 4 --no-pager | tail -30")
