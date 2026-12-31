@@ -30,6 +30,32 @@ The machine looks at accounts, keys and units every 5 seconds. What comes and go
 They are entries of the journal, so other programs can read them:
 `journalctl --namespace=watch MESSAGE_ID=ID --output=json`, with the field `BALUARTE_SIGNAL`.
 
+## Somebody elsewhere
+
+A machine that nobody looks at has to speak by itself:
+
+```
+run0 baluarte tell https://ntfy.sh/a-long-name-nobody-guesses
+```
+
+A first message goes out at once. After that the machine looks every five minutes, and says each thing once, and once
+more when it is over: a service that failed, a disk that is failing or almost full, a mirror with one half, a signal, the
+firewall off, a clock that is not set, copies older than two weeks, a new version or one that did not work.
+
+| Address | Where it is read |
+| --- | --- |
+| `https://ntfy.sh/TOPIC`, or a [server](https://docs.ntfy.sh/install/) of your own | the ntfy app, on a phone too |
+| the webhook of a channel of Slack or Discord | that channel |
+| `https://api.telegram.org/botTOKEN/sendMessage?chat_id=ID` | a chat of Telegram |
+| any other | it gets a text by POST, and the name of the machine in `Title:` |
+
+Whoever runs that server reads the name of the machine and those lines, like `nginx.service failed` or `signal
+ssh-key-added at` and the time. No file, user, address or log goes there: for those come and look. The address is a
+secret that only root can read. Whoever knows it can write to you as this machine.
+
+While a message does not arrive, `baluarte status` says so, and it is tried again. A machine without power or network
+tells nobody. To hear of that too, let something elsewhere ask for it, like the page of a service that you publish.
+
 ## The record
 
 It names each program that did not come with the system: its hash, the user, and the service, session, box or cell that
@@ -89,6 +115,11 @@ this processor, so the firmware of the board is what to update. In a virtual mac
 that.
 
 ## How others do it
+
+Debian and Ubuntu send mail to root, which stays in a file until somebody sets up a mail server.
+[Unraid](https://docs.unraid.net/unraid-os/system-administration/monitor-performance/notifications/), TrueNAS and Home
+Assistant send to a phone or a chat, and that is what we took. Fedora CoreOS, Flatcar, Talos and NixOS leave it to a
+monitoring system.
 
 [NixOS](https://github.com/NixOS/nixpkgs/blob/master/nixos/modules/services/networking/firewall.nix) also starts with
 the firewall on and opens the port of SSH together with SSH.

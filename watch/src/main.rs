@@ -6,6 +6,7 @@
 //! watch firewall            loads the firewall, with the ports that /etc/baluarte/open-ports opens
 //! watch status [--json]     one screen about the machine
 //! watch history [OPTION]... the record in a form for people; the options are those of journalctl
+//! watch tell [--try]        tells somebody outside what is new, and with --try all there is
 //! ```
 //!
 //! The record has a journal of its own, which only root can write to: a program that talks without a pause, or that
@@ -19,6 +20,7 @@ mod history;
 mod record;
 mod signs;
 mod status;
+mod tell;
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read};
@@ -26,8 +28,8 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str =
-    "usage: watch record | signal NAME TEXT | firewall [--strict] | status [--json] | history [OPTION]...";
+const USAGE: &str = "usage: watch record | signal NAME TEXT | firewall [--strict] | status [--json] | \
+                     history [OPTION]... | tell [--try]";
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -40,6 +42,8 @@ fn main() -> ExitCode {
         ["status"] => status::show(false),
         ["status", "--json"] => status::show(true),
         ["history", options @ ..] => history::show(options),
+        ["tell"] => tell::run(false),
+        ["tell", "--try"] => tell::run(true),
         _ => Err(io::Error::other(USAGE)),
     };
     match result {
