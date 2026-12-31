@@ -199,19 +199,26 @@ def halves(image, folder):
 
         # Writes over one half, below the file system, as a bad disk would. The first 16 MiB are the head of the
         # encryption, and the next one says what file system it is. The files can be anywhere behind those.
-        machine.check("baluarte disk close data")
-        part = "/dev/nvme1n1p1"
-        machine.check(f"dd if=/dev/urandom of={part} bs=1M seek=18 count=2800 conv=notrunc status=none && sync")
-        machine.check("baluarte disk open data")
-        right(machine, "with one half spoiled, every file reads right")
+        def spoil():
+            machine.check("baluarte disk close data")
+            machine.check("dd if=/dev/urandom of=/dev/nvme1n1p1 bs=1M seek=18 count=2800 status=none && sync")
+            machine.check("baluarte disk open data")
+
+        # Nobody reads the files before the look. One program reads them all from the same half, and what it finds bad
+        # is mended at once, so that nothing would be left to find.
+        spoil()
         code, output = machine.run("baluarte disk check", 300)
-        expect("the monthly look mends it", code == 0, output)
+        expect("with one half spoiled, the monthly look mends it", code == 0, output)
         shown = machine.run("btrfs scrub status /srv/data")[1]
         expect("and there was something to mend", re.search(r"[Cc]orrected: +[1-9]", shown), shown)
         shown = machine.check("baluarte status")
         expect("the status says that a disk failed", "ONE OF ITS TWO DISKS FAILS" in shown, shown)
         shown = machine.check("baluarte disk list")
         expect("and the list which", "nvme1n1 gave errors" in shown, shown)
+        spoil()
+        right(machine, "spoiled again, every file reads right before any look")
+        # One look for what the files did not touch, and one that finds nothing.
+        machine.check("baluarte disk check && baluarte disk check", 300)
         machine.check("baluarte disk check", 300)
         whole(machine, "after a look without errors that is forgotten")
         right(machine, "and the files are right")
