@@ -19,7 +19,7 @@ cards, a screen, two kinds of keyboard. The rest of this page is what we built i
 | --- | --- |
 | Disks | NVMe, SATA, USB, SD cards and the eMMC of small computers, also behind Intel's VMD |
 | Network by cable | Intel from 1 to 10 Gbit/s, Realtek, and USB adapters with a Realtek chip |
-| Virtual machines | KVM; VMware with disks on NVMe, SATA, LSI or its own controller; Hyper-V of the second generation |
+| Virtual machines | KVM; VMware with disks on NVMe, SATA, LSI Logic parallel or its own controller; Hyper-V of the second generation |
 | Clouds | the disks and network cards of AWS (Nitro), Google Cloud and Azure |
 | Screen and keyboard | text on the screen that the firmware set up; USB and built-in keyboards |
 | Disks with a key | AES by the processor, and a TPM 2 to hold the key |

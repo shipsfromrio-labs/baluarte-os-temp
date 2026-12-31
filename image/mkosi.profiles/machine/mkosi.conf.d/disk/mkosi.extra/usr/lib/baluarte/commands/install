@@ -209,8 +209,6 @@ prepare() {
   definition 20-b Type=root Label=_empty SizeMinBytes=1G SizeMaxBytes=1G
   definition 21-b-verity Type=root-verity Label=_empty SizeMinBytes=16M SizeMaxBytes=16M
   encrypt=${answers[encrypt]/#no/off}
-  state_definition "$(systemd-id128 --uuid new)" "${encrypt/#password/key-file}" > "$work/definitions/30-state.conf"
-  echo CopyFiles=/setup:/ >> "$work/definitions/30-state.conf"
 
   # The first boot of the new system reads these.
   install -d -m 700 "$work/setup/lib/baluarte/setup"
@@ -221,6 +219,9 @@ prepare() {
     esac
   done
   (umask 077 && printf %s "${answers[disk-password]:-}" > "$work/key")
+  state_image "$work/state" "$work/setup"
+  state_definition "$(systemd-id128 --uuid new)" "${encrypt/#password/key-file}" "$work/state" \
+    > "$work/definitions/30-state.conf"
 }
 
 partition() {

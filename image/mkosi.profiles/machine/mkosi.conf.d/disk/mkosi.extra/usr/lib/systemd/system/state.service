@@ -1,7 +1,7 @@
 [Unit]
 Description=Mount the state of this machine: /var, and an /etc that can be written
 DefaultDependencies=no
-Wants=systemd-udev-trigger.service systemd-ask-password-console.path
+Wants=systemd-udev-trigger.service systemd-journald.socket systemd-ask-password-console.path
 After=systemd-udevd.service systemd-udev-trigger.service systemd-journald.socket systemd-ask-password-console.path
 ConditionPathIsMountPoint=!/var
 Conflicts=shutdown.target

@@ -197,7 +197,8 @@ fn run(program: &str, args: &[&str], input: Option<&str>) -> io::Result<()> {
     let mut child = Command::new(Path::new("/usr/bin").join(program))
         .args(args)
         .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
-        .spawn()?;
+        .spawn()
+        .map_err(|error| io::Error::other(format!("{program}: {error}")))?;
     if let (Some(mut pipe), Some(text)) = (child.stdin.take(), input) {
         pipe.write_all(text.as_bytes())?;
     }

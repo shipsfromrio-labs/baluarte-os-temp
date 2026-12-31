@@ -15,30 +15,28 @@ warn() {
   echo "<4>$1"
 }
 
-# Makes the partition, or lets it take the space that a bigger disk gives. systemd-repart also moves the second
+# Lets the partition of state take the space that a bigger disk gives, or makes it. systemd-repart also moves the second
 # partition table, which an image leaves in the middle of a bigger disk, to the end. It writes the new table last, so a
-# power cut leaves either no partition or a whole one. $1 is the disk, and $2 how to encrypt.
+# power cut leaves either no partition or a whole one. $1 is the disk. A new partition is encrypted as $2 says.
 partition() {
-  mkdir -p /run/baluarte/repart
-  state_definition "$(systemd-id128 --uuid machine-id)" "$2" > /run/baluarte/repart/state.conf
-  systemd-repart --dry-run=no --seed=random --definitions=/run/baluarte/repart "/dev/$1"
-  local code=$?
-  # udev looks at what is new. The kernel mounts nothing that somebody else has open for writing.
-  udevadm settle --timeout=10
+  local folder=/run/baluarte/repart image= code
+  mkdir -p $folder/definitions $folder/empty
+  if [ -n "${2:-}" ]; then
+    image=$folder/image
+    state_image "$image" $folder/empty || return
+  fi
+  state_definition "$(systemd-id128 --uuid machine-id)" "${2:-off}" "$image" > $folder/definitions/state.conf
+  systemd-repart --dry-run=no --seed=random --definitions=$folder/definitions "/dev/$1"
+  code=$?
+  rm -rf $folder
   return $code
 }
 
 # btrfs puts itself right after a power cut. When it cannot, an older root, and then the loss of the last seconds, are
 # better than no state.
 mount_var() {
-  local options=nodev,noatime,compress=zstd:1 said end=$((SECONDS + 10))
-  # A partition that somebody has open is busy, and not damaged.
-  until said=$(LC_ALL=C mount -t btrfs -o "$options" "$1" /var 2>&1); do
-    echo "$said"
-    [[ $said == *busy* && $SECONDS -lt $end ]] || break
-    sleep 0.2
-  done
-  ! mountpoint --quiet /var || return 0
+  local options=nodev,noatime,compress=zstd:1
+  mount -t btrfs -o "$options" "$1" /var && return
   warn "The file system of the state is damaged. Save what you need: this machine is trying to go on with it."
   mount -t btrfs -o "$options,rescue=usebackuproot" "$1" /var && return
   btrfs rescue zero-log "$1" && mount -t btrfs -o "$options" "$1" /var
@@ -69,7 +67,7 @@ from_disk() {
     warn "Two disks hold this version of the system. Take out the one that you do not start from."
 
   if part=$(state_on "$disk"); then
-    partition "$disk" off || warn "The partition of the state could not grow."
+    partition "$disk" || warn "The partition of the state could not grow."
   else
     if has_tpm && [ "$(cat /run/credentials/@system/baluarte.encrypt 2> /dev/null)" != no ]; then
       encrypt=tpm2
