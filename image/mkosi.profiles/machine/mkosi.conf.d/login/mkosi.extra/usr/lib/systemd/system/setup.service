@@ -1,0 +1,19 @@
+[Unit]
+Description=Apply the answers of whoever set this machine up
+# Once. The second line is for a power cut between the mark and the end: the disk still has to forget the password.
+ConditionPathExists=|!/var/lib/baluarte/setup.done
+ConditionPathExists=|/var/lib/baluarte/setup/baluarte.password-hash
+RequiresMountsFor=/var/lib/baluarte /var/home
+Before=systemd-user-sessions.service sshd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/baluarte/setup apply
+# From the host of a virtual machine, among others: baluarte.user, baluarte.password-hash, baluarte.ssh-keys,
+# baluarte.hostname, baluarte.keymap and baluarte.timezone.
+ImportCredential=baluarte.*
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target

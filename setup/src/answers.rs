@@ -1,5 +1,5 @@
-//! What somebody answered about this machine, and what is wrong with it. Everything here comes from outside: a cloud, the
-//! host of a virtual machine, a file that the installer wrote or a person at the keyboard.
+//! What somebody answered about this machine, and what is wrong with it. Everything here comes from outside: a cloud,
+//! the host of a virtual machine, a file that the installer wrote or a person at the keyboard.
 
 use std::fs;
 use std::path::Path;
@@ -33,8 +33,8 @@ pub enum Password {
 
 impl Answers {
     /// Reads the answers from the first of `folders` that has each of them. Also returns what was wrong: an answer that
-    /// makes no sense is left out, and the others count. `cloud` can hold a key and a name that systemd found where that
-    /// cloud keeps them, and they count when nobody gave an answer of ours.
+    /// makes no sense is left out, and the others count. `cloud` can hold a key and a name that systemd found where
+    /// that cloud keeps them, and they count when nobody gave an answer of ours.
     pub fn read(folders: &[&Path], cloud: &Path) -> (Self, Vec<String>) {
         let mut wrong = Vec::new();
         let mut answer = |name: &str, check: fn(&str) -> Result<(), String>| {

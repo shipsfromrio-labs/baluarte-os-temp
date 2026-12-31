@@ -1,10 +1,10 @@
 //! Gives a new machine its first user, its name, its keyboard and its time zone, once.
 //!
-//! `setup apply` takes the answers that came with the machine. `setup console` stands where the login prompt of a console
-//! would start: while the machine has no user it asks for one, and then it becomes that prompt.
+//! `setup apply` takes the answers that came with the machine. `setup console` stands where the login prompt of a
+//! console would start: while the machine has no user it asks for one, and then it becomes that prompt.
 //!
-//! The mark that says it is done comes last, after everything else is on the disk. A power cut before that makes the next
-//! start do all of it again, so each step here can be repeated.
+//! The mark that says it is done comes last, after everything else is on the disk. A power cut before that makes the
+//! next start do all of it again, so each step here can be repeated.
 
 #![forbid(unsafe_code)]
 
@@ -121,8 +121,8 @@ fn has_keymap(folder: &Path, name: &str) -> bool {
 /// Makes the user, who may become administrator with run0 (group wheel).
 fn create(user: &User) -> io::Result<()> {
     let name = user.name.as_str();
-    // An attempt that a power cut ended can have left a user in one of the four files and not in another. The number that
-    // it had is free again, so whatever it put into the home folder still belongs to the same user.
+    // An attempt that a power cut ended can have left a user in one of the four files and not in another. The number
+    // that it had is free again, so whatever it put into the home folder still belongs to the same user.
     if fs::read_to_string("/etc/passwd")?.lines().any(|line| line.split(':').next() == Some(name)) {
         run("userdel", &["--force", name], None)?;
     }
@@ -181,7 +181,7 @@ fn forget() -> io::Result<()> {
     Ok(())
 }
 
-/// Puts a whole file in the place of `path`. Whoever reads it, even after a power cut, finds the old one or the new one.
+/// Puts a whole file in the place of `path`. Whoever reads it, even after a power cut, finds the old one or the new.
 fn replace(path: &str, contents: &str, mode: u32) -> io::Result<()> {
     let new = format!("{path}.new");
     let _ = fs::remove_file(&new);
