@@ -119,7 +119,9 @@ def others(image, folder):
     tpm = Path(folder, "tpm") if shutil.which("swtpm") else None
     print("\nother controllers")
     with Machine([(disk, "virtio")], card="e1000", tpm=tpm, extra=extra) as machine:
-        print("state:", machine.ready())
+        # With a TPM more services start, and image/mkosi.extra's trial.timer takes back a version in which one fails.
+        state = machine.ready()
+        expect("state", state == "running", state + " " + machine.run("systemctl --failed --no-legend --plain")[1])
         expect("card", machine.check(CARDS).split() == ["e1000"], "e1000")
         for name, (size, _) in OTHERS.items():
             code, output = machine.run(READ.format(sectors=size * 2048))
