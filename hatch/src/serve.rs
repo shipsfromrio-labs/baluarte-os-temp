@@ -15,7 +15,7 @@ use std::{fs, io};
 
 use crate::image::{self, Image, User};
 use crate::sys::{self, Ended};
-use crate::{confine, network};
+use crate::{confine, network, seed};
 
 /// The first descriptor that systemd hands over: the socket where callers arrive.
 const CALLERS: i32 = 3;
@@ -52,6 +52,7 @@ pub fn serve(address: Ipv4Addr) -> io::Result<u8> {
     let listener = unsafe { OwnedFd::from_raw_fd(CALLERS) };
     sys::close_on_exec(&listener)?;
 
+    seed::fill();
     let mut service = Path::new(SERVICE).exists().then(start_service).transpose()?;
     let mut callers: Vec<Caller> = Vec::new();
     loop {

@@ -88,6 +88,9 @@ run0 baluarte compose up                # makes the boxes and starts them, and a
 run0 baluarte compose down              # deletes the boxes; the volumes stay, unless you add --volumes
 ```
 
+In the end `up` looks at every box for a moment, and says which programs did not stay. `journalctl -u baluarte-box@NAME`
+has what such a one said.
+
 After a change in the file, `up` again changes the boxes that it is about and leaves the others alone. Each service is a
 box with its name, so `baluarte box list`, `box enter`, `box renew` and `box auto` work as with any other. Services
 that share a network in the file reach each other under their names, and no box from elsewhere reaches them.
@@ -202,6 +205,8 @@ file of a system works too: `create NAME --from URL --sha256 SUM`.
   For images there is a small program of ours, `pull`, which reads the lists and leaves the work to the same four. Each
   layer opens in a folder of its own and overlayfs of the kernel joins them, so that no layer writes through a link
   that the one before it left.
+- A box starts with an empty `/run`, as a machine does, and `hatch` then puts into it what the image has there. With
+  Docker those files are simply there, and MariaDB for one does not start without them.
 - **Docker Compose** and **podman-compose** give a service the rights that its file asks for, and `privileged` is one
   word. Podman's Quadlet wants another file for each container. `baluarte compose` reads the file that a project already
   has and turns it into `baluarte box`, so whatever it makes is as closed as any box. It reads YAML with
