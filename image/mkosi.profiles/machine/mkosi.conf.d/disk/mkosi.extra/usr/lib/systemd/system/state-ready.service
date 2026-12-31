@@ -1,0 +1,16 @@
+[Unit]
+Description=Go on with the boot, now that the state is there
+DefaultDependencies=no
+After=state.service
+Conflicts=shutdown.target
+Before=shutdown.target
+# Without this step nothing else would ever start. A version that cannot take it gives way to the one before.
+FailureAction=reboot
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# In case state.service was stopped halfway.
+ExecStart=/usr/lib/baluarte/state memory
+ExecStart=/usr/bin/systemctl daemon-reload
+ExecStart=/usr/bin/systemctl --no-block start default.target

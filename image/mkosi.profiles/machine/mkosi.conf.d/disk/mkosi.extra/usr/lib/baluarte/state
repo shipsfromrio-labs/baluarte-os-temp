@@ -1,0 +1,144 @@
+#!/usr/bin/bash
+# Mounts the state of this machine: /var from its own partition, and /etc as the one of the system with the changes of
+# this machine on top. Makes the partition in the first boot, and lets it grow with the disk.
+#
+# A machine without its state still boots, with an empty one in memory, and says so. "state memory" goes there directly,
+# unless everything is in place. What happened is in /run/baluarte/state, one name=value on each line.
+set -u
+. /usr/lib/baluarte/disks
+overlay=/var/lib/overlays/etc
+where=disk encryption=none recovery=
+warnings=()
+
+warn() {
+  warnings+=("$1")
+  echo "<4>$1"
+}
+
+# Makes the partition, or lets it take the space that a bigger disk gives. systemd-repart also moves the second
+# partition table, which an image leaves in the middle of a bigger disk, to the end. It writes the new table last, so a
+# power cut leaves either no partition or a whole one. $1 is the disk, and $2 how to encrypt.
+partition() {
+  mkdir -p /run/baluarte/repart
+  state_definition "$(systemd-id128 --uuid machine-id)" "$2" > /run/baluarte/repart/state.conf
+  systemd-repart --dry-run=no --seed=random --definitions=/run/baluarte/repart "/dev/$1"
+}
+
+# btrfs puts itself right after a power cut. When it cannot, an older root, and then the loss of the last seconds, are
+# better than no state.
+mount_var() {
+  local options=nodev,noatime,compress=zstd:1
+  mount -t btrfs -o "$options" "$1" /var && return
+  warn "The file system of the state is damaged. Save what you need: this machine is trying to go on with it."
+  mount -t btrfs -o "$options,rescue=usebackuproot" "$1" /var && return
+  btrfs rescue zero-log "$1" && mount -t btrfs -o "$options" "$1" /var
+}
+
+# Opens an encrypted partition as /dev/mapper/state.
+unlock() {
+  local slots options=timeout=5min,tries=3
+  slots=$(systemd-cryptenroll "$1")
+  encryption=password recovery=no
+  ! grep -q tpm2 <<< "$slots" || encryption=tpm2
+  ! grep -q recovery <<< "$slots" || recovery=yes
+  # Without a TPM, systemd-cryptsetup would wait half a minute for one.
+  ! has_tpm || options+=,tpm2-device=auto
+  # When the TPM does not give the key, this asks for the recovery key on the console.
+  systemd-cryptsetup attach state "$1" - "$options"
+}
+
+# Mounts the state from the disk. Fails after a warning when it cannot.
+from_disk() {
+  local disk part device id encrypt=off end=$((SECONDS + 15))
+  # The kernel can find the system on one disk while the one that the machine started from is not there yet.
+  until disk=$(boot_disk); do
+    [ $SECONDS -lt $end ] || { warn "The disk that this machine started from is gone."; return 1; }
+    sleep 0.2
+  done
+  [ "$disk" = "$(root_disk)" ] ||
+    warn "Two disks hold this version of the system. Take out the one that you do not start from."
+
+  if part=$(state_on "$disk"); then
+    partition "$disk" off || warn "The partition of the state could not grow."
+  else
+    if has_tpm && [ "$(cat /run/credentials/@system/baluarte.encrypt 2> /dev/null)" != no ]; then
+      encrypt=tpm2
+    fi
+    partition "$disk" $encrypt
+    if [ $encrypt = tpm2 ] && ! state_on "$disk" > /dev/null && partition "$disk" off; then
+      warn "The TPM did not take a key, so this disk is not encrypted."
+    fi
+    part=$(state_on "$disk") || { where=none; warn "The disk has no room for the state."; return 1; }
+  fi
+
+  if id=$(machine_id "$part") && [ "$id" != "$(cat /run/machine-id)" ]; then
+    # The disk came later than the generator.
+    echo "$id" > /run/machine-id
+    systemctl restart systemd-journald.service
+  fi
+
+  device=/dev/$part
+  if [ "$(blkid --probe --output value --match-tag TYPE "$device")" = crypto_LUKS ]; then
+    unlock "$device" || { warn "The state could not be unlocked."; return 1; }
+    device=/dev/mapper/state
+  fi
+  mount_var "$device" || { warn "The file system of the state cannot be mounted."; return 1; }
+  btrfs filesystem resize max /var > /dev/null || warn "The file system of the state could not grow."
+  # journald writes to the disk when this folder is there.
+  mkdir -p /var/log/journal
+}
+
+# The changes to /etc are files on top of those of the system. An update changes the ones that nobody here has changed.
+writable_etc() {
+  mkdir -p $overlay/upper $overlay/work &&
+    mount -t overlay -o "nodev,nosuid,noatime,lowerdir=/etc,upperdir=$overlay/upper,workdir=$overlay/work" \
+      -o index=off,metacopy=off,redirect_dir=off etc /etc ||
+    { warn "/etc cannot be written."; return 1; }
+  mount --bind /run/machine-id /etc/machine-id && mount -o remount,bind,ro /etc/machine-id
+}
+
+in_memory() {
+  where=memory
+  ! mountpoint --quiet /etc || umount --lazy /etc
+  ! mountpoint --quiet /var || umount --lazy /var
+  mount -t tmpfs -o nodev,mode=0755,size=50% state /var
+  writable_etc
+  warn "The state of this machine is in memory: whatever you change is gone when it stops."
+}
+
+# What systemd did before it could read this /etc.
+settle() {
+  local name
+  # Accounts that a newer version of the system needs, when /etc has a list of its own.
+  [ ! -e $overlay/upper/passwd ] || systemd-sysusers || warn "Not every account of the system could be made."
+  ! name=$(grep -sm 1 '^[^#]' /etc/hostname) || echo "$name" > /proc/sys/kernel/hostname
+}
+
+tell() {
+  [ "$encryption:$recovery" != tpm2:no ] ||
+    warn "Nobody has a key for this disk if its TPM fails. Make one: baluarte recovery-key"
+  mkdir -p /run/baluarte /run/issue.d /run/motd.d
+  printf '%s\n' "where=$where" "encryption=$encryption" "recovery=$recovery" "${warnings[@]/#/warning=}" \
+    > /run/baluarte/state
+  [ ${#warnings[@]} -eq 0 ] ||
+    printf '%s\n' "${warnings[@]}" '' | tee /run/issue.d/10-state.issue > /run/motd.d/10-state
+}
+
+if [ "${1:-}" = memory ]; then
+  ! { mountpoint --quiet /var && mountpoint --quiet /etc; } || exit 0
+  warn "The state was not there in time."
+  in_memory
+  settle
+  tell
+  exit 0
+fi
+code=0
+if ! { from_disk && writable_etc; }; then
+  # A disk without room is a choice. A state that is there and does not open is a failure, and a new version that causes
+  # it goes back to the one before.
+  [ $where = none ] || code=1
+  in_memory
+fi
+settle
+tell
+exit $code
