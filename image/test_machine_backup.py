@@ -16,6 +16,7 @@ from machine import Machine  # noqa: E402
 from test_machine_disk import GIB, WRONG, empty, expect, facts, holds, restart, start_of, stop, written  # noqa: E402
 
 PLACE = "/run/baluarte/backup"
+TROUBLE = "systemctl list-jobs --no-pager; journalctl -b -u baluarte-backup --no-pager; ps ax -o pid,stat,wchan:20,args | tail"
 COPY = r"[\w-]+-[0-9a-f]{8}/\d{4}-\d\d-\d\dT\d{6}Z"
 
 
@@ -76,11 +77,11 @@ def comes_back(image, folder):
         # The disk is there at the start of the machine, or comes later: udev sees no difference.
         machine.check("touch -d '2 days ago' /var/lib/baluarte/backup/last")
         expect("the next start is good", (state := restart(machine)) == "running", state)
-        end = time.monotonic() + 60
-        while len(now := listed(machine)) < 3 and time.monotonic() < end:
+        end = time.monotonic() + 90
+        while machine.run("test /var/lib/baluarte/backup/last -nt /proc/1")[0] and time.monotonic() < end:
             time.sleep(1)
-        said = "" if len(now) == 3 else machine.run("journalctl -b -u baluarte-backup --no-pager")[1]
-        expect("a disk that comes gets a copy by itself", len(now) == 3, f"{now}\n{said}")
+        said = machine.run(TROUBLE)[1] if time.monotonic() > end else ""
+        expect("a disk that comes gets a copy by itself", not said and len(now := listed(machine)) == 3, said or now)
 
         machine.check("head -c 900M /dev/urandom > /srv/more; sync")
         machine.check("systemd-run --quiet --unit=copy baluarte backup now")

@@ -5,7 +5,8 @@ After=boot-complete.target
 ConditionPathExists=/var/lib/baluarte/backup/key
 
 [Service]
-Type=oneshot
+# And no reason for the boot to wait: the first copy can take hours.
+Type=exec
 ExecStart=/usr/lib/baluarte/commands/backup now --if-there
 # Only what nobody else wants.
 CPUWeight=idle
