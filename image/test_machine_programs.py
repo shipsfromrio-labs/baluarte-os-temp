@@ -4,9 +4,13 @@
 system from its own programs, and this script serves it back to it as a stranger would.
 """
 
+import hashlib
+import io
+import json
 import shlex
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import time
@@ -228,6 +232,74 @@ def stays(machine):
     expect("the program is still there", (code, output) == (0, "hello from 0"), (code, output))
 
 
+def pack(files):
+    """A layer with these files. A text in the place of the content is where a link leads."""
+    layer = io.BytesIO()
+    with tarfile.open(fileobj=layer, mode="w:gz") as tar:
+        for name, content in files.items():
+            entry = tarfile.TarInfo(name)
+            entry.mode = 0o755
+            if isinstance(content, str):
+                entry.type, entry.linkname, content = tarfile.SYMTYPE, content, b""
+            entry.size = len(content)
+            tar.addfile(entry, io.BytesIO(content))
+    return layer.getvalue()
+
+
+def publish():
+    """An image as a registry has it: the small system, and two layers that add to it, hide some of it and try to write
+    outside. Returns where the last layer is."""
+
+    def put(kind, content, name=None):
+        digest = "sha256:" + hashlib.sha256(content).hexdigest()
+        FILES[f"/v2/test/web/{kind}/{name or digest}"] = content
+        return {"digest": digest, "size": len(content)}
+
+    first = {
+        "etc/passwd": b"root:x:0:0::/root:/bin/sh\nweb:x:101:102::/var/web:/bin/false\n",
+        "start": b'#!/bin/sh\necho "it runs as $(id -u) for $WHO with $* at $HOME" > /dev/stdout\nexec sleep 8765\n',
+        "usr/bin/.wh.uname": b"", "usr/local/.wh..wh..opq": b"", "usr/local/new": b"new", "out": "/etc",
+    }  # fmt: skip
+    layers = [put("blobs", content) for content in (FILES["/seed"], pack(first), pack({"out/hostile": b"hostile"}))]
+    config = {"User": "web", "Env": ["WHO=somebody"], "Entrypoint": ["/start"], "Cmd": ["two words"]}
+    config = put("blobs", json.dumps({"config": config}).encode())
+    ours = put("manifests", json.dumps({"config": config, "layers": layers}).encode())
+    other = {"digest": "sha256:" + "0" * 64, "platform": {"os": "linux", "architecture": "arm64"}}
+    ours["platform"] = {"os": "linux", "architecture": "amd64"}
+    put("manifests", json.dumps({"manifests": [other, ours]}).encode(), "1")
+    return f"/v2/test/web/blobs/{layers[-1]['digest']}"
+
+
+def images(machine):
+    """A box from a registry, here one that the machine reaches as a program of its own."""
+    machine.check(
+        "systemd-run --quiet --unit=registry --socket-property=ListenStream=127.0.0.1:5000 "
+        f"/usr/lib/systemd/systemd-socket-proxyd 10.0.2.2:{server.server_port}")  # fmt: skip
+    last = publish()
+    create = "baluarte box create web --from localhost:5000/test/web"
+    right, FILES[last] = FILES[last], pack({"out/hostile": b"another"})
+    code, output = machine.run(f"{create}:1")
+    left = machine.check("ls -A /var/lib/machines /var/lib/baluarte/box")
+    expect("an image with another part is refused", code == 1 and "and not" in output and "web" not in left, output)
+    FILES[last] = right
+    code, output = machine.run(f"{create}:2")
+    expect("an image that is not there is no box", code == 1 and "there is no" in output, output)
+    output = machine.check(f"{create}:1")
+    expect("one that is there is, and says its digest", "/test/web@sha256:" in output, output)
+    script = "ls /usr/local /out; command -v uname; echo $WHO $(cat /out/hostile)"
+    code, output = machine.run(f"baluarte box run web -- /bin/sh -c {shlex.quote(script)}")
+    expect("its layers hide and add", output == "/out:\nhostile\n\n/usr/local:\nnew\nsomebody hostile", output)
+    expect("and write nothing outside", machine.run("ls /etc/hostile")[0] != 0)
+    machine.check("baluarte box service web")
+    end = time.monotonic() + 20
+    while not (runs := process(machine, "sleep 8765")) and time.monotonic() < end:
+        time.sleep(0.5)
+    said = machine.check("journalctl -b -u baluarte-box@web --no-pager --output=cat")
+    right = "it runs as 101 for somebody with two words at /var/web" in said
+    expect("its own program runs as the user it names", runs and right, said)
+    machine.check("baluarte box remove web --yes && systemctl stop registry.socket registry.service")
+
+
 def goes(machine):
     machine.check("baluarte box remove den --yes")
     left = machine.check("ls -A /var/lib/machines /var/lib/baluarte/box; baluarte box list; ls /run/systemd/nspawn")
@@ -251,7 +323,7 @@ with tempfile.TemporaryDirectory() as folder:
         seed = machine.check(PACK.replace("URL", address)).split()[0]
         print(f"a system of {len(FILES['/seed']) >> 10} KiB", flush=True)
         comes(machine, address, seed)
-        for step in (holds, shares, agent, people, limits, stays, goes):
+        for step in (holds, shares, agent, people, limits, images, stays, goes):
             print(step.__name__, flush=True)
             step(machine)
 print(f"{len(WRONG)} wrong", *WRONG, sep="\n")
