@@ -658,7 +658,8 @@ RUN exit 7
 FROM localhost:5000/test/web:1
 WORKDIR /srv/deep/er
 COPY --from=build --chown=web /src/made ./
-COPY text /out/through
+COPY links /
+COPY text /way/through
 COPY <<END /etc/settings
 who is $WHO
 END
@@ -672,6 +673,14 @@ RUN mkdir /run/state && cat /tmp/me > /run/state/me
 USER web
 VOLUME /srv/own
 CMD ["what", "the file says"]
+"""
+
+# What the first step writes is never the same twice.
+TWICE = """FROM localhost:5000/test/web:1
+USER root
+RUN read -r word < /proc/sys/kernel/random/uuid && mkdir /run/kept && echo "$word" | tee /run/kept/when > /when
+COPY text /text
+RUN [ -e /run/kept/when ]
 """
 
 
@@ -690,8 +699,23 @@ def baked(machine):
 
     for name, text in {"Dockerfile": DOCKERFILE, "text": "one", "secret": "x", ".dockerignore": "secret\n"}.items():
         write(name, text)
-    machine.check("ln -s /etc /srv/app/etc")
+    machine.check("mkdir -p /srv/app/links && ln -s /etc /srv/app/etc && ln -s /etc /srv/app/links/way")
     before = left()
+    write("Twice", TWICE)
+    machine.check("baluarte box create cook --from /srv/app --file Twice", 300)
+    first = cook("cat /when")
+    write("text", "other")
+    code, output = machine.run("baluarte box renew cook", 300)
+    found = cook("cat /when /run/kept/when /text")
+    right = code == 0 and len(first) == 36 and found == f"{first}\n{first}\nother"
+    expect("a step that ran today does not run again", right, f"{output} {first} {found}")
+    machine.check("touch --date=-2day /var/cache/baluarte/step/* && baluarte box renew cook", 300)
+    second = cook("cat /when")
+    expect("but one that ran the day before does", len(second) == 36 and second != first, second)
+    machine.check("baluarte box renew cook --fresh", 300)
+    expect("and so does everything for whoever asks", cook("cat /when") not in (first, second))
+    write("text", "one")
+    machine.check("baluarte box remove cook --yes")
     code, output = machine.run("cd /srv/app && baluarte box create cook --from . --target broken", 300)
     right = code == 1 and "Dockerfile: line 15, RUN: it ended with 7" in output
     expect("a step that fails says where, and leaves nothing", right and left() == before, f"{output} {left()}")

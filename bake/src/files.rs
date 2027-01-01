@@ -28,8 +28,16 @@ fn with(path: &Path, error: &io::Error) -> io::Error {
     io::Error::new(error.kind(), format!("{}: {error}", path.display()))
 }
 
+/// What of a folder counts.
+pub struct Rules {
+    pub ignored: Ignored,
+    /// Without them, the same files give the same stream whenever somebody wrote them.
+    pub times: bool,
+}
+
 /// Writes these files of `root`, whose names can have `*`, `?` and `[a-z]`. Of a folder it takes what is in it.
-pub fn pack(root: &Path, wanted: &[String], ignored: &Ignored, to: &mut impl Write) -> io::Result<()> {
+pub fn pack(root: &Path, wanted: &[String], rules: &Rules, to: &mut impl Write) -> io::Result<()> {
+    let ignored = &rules.ignored;
     let mut found = Vec::new();
     for name in wanted {
         let before = found.len();
@@ -46,9 +54,9 @@ pub fn pack(root: &Path, wanted: &[String], ignored: &Ignored, to: &mut impl Wri
     to.write_all(&[u8::from(found.iter().any(|(_, what)| what.is_dir()))])?;
     for (path, what) in &found {
         if what.is_dir() {
-            inner(root, path, Path::new(""), what.dev(), ignored, to)?;
+            inner(root, path, Path::new(""), what.dev(), rules, to)?;
         } else {
-            one(path, Path::new(path.file_name().unwrap_or_default()), what, to)?;
+            one(path, Path::new(path.file_name().unwrap_or_default()), what, rules, to)?;
         }
     }
     to.write_all(&[END])?;
@@ -60,14 +68,8 @@ fn short<'a>(root: &Path, path: &'a Path) -> &'a Path {
 }
 
 /// Everything in a folder, but not what is mounted there, like /proc.
-fn inner(
-    root: &Path,
-    folder: &Path,
-    place: &Path,
-    device: u64,
-    ignored: &Ignored,
-    to: &mut impl Write,
-) -> io::Result<()> {
+fn inner(root: &Path, folder: &Path, place: &Path, device: u64, rules: &Rules, to: &mut impl Write) -> io::Result<()> {
+    let ignored = &rules.ignored;
     let mut entries: Vec<_> =
         fs::read_dir(folder).map_err(|error| with(folder, &error))?.collect::<io::Result<Vec<_>>>()?;
     entries.sort_by_key(fs::DirEntry::file_name);
@@ -79,21 +81,21 @@ fn inner(
             continue;
         }
         if !left_out {
-            one(&path, &place, &what, to)?;
+            one(&path, &place, &what, rules, to)?;
         }
         if what.is_dir() {
-            inner(root, &path, &place, device, ignored, to)?;
+            inner(root, &path, &place, device, rules, to)?;
         }
     }
     Ok(())
 }
 
-fn one(path: &Path, place: &Path, what: &Metadata, to: &mut impl Write) -> io::Result<()> {
+fn one(path: &Path, place: &Path, what: &Metadata, rules: &Rules, to: &mut impl Write) -> io::Result<()> {
     let entry = |kind, size| Entry {
         kind,
         mode: what.mode() & 0o7777,
         owner: (what.uid(), what.gid()),
-        time: u64::try_from(what.mtime()).unwrap_or(0),
+        time: u64::try_from(what.mtime()).ok().filter(|_| rules.times).unwrap_or(0),
         place: place.to_owned(),
         size,
     };
@@ -252,7 +254,8 @@ mod tests {
         fn copy(&self, wanted: &[&str], ignored: &str, target: &str, mode: Option<u32>) -> io::Result<()> {
             let wanted: Vec<_> = wanted.iter().map(|name| (*name).to_owned()).collect();
             let mut stream = Vec::new();
-            pack(&self.0.join("from"), &wanted, &Ignored::read(ignored), &mut stream)?;
+            let rules = Rules { ignored: Ignored::read(ignored), times: true };
+            pack(&self.0.join("from"), &wanted, &rules, &mut stream)?;
             // Only root can give a file to somebody else.
             let own = fs::metadata(&self.0)?;
             unpack(&self.at(target), Some((own.uid(), own.gid())), mode, &mut stream.as_slice())
@@ -284,6 +287,23 @@ mod tests {
         assert!(fs::symlink_metadata(place.at("deep")).unwrap().is_symlink());
         // Again over the same.
         place.copy(&["src"], "", "", None).unwrap();
+    }
+
+    #[test]
+    fn the_same_files_look_the_same_at_any_time() {
+        let place = Place::new("time");
+        let look = |times| {
+            let mut stream = Vec::new();
+            let rules = Rules { ignored: Ignored::read(""), times };
+            pack(&place.0.join("from"), &[".".into()], &rules, &mut stream).unwrap();
+            stream
+        };
+        let before = (look(false), look(true));
+        let file = File::options().write(true).open(place.0.join("from/src/a.txt")).unwrap();
+        file.set_modified(SystemTime::UNIX_EPOCH).unwrap();
+        assert!(before.0 == look(false) && before.1 != look(true));
+        fs::write(place.0.join("from/src/a.txt"), "src/b.txt").unwrap();
+        assert!(before.0 != look(false));
     }
 
     #[test]

@@ -1,6 +1,8 @@
 [Unit]
 Description=Newer systems for the boxes that want them
-ConditionPathExistsGlob=/var/lib/baluarte/box/*/auto
+ConditionPathExistsGlob=|/var/lib/baluarte/box/*/auto
+# What the steps of a Dockerfile left goes after a day.
+ConditionPathExistsGlob=|/var/cache/baluarte/step/*
 RequiresMountsFor=/var/lib/baluarte /var/lib/machines
 After=baluarte-boxes.service
 

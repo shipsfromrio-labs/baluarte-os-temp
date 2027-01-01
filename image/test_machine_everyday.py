@@ -49,7 +49,9 @@ def tries(machine):
         "systemctl daemon-rel": "systemctl daemon-reload",
     }.items():
         said = tab(machine, typed)
-        expect(f"Tab completes `{typed}`", re.search(rf"^said {whole} *\r?$", said, re.MULTILINE), repr(said))
+        # The shell tells the terminal that the line is over, and what it says comes right after that.
+        done = re.search(rf"^(\x1b\[\?2004l)?\r?said {whole} *\r?$", said, re.MULTILINE)
+        expect(f"Tab completes `{typed}`", done, repr(said))
 
     service, timer = blocks()
     machine.check(f"cat > /etc/systemd/system/tidy.service <<'END'\n{service}END\n"
