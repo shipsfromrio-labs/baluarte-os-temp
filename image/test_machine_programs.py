@@ -677,6 +677,7 @@ CMD ["what", "the file says"]
 
 # What the first step writes is never the same twice.
 TWICE = """FROM localhost:5000/test/web:1
+WORKDIR /srv/deep/er
 USER root
 RUN cat /proc/sys/kernel/random/uuid > /when && mkdir /run/kept && cat /when > /run/kept/when
 COPY text /text
