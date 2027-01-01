@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the image into image/out/. Needs only Docker.
-# VERSION names the build, and is the date of the packages unless given. OUT is another folder for it.
+# VERSION names the build. Unless given, it is the date of the packages and the number in `again`, for a second version
+# with the packages of the same day. OUT is another folder for it.
 # EDITION=machine builds the edition for hardware and clouds, where a person can log in. The default, guest, is the
 # virtual machine that the scoreboard measures.
 # BASE=debian takes the packages of Debian testing instead of Arch, from the same day.
@@ -21,7 +22,7 @@ case $edition in
 esac
 builder=baluarte-builder:${snapshot//\//-}
 docker build --quiet --build-arg SNAPSHOT="$snapshot" --tag "$builder" builder > /dev/null
-export VERSION=${VERSION:-${snapshot//\//.}} OUT=${OUT:-$folder} EDITION=$edition KERNEL=$kernel
+export VERSION=${VERSION:-${snapshot//\//.}.$(cat again)} OUT=${OUT:-$folder} EDITION=$edition KERNEL=$kernel
 # The container writes as root. A folder that already exists stays with the user, who also builds in ../target.
 mkdir -p "$OUT" cache ../target
 run() {

@@ -16,6 +16,9 @@ logins=/var/lib/baluarte/registry
 volumes=/var/lib/baluarte/volume
 # What boxes were at a moment that somebody wants back: BOX/MOMENT/tree, its volumes, and what `made_of` names.
 moments=/var/lib/baluarte/moment
+# What the steps of a Dockerfile left, and the images that they start from. All of it can be made again, so it goes after
+# a day, and it is a subvolume of its own to stay out of the copies of `baluarte backup`.
+steps=/var/cache/baluarte/step
 made_of=(source kept image entry digest how)
 
 usage() {
@@ -25,7 +28,8 @@ Usage: baluarte box <command>
   create NAME --from IMAGE           or from an image, like docker.io/nginx:1.29
   create NAME --from URL --sha256 SUM  or from any tar file of a system
   create NAME --from FOLDER [--file FILE] [--target STAGE] [--arg NAME=VALUE]...
-                                     or from the Dockerfile in a folder, like . or /home/ana/app
+                                     or from the Dockerfile in a folder, like . or /home/ana/app. A step that ran
+                                     less than a day ago does not run again, unless you add --fresh
   login REGISTRY                     asks for a user and a password, for images that are not for everybody
   logout REGISTRY                    forgets them
   enter NAME                         a shell in it
@@ -434,6 +438,11 @@ read_source() {
   local command=$1
   shift
   while [ $# -gt 0 ]; do
+    if [ "$1" = --fresh ]; then
+      fresh=yes
+      shift
+      continue
+    fi
     [ $# -ge 2 ] || die "$1 needs a value"
     case $1 in
       --from) from=$2 ;;
@@ -452,6 +461,7 @@ read_source() {
     [ -z "$sum" ] || die "a folder has no sum"
   else
     [ ${#how[@]} = 0 ] || die "$from is no folder, so ${how[0]} changes nothing"
+    [ -z "$fresh" ] || die "$from is no folder, so --fresh changes nothing"
   fi
 }
 
@@ -466,6 +476,27 @@ drop_stages() {
     found=1
   done
   [ "$found" = 0 ] || look_again
+}
+
+# What is older than a day goes. Without that, a box would never get what is new in the packages of its system.
+tidy() {
+  [ ! -d "$steps" ] || find "$steps" -mindepth 1 -maxdepth 1 -mmin +1440 -exec rm -rf --one-file-system {} +
+}
+
+# Keeps these files under this name. Only btrfs does it without taking the same room again, so elsewhere nothing is
+# kept.
+shelve() {
+  if [ ! -d "$steps" ]; then
+    mkdir -p "${steps%/*}"
+    btrfs subvolume create "$steps" > /dev/null 2>&1 && chmod 0700 "$steps" || return 1
+  fi
+  rm -rf --one-file-system "$steps/.new" "${steps:?}/$2"
+  mkdir "$steps/.new"
+  if ! cp --archive --reflink=always "$1" "$steps/.new/tree" 2> /dev/null; then
+    rm -rf --one-file-system "$steps/.new"
+    return 1
+  fi
+  mv "$steps/.new" "$steps/$2"
 }
 
 # Follows the Dockerfile in the folder $from and takes the lock. `made` is the box of the last stage then, or $from if
@@ -483,7 +514,8 @@ bake() {
     lock
     drop_stages
     exec 9>&-
-    made=$("$library/bake" make "$from" "${how[@]}") || die "no box was made from $from"
+    tidy
+    made=$("$library/bake" make ${fresh:+--fresh} "$from" "${how[@]}") || die "no box was made from $from"
   fi
   lock
 }
@@ -499,7 +531,7 @@ free_number() {
 }
 
 do_create() {
-  local name=${1-} from=debian sum='' made
+  local name=${1-} from=debian sum='' fresh='' made
   local -a how=()
   check_name "$name"
   shift
@@ -512,11 +544,27 @@ do_create() {
 
 # For `bake`: the box of a stage, from an image, from nothing or from another stage.
 do_stage() {
-  local name=0-${1-} from=${2-} sum=''
+  local name=0-${1-} from=${2-} sum='' base=''
   local -a how=()
   [[ $name =~ ^0-[0-9]{1,3}$ && $from =~ ^(.+/.+|scratch|0-[0-9]+)$ ]] || die "this is for bake"
   lock
-  place "$name" "$from"
+  if [[ $from == */* ]]; then
+    base=$steps/image-$(printf %s "$from" | sha256sum | cut -c 1-64)
+  fi
+  place "$name" "$from" "$base"
+}
+do_step() {
+  local name=0-${1-} key=${2-}
+  [[ $name =~ ^0-[0-9]{1,3}$ && $key =~ ^[0-9a-f]{64}$ ]] || die "this is for bake"
+  lock
+  if [ "${3-}" = keep ]; then
+    shelve "$trees/$name" "$key"
+    return
+  fi
+  turn_off "$name"
+  rm -rf --one-file-system "${trees:?}/$name"
+  cp --archive --reflink=auto "$steps/$key/tree" "$trees/$name"
+  set_up "$name"
 }
 
 new_name() {
@@ -525,10 +573,17 @@ new_name() {
 
 # Makes the box $1 from $2, and calls that $from.
 place() {
-  local name=$1 number
+  local name=$1 number base=${3-}
   new_name "$name"
   number=$(free_number)
-  fetch "$2" "$sum" ''
+  fetch "$2" "$sum" "$(cat "${base:-/no}/tree/digest" 2> /dev/null)"
+  if [ -z "$tree" ]; then
+    # The registry has the same image as before.
+    cp --archive --reflink=auto "$base/tree/." "$temp"
+    tree=$temp/tree
+  elif [ -n "$base" ]; then
+    shelve "$temp" "${base##*/}" || true
+  fi
   bring "$temp/nothing" "$tree" < "$temp/volumes" || die "there is no box from this"
   mv "$tree" "$trees/$name"
   mkdir "$state/$name"
@@ -663,12 +718,16 @@ do_copy() {
 # Everything comes and opens while the box still runs, so it is off only for the copy of what it keeps. Until the two
 # systems change places, which is one step for the kernel, the box is the one before.
 do_renew() {
-  local name=${1-} from sum='' known='' file kept made
+  local name=${1-} from sum='' known='' fresh='' file kept made
   local -a how=()
   need_root
   check_box "$name"
   shift
   from=$(< "$state/$name/source")
+  if [ "$*" = --fresh ]; then
+    fresh=yes
+    shift
+  fi
   if [ $# = 0 ] || [ "$1" = --auto ]; then
     known=$(cat "$state/$name/digest" ${1:+"$state/$name/refused"} 2> /dev/null | xargs) || true
     set --
@@ -739,6 +798,9 @@ do_auto() {
 do_autos() {
   local folder name code=0
   need_root
+  # Not while somebody uses them.
+  ! exec 8> /run/baluarte/bake.lock || ! flock --nonblock 8 || tidy
+  exec 8>&-
   for folder in "$state"/*/; do
     [ -e "$folder/auto" ] || continue
     name=$(basename "$folder")
@@ -1382,7 +1444,7 @@ look_again() {
 case ${1-} in
   create | enter | run | list | share | unshare | publish | unpublish | limit | service | export | agent | stop \
     | reach | set | login | logout | keep | renew | auto | autos | job | jobs | work | remove | up | mounts \
-    | volume | volumes | alias | plain | variables | save | back | copy | stage)
+    | volume | volumes | alias | plain | variables | save | back | copy | stage | step)
     command=do_$1
     shift
     "$command" "$@"
