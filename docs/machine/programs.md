@@ -82,6 +82,7 @@ names. It cannot have more rights than any box, so an image that wants them, lik
 run0 baluarte box create app --from .                     # the Dockerfile of this folder
 run0 baluarte box create app --from ~/app --file Dockerfile.dev --target test --arg VERSION=3
 run0 baluarte box renew app                               # follows it again, with what is in the folder now
+run0 baluarte box renew app --fresh                       # and runs every step
 ```
 
 Every stage of the file is a box for as long as it takes, and the last one becomes yours. So whatever a `RUN` gets from
@@ -91,7 +92,9 @@ A link in your folder that leads out of it leads nowhere here. Only the stages t
 It knows `FROM`, `RUN`, `COPY`, `ADD` of files, `ENV`, `ARG`, `WORKDIR`, `USER`, `ENTRYPOINT`, `CMD`, `SHELL`, `VOLUME`,
 texts between `<<END` and `END`, and `.dockerignore`. What it cannot do is an error with the line, and leaves nothing.
 
-- **Every step runs every time.** Docker keeps the result of each one, and this does not yet.
+- **A step that ran less than a day ago does not run again** if the image, the commands and the files before it are the
+  same. Docker keeps what it got for as long as you let it, so a box could miss the fixes in the packages of its system
+  for months. This needs btrfs, which an installed machine has. Elsewhere every step runs.
 - **`RUN --mount`**: a `cache` and a `tmpfs` are folders of the box, so what they get stays in it. A `bind` is a copy. A
   `secret` or an `ssh` that the step must have is an error, and any other one is not there.
 - **`ADD` of an address or of a tar file** is an error. `RUN curl` with `sha256sum --check` says what comes, and
